@@ -16,10 +16,15 @@ jobs:
       - name: Rehearse dependent table and legacy RPC hardening
         run: |
           set -euo pipefail
-          sudo systemctl start postgresql
-          sudo -u postgres createdb lmr_v2_disposable
-          trap 'sudo -u postgres dropdb lmr_v2_disposable' EXIT
-          run_sql() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -d lmr_v2_disposable; }
+          # Hosted runner's default cluster is PG16; this test requires PG17.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-17
+          sudo pg_ctlcluster 17 main start || sudo pg_ctlcluster 17 main status
+          port=$(pg_lsclusters --no-header | awk '$1=="17" && $2=="main" && $4=="online" {print $3}')
+          test -n "$port"
+          sudo -u postgres /usr/lib/postgresql/17/bin/createdb -h /var/run/postgresql -p "$port" lmr_v2_disposable
+          trap 'sudo -u postgres /usr/lib/postgresql/17/bin/dropdb -h /var/run/postgresql -p "$port" lmr_v2_disposable' EXIT
+          run_sql() { sudo -u postgres /usr/lib/postgresql/17/bin/psql -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -p "$port" -d lmr_v2_disposable; }
           run_sql < tests/qa/rc1-v2-slice1-bootstrap.sql
           run_sql < tests/qa/rc1-v2-dependent-privilege-fixture.sql
           run_sql < docs/sql/rc1-v2-dependent-privilege-hardening.REVIEW-ONLY.sql

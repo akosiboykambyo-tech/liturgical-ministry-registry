@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 DO $qa$
-DECLARE t text; digest text; n integer; id uuid; actor uuid:='91000000-0000-0000-0000-000000000001'; former uuid:='91000000-0000-0000-0000-000000000002';
+DECLARE t text; digest text; n integer; review_id uuid; actor uuid:='91000000-0000-0000-0000-000000000001'; former uuid:='91000000-0000-0000-0000-000000000002';
 BEGIN
  FOR t IN SELECT name FROM registry_private.qa_dependency_before LOOP
   EXECUTE format('SELECT md5(string_agg(to_jsonb(x)::text,'','' ORDER BY to_jsonb(x)::text)) FROM public.%I x',t) INTO digest;
@@ -30,15 +30,15 @@ BEGIN
   PERFORM public.merge_duplicate_members(gen_random_uuid(),ARRAY[gen_random_uuid()],ARRAY['Mother Butler Guild']);
   RAISE EXCEPTION 'Legacy merge allowed';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- INSERT INTO public.renewal_review_items(submission_id,source_filename,source_position,first_name,last_name,parish,ministry,reason,candidates,created_by) VALUES(gen_random_uuid(),'active.csv',1,'Synthetic','New','Parish','Mother Butler Guild','unmatched','[]',actor) RETURNING public.renewal_review_items.id INTO id;
+ INSERT INTO public.renewal_review_items(submission_id,source_filename,source_position,first_name,last_name,parish,ministry,reason,candidates,created_by) VALUES(gen_random_uuid(),'active.csv',1,'Synthetic','New','Parish','Mother Butler Guild','unmatched','[]',actor) RETURNING public.renewal_review_items.id INTO review_id;
  BEGIN
-  UPDATE public.renewal_review_items SET first_name='Rewritten' WHERE public.renewal_review_items.id=id;
+  UPDATE public.renewal_review_items SET first_name='Rewritten' WHERE public.renewal_review_items.id=review_id;
   RAISE EXCEPTION 'Exception source details rewrite allowed';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- UPDATE public.renewal_review_items SET status='resolved',resolution='no_action_required',resolution_notes='Synthetic administrative review only',resolved_by=actor,resolved_at=now() WHERE public.renewal_review_items.id=id;
+ UPDATE public.renewal_review_items SET status='resolved',resolution='no_action_required',resolution_notes='Synthetic administrative review only',resolved_by=actor,resolved_at=now() WHERE public.renewal_review_items.id=review_id;
  GET DIAGNOSTICS n=ROW_COUNT;
  IF n<>1 THEN RAISE EXCEPTION 'Authorized review state transition failed'; END IF;
- UPDATE public.renewal_review_items SET status='dismissed' WHERE public.renewal_review_items.id=id;
+ UPDATE public.renewal_review_items SET status='dismissed' WHERE public.renewal_review_items.id=review_id;
  GET DIAGNOSTICS n=ROW_COUNT;
  IF n<>0 THEN RAISE EXCEPTION 'Closed review rewritten'; END IF;
  UPDATE public.signatories SET name='Synthetic authorized change';
