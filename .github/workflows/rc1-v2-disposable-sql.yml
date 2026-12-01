@@ -1,7 +1,7 @@
 name: RC1 duplicate arbitration v2 — disposable SQL contract
 on:
   pull_request:
-    branches: [integration/rc1-security-consolidation-20261123]
+    branches: [main, integration/rc1-security-consolidation-20261123]
   workflow_dispatch:
 permissions:
   contents: read

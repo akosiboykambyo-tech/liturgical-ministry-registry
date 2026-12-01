@@ -1,0 +1,77 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const Module=require("node:module");
+const ts=require("typescript");
+const {randomUUID,createHash}=require("node:crypto");
+const {spawnSync}=require("node:child_process");
+const {NextRequest}=require("next/server");
+const env=Object.fromEntries(fs.readFileSync(process.env.RC1_LOCAL_ENV,"utf8").split(/\r?\n/).filter(s=>/^[A-Z_]+=/u.test(s)).map(s=>{const i=s.indexOf("=");return[s.slice(0,i),s.slice(i+1).replace(/^["']|["']$/g,"")]}));
+assert.equal(process.env.CI,"true");
+assert.match(env.API_URL||"",/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
+const db=new URL(env.DB_URL);
+assert.ok(["127.0.0.1","localhost"].includes(db.hostname));
+assert.equal(db.pathname,"/postgres");
+assert.ok(env.ANON_KEY&&env.SERVICE_ROLE_KEY);
+function sql(q){
+ const p=spawnSync("psql",["-X","-At","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-c",q],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
+ assert.equal(p.status,0,"Local metadata assertion failed");return p.stdout.trim();
+}
+assert.equal(sql("select marker from registry_private.v2_disposable_fixture"),"synthetic-rc1-v2");
+const root=path.resolve(__dirname,"../.."),cache=new Map();
+function load(file){
+ const full=path.resolve(root,file);
+ if(cache.has(full))return cache.get(full).exports;
+ const m=new Module(full,module);m.filename=full;m.paths=module.paths;cache.set(full,m);
+ m.require=request=>request.startsWith("@/")?load(request.slice(2)+".ts"):request.startsWith(".")?load(path.relative(root,path.resolve(path.dirname(full),request+".ts"))):require(request);
+ m._compile(ts.transpileModule(fs.readFileSync(full,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,full);
+ return m.exports;
+}
+Object.assign(process.env,{LMR_V2_DISPOSABLE:"true",NEXT_PUBLIC_SUPABASE_URL:env.API_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY:env.ANON_KEY,SUPABASE_SERVICE_ROLE_KEY:env.SERVICE_ROLE_KEY});
+const {GET,POST}=load("app/api/admin/staff-access/route.ts");
+const {GET:finance}=load("app/api/financial-stewardship/access/route.ts");
+async function api(endpoint,method,body,token=env.ANON_KEY){
+ const r=await fetch(env.API_URL+endpoint,{method,headers:{apikey:env.ANON_KEY,authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+ return {status:r.status,ok:r.ok,data:await r.json()};
+}
+async function user(name){
+ const email="v2-launch-"+name+"@local.invalid",password="SyntheticOnlyApp!7a";
+ const s=await api("/auth/v1/signup","POST",{email,password});
+ assert.ok(s.ok&&s.data.user?.id);
+ const r=await api("/auth/v1/token?grant_type=password","POST",{email,password});
+ assert.ok(r.ok&&r.data.access_token);assert.match(s.data.user.id,/^[a-f0-9-]{36}$/i);return {id:s.data.user.id,token:r.data.access_token};
+}
+
+async function main(){
+ const [a,b,c]=await Promise.all(["registry","curia","ordinary"].map(user));
+ // Last suite in a disposable stack: retire earlier synthetic grants only.
+ sql("update registry_private.registration_administrators set active=false,revoked_at=now() where active");
+ sql("update registry_private.identity_reviewer_grants set active=false,revoked_at=now(),revoked_by='"+a.id+"' where active");
+ for(const table of ["v2_evidence_custodian_grants","v2_legacy_supervisor_grants","v2_batch_supervisor_grants"])
+   sql("update registry_private."+table+" set active=false,revoked_at=now() where active");
+ sql("insert into registry_private.registration_administrators(user_id,active) values ('"+a.id+"',true)");
+ sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,authorization_reference) values ('"+a.id+"','cowl_financial_workspace_viewer','"+b.id+"','Synthetic appointment reference only'),('"+b.id+"','curia_financial_workspace_viewer','"+a.id+"','Synthetic appointment reference only')");
+ const req=(u,route="/api/admin/staff-access")=>new NextRequest("http://localhost"+route,{headers:u?{authorization:"Bearer "+u.token}:{}});
+ assert.equal((await GET(req(a))).status,403,"No appointment binding may disclose a roster");
+ sql("insert into registry_private.v2_launch_staff_appointments(registry_actor,curia_actor,authorization_reference) values ('"+a.id+"','"+b.id+"','Synthetic two-person launch fixture')");
+ const result=await GET(req(a));assert.equal(result.status,200);const body=await result.json();
+ assert.equal(body.users.length,2);assert.equal(body.mutationsEnabled,false);assert.equal(body.currentUserId,a.id);
+ assert.deepEqual(body.users.find(x=>x.id===a.id).roles.map(x=>x.roleCode).sort(),["cowl_financial_workspace_viewer","registry_administrator"]);
+ assert.deepEqual(body.users.find(x=>x.id===b.id).roles.map(x=>x.roleCode),["curia_financial_workspace_viewer"]);
+ assert.equal((await GET(req(b))).status,403);assert.equal((await GET(req(c))).status,403);assert.equal((await GET(req(null))).status,401);
+ process.env.STAFF_ACCESS_MUTATIONS_ENABLED="true";assert.equal((await POST()).status,403);
+ const p=await finance(req(a,"/api/financial-stewardship/access?workspace=all"));assert.equal(p.status,200);const pa=await p.json();assert.ok(pa.access.cowl.length>0);assert.equal(pa.access.curia.length,0);
+ const q=await finance(req(b,"/api/financial-stewardship/access?workspace=all"));assert.equal(q.status,200);const qb=await q.json();assert.ok(qb.access.curia.length>0);assert.equal(qb.access.cowl.length,0);
+ assert.equal((await finance(req(c,"/api/financial-stewardship/access?workspace=all"))).status,403);
+ const direct=await api("/rest/v1/v2_launch_staff_appointments","POST",{registry_actor:c.id,curia_actor:b.id},a.token);assert.equal(direct.ok,false);
+ sql("insert into registry_private.registration_administrators(user_id,active) values ('"+c.id+"',true)");
+ assert.equal((await GET(req(a))).status,403,"Unexpected administrator must fail closed");
+ sql("update registry_private.registration_administrators set active=false,revoked_at=now() where user_id='"+c.id+"'");
+ sql("update public.fs_staff_grants set revoked_at=now(),revoked_by='"+a.id+"' where user_id='"+b.id+"'");
+ assert.equal((await GET(req(a))).status,403);
+ assert.equal((await finance(req(b,"/api/financial-stewardship/access?workspace=all"))).status,403);
+ assert.equal((await api("/rest/v1/rpc/registry_submit_registration_v2","POST",{p_request_id:randomUUID(),p_data:{first_name:"Unauthorized",last_name:"Fixture",parish:"San Bartolome Parish",ministries:["Mother Butler Guild"],service_year:2026,notes:null}},b.token)).data.code,"42501");
+ process.env.LMR_V2_DISPOSABLE="false";assert.equal((await GET(req(a))).status,503);
+ console.log("PASS STAFF LAUNCH: exact synthetic two-person appointments, read-only role separation, no mutation path, scope drift and revocation fail closed");
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

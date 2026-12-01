@@ -1,7 +1,7 @@
 name: RC1 v2 genuine local signed acceptance
 on:
   pull_request:
-    branches: [integration/rc1-security-consolidation-20261123]
+    branches: [main, integration/rc1-security-consolidation-20261123]
   workflow_dispatch:
 permissions:
   contents: read
@@ -170,6 +170,25 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/v2-local-application-exceptions.sql"
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
           RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-application-exceptions-signed.mjs
+      - name: Verify approved launch staff scope and real signed finance access
+        env:
+          CI: 'true'
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/migrations/20261110010332_finance_role_grants_readonly_foundation.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/migrations/20261110031102_finance_readonly_workspace_roles_production.sql
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/staff-access-provisioning.REVIEW-ONLY.sql').read_text()
+          old="'lmr_v2_disposable'"
+          assert s.count(old)==1
+          (Path(os.environ['RUNNER_TEMP'])/'staff-launch.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/staff-launch.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-staff-launch-signed.cjs
       - name: Tear down local stack
         if: always()
         run: |
