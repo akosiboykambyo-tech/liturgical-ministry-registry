@@ -91,6 +91,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [freshDisplayName, setFreshDisplayName] = useState<string | null>(null);
   const [registryAccess, setRegistryAccess] = useState<"checking" | "granted" | "unavailable">("checking");
   const [financeEntry, setFinanceEntry] = useState<string | null>(null);
+  const [verifiedScope, setVerifiedScope] = useState<{userId:string;token:string;path:string|null}|null>(null);
+  const currentScopeVerified = verifiedScope?.userId === user?.id && verifiedScope?.token === session?.access_token && verifiedScope?.path === pathname;
 
   const isLoginPage = LOGIN_ROUTES.includes(pathname ?? "");
   const desktopExpanded = hoverOpen || focusOpen || pinnedOpen;
@@ -104,6 +106,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     let cancelled = false;
     const token = session.access_token;
     setRegistryAccess("checking");
+    setVerifiedScope(null);
     setFinanceEntry(null);
     void (async () => {
       try {
@@ -129,6 +132,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           }
           return;
         }
+        setVerifiedScope({userId:user.id,token,path:pathname});
         setRegistryAccess("granted");
         // Finance link discovery must NEVER block an authorized Registry Admin.
         // A failed finance service only hides the optional financial link.
@@ -146,7 +150,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
     })();
     return () => { cancelled = true; };
-  }, [loading, user?.id, session?.access_token, isLoginPage, router]);
+  }, [loading, user?.id, session?.access_token, isLoginPage, router, pathname]);
 
   useEffect(() => {
     if (!user?.id || isLoginPage) return;
@@ -199,7 +203,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [mobileOpen]);
 
   if (isLoginPage) return <>{children}</>;
-  if (loading || (user && registryAccess === "checking")) return <CenteredAdminLoader fullscreen label="Checking Registry authorization…" />;
+  if (loading || (user && (registryAccess === "checking" || (registryAccess === "granted" && !currentScopeVerified)))) return <CenteredAdminLoader fullscreen label="Checking Registry authorization…" />;
   if (!user) return null;
   if (registryAccess === "unavailable") return (
     <AdminAccessNotice
@@ -220,6 +224,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </p>
     </AdminAccessNotice>
   );
+
+  if (registryAccess !== "granted" || !currentScopeVerified) return null;
 
   const rawName = user.user_metadata?.display_name;
   const displayName = freshDisplayName ||

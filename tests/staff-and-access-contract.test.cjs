@@ -31,5 +31,9 @@ test("Launch roster binds real approved account IDs and denies extra active gran
  assert.match(sql,/v2_launch_binding_preflight/);
  assert.match(sql,/REVOKE ALL ON FUNCTION registry_private\.v2_launch_binding_preflight[\s\S]*?FROM PUBLIC,anon,authenticated,service_role/);
  assert.match(sql,/v2_launch_appointment_no_rewrite/);
- assert.doesNotMatch(sql,/staff_access_change_v1|INSERT INTO public\.fs_staff_grants/);
+ assert.doesNotMatch(sql,/staff_access_change_v1/);
+ const roster=sql.slice(sql.indexOf("CREATE FUNCTION public.staff_access_launch_roster_v1"),sql.indexOf("-- Explicit initial appointment binding"));
+ assert.doesNotMatch(roster,/INSERT INTO|UPDATE public\.fs_staff_grants/);
+ assert.match(sql,/CREATE FUNCTION registry_private\.v2_reassign_launch_staff_fixture/);
+ assert.match(sql,/REVOKE ALL ON FUNCTION registry_private\.v2_reassign_launch_staff_fixture\(uuid,uuid,uuid,uuid,uuid,uuid,uuid,text\) FROM PUBLIC,anon,authenticated,service_role/);
 });

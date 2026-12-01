@@ -1,0 +1,9 @@
+# Gate 3 authorization evidence matrix — restricted launch
+
+Three separately approved accounts, no reviewer or provisioner. Gate 2 reassignment remains fixture-only. No live account or permission changes.
+
+This commit fixes the previously failing static staff contract by distinguishing read-only roster code from the private owner-only reassignment rehearsal. It reconciles older secure ministry assertions with the currently deployed guarded path (v3 effective-date verification, v2 private attachment, no legacy quick approval, no member-wide direct status update). These assertions are now mandatory prebuild checks. Admin layout rechecks route and session context instead of retaining a stale grant while navigating. This is a client-side render fence, not a substitute for server-side authorization.
+
+New signed core matrix runs against real local Auth accounts after the atomic grant reassignment. It covers populated member/assignment/import reads by Registry versus both finance viewers, ordinary, anonymous and former holders; direct member PATCH/DELETE denial even for Registry; positive trusted registration, durable duplicate routing, non-Registry denial of identity/review/intake/v1 write RPCs, no independent review grant, rejected malformed token, cross-workspace direct finance endpoints, denied-write count preservation. No claim that all deployed endpoints are covered.
+
+Remaining Gate 3 evidence: full production-shaped dependent schema and legacy RPC inventory; real signed ministry verification/renewal and document Storage compatibility; certificate issuance and history, public corrections/reports, settings, audit and Storage authorization across all roles; browser desktop/mobile/keyboard and stale-session tests; exact operational migration and recovery. Gate 1 parity remains partial, including legacy policies, default grants and dependent tables. Production is unchanged. Gate 3 is not closed by this commit.

@@ -49,7 +49,7 @@ async function main(){
  for(const table of ["v2_evidence_custodian_grants","v2_legacy_supervisor_grants","v2_batch_supervisor_grants"])
    sql("update registry_private."+table+" set active=false,revoked_at=now() where active");
  sql("insert into registry_private.registration_administrators(user_id,active) values ('"+oldR.id+"',true)");
- const grant=(u,role)=>sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,authorization_reference) values ('"+u.id+"','"+role+"','"+oldR.id+"','Synthetic previous grant only') returning id");
+ const grant=(u,role)=>sql("with g as (insert into public.fs_staff_grants(user_id,role_code,granted_by,authorization_reference) values ('"+u.id+"','"+role+"','"+oldR.id+"','Synthetic previous grant only') returning id) select id from g");
  const oldCg=grant(oldC,"cowl_financial_workspace_viewer"),oldUg=grant(oldU,"curia_financial_workspace_viewer");
  const req=(u,route="/api/admin/staff-access")=>new NextRequest("http://localhost"+route,{headers:u?{authorization:"Bearer "+u.token}:{}});
  const preflight=(x,y,z)=>JSON.parse(sql("select registry_private.v2_launch_binding_preflight('"+x+"','"+y+"','"+z+"')"));
@@ -107,6 +107,52 @@ async function main(){
    const r=await api("/rest/v1/rpc/registry_submit_registration_v2","POST",{p_request_id:randomUUID(),p_data:{first_name:"Unauthorized",last_name:"Fixture",parish:"San Bartolome Parish",ministries:["Mother Butler Guild"],service_year:2026,notes:null}},u.token);
    assert.equal(r.ok,false);assert.equal(r.data.code,"42501");
  }
+
+ // Gate 3: real signed role matrix against populated core schema and trusted RPCs.
+ const core=["members","member_ministries","import_batches"];
+ const create={p_request_id:randomUUID(),p_data:{first_name:"LaunchGateThreeSynthetic",last_name:"RoleMatrixProof",parish:"QA parish",ministries:["Mother Butler Guild"],service_year:2026,notes:null}};
+ const created=await api("/rest/v1/rpc/registry_submit_registration_v2","POST",create,a.token);
+ assert.equal(created.ok,true);assert.equal(created.data.status,"created");
+ const mid=created.data.member_id;assert.match(mid,/^[0-9a-f-]{36}$/i);
+ const duplicate=await api("/rest/v1/rpc/registry_submit_registration_v2","POST",{...create,p_request_id:randomUUID()},a.token);
+ assert.equal(duplicate.ok,true);assert.equal(duplicate.data.status,"review_required");
+ const caseId=duplicate.data.case_id;
+ const before=sql("select concat((select count(*) from public.members),':',(select count(*) from public.member_ministries),':',(select count(*) from public.audit_logs),':',(select count(*) from registry_private.identity_review_cases))");
+ for(const table of core){
+  const get=u=>api("/rest/v1/"+table+"?select=id&limit=1","GET",undefined,u?.token||env.ANON_KEY);
+  const allowed=await get(a);assert.ok(allowed.ok&&allowed.data.length===1,table+" Registry read");
+  for(const u of [d,b,c,oldR,oldC,oldU]){
+   const denied=await get(u);assert.ok((denied.ok&&Array.isArray(denied.data)&&denied.data.length===0)||(!denied.ok&&denied.data.code==="42501"),table+" non-Registry read leak");
+  }
+  const anonymous=await get(null);assert.ok((anonymous.ok&&Array.isArray(anonymous.data)&&anonymous.data.length===0)||(!anonymous.ok&&anonymous.data.code==="42501"),table+" anonymous read leak");
+ }
+ for(const u of [a,d,b,c,oldR,oldC,oldU]){
+  for(const [method,payload] of [["PATCH",{notes:"Unauthorized direct write"}],["DELETE",undefined]]){
+   const denied=await api("/rest/v1/members?id=eq."+mid,method,payload,u.token);
+   assert.equal(denied.ok,false);assert.equal(denied.data.code,"42501");
+  }
+ }
+ for(const u of [d,b,c,oldR,oldC,oldU]){
+  for(const [name,params] of [
+   ["registry_get_identity_subject_v2",{p_member_id:mid}],
+   ["registry_get_identity_review_v2",{p_case_id:caseId}],
+   ["registry_submit_registration_v2",{...create,p_request_id:randomUUID()}],
+   ["registry_admin_member_write_v1",{p_action:"save",p_data:{member_id:mid,notes:"Denied role matrix"}}]
+  ]){
+    const denied=await api("/rest/v1/rpc/"+name,"POST",params,u.token);
+    assert.equal(denied.ok,false,name);assert.equal(denied.data.code,"42501",name);
+  }
+ }
+ const terminal=await api("/rest/v1/rpc/registry_resolve_identity_review_v2","POST",{p_request_id:randomUUID(),p_case_id:caseId,p_expected_version:duplicate.data.version,p_decision:"hold",p_target_candidate_id:null,p_reason:"No independent reviewer appointed"},a.token);
+ assert.equal(terminal.ok,false);assert.equal(terminal.data.code,"42501");
+ assert.equal(sql("select concat((select count(*) from public.members),':',(select count(*) from public.member_ministries),':',(select count(*) from public.audit_logs),':',(select count(*) from registry_private.identity_review_cases))"),before);
+ const malformed=await api("/rest/v1/rpc/registry_get_identity_review_v2","POST",{p_case_id:caseId},"invalid-jwt");
+ assert.equal(malformed.status,401);
+ for(const [u,workspace] of [[d,"curia"],[b,"cowl"],[a,"cowl"],[a,"curia"]]){
+  assert.equal((await finance(req(u,"/api/financial-stewardship/access?workspace="+workspace+"&section=inventory"))).status,403);
+ }
+ console.log("PASS GATE 3 CORE MATRIX: populated Registry reads, direct mutation denial, trusted intake, duplicate hold without reviewer, cross-workspace and former JWT denials, unchanged denied-write counts");
+
  const direct=await api("/rest/v1/v2_launch_staff_appointments","POST",{registry_actor:c.id,cowl_actor:d.id,curia_actor:b.id},a.token);assert.equal(direct.ok,false);
  sql("insert into registry_private.registration_administrators(user_id,active) values ('"+c.id+"',true)");
  assert.equal((await GET(req(a))).status,403,"Unexpected administrator must fail closed");
