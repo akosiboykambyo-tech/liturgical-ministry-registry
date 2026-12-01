@@ -35,6 +35,14 @@ def snapshot(database):
     result["table_acl"]=query(database,"SELECT md5(coalesce(string_agg(n.nspname||'.'||c.relname||':'||pg_get_userbyid(c.relowner)||':'||coalesce(c.relacl::text,'')||':'||c.relrowsecurity::text||':'||c.relforcerowsecurity::text,',' ORDER BY n.nspname,c.relname),'')) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','registry_private') AND c.relkind IN ('r','p')")
     result["routine_security"]=query(database,"SELECT md5(coalesce(string_agg(n.nspname||'.'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef::text||':'||coalesce(p.proacl::text,'')||':'||coalesce(p.proconfig::text,''),',' ORDER BY n.nspname,p.oid::regprocedure::text),'')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','registry_private') AND p.prokind='f'")
     return result
+# Supabase's GraphQL wrapper is provisioned by platform bootstrap and can be
+# absent in a template0 restore even though its ACL is present in pg_dump.
+# Capture its exact definition, owner and extension membership from the
+# disposable source; restore the ACL, never suppress or discard it.
+graphql_signature="graphql_public.graphql(text,text,jsonb,jsonb)"
+graphql_meta_sql="SELECT jsonb_build_object('definition',pg_get_functiondef(p.oid),'owner',pg_get_userbyid(p.proowner),'acl',p.proacl::text,'extension',(SELECT e.extname FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.refclassid='pg_extension'::regclass AND d.deptype='e')) FROM pg_proc p WHERE p.oid=to_regprocedure('"+graphql_signature+"')"
+graphql_source=json.loads(query("postgres",graphql_meta_sql,restore_role))
+assert graphql_source["definition"] and graphql_source["owner"]
 before=snapshot("postgres")
 for table in ["public.members","public.member_ministries","public.audit_logs","public.fs_staff_grants","registry_private.identity_review_cases","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users"]:
     assert int(before[table].split(":")[0])>0,table+" must be populated"
@@ -49,8 +57,40 @@ with tempfile.TemporaryDirectory(prefix="lmr-gate4-") as work:
     query("postgres","CREATE DATABASE "+target+" TEMPLATE template0",restore_role)
     try:
         restore_start=time.monotonic()
+        # Defer ONLY the known GraphQL-wrapper ACL entry. Restore everything
+        # else with ownership and ACLs intact. Then reconstruct that wrapper
+        # if absent and replay the original ACL entry. Unknown errors fail.
         with archive.open("rb") as inp:
-            subprocess.run(prefix+["pg_restore","-U",restore_role,"-d",target,"--exit-on-error","--single-transaction"],stdin=inp,check=True)
+            toc=subprocess.check_output(prefix+["pg_restore","--list"],stdin=inp,text=True)
+        entries=toc.splitlines()
+        deferred=[line for line in entries if re.match(r"^\d+;\s+\d+\s+\d+\s+ACL\s+graphql_public\s+FUNCTION\s+graphql\(",line)]
+        assert len(deferred)==1,"Unexpected GraphQL archive inventory; review rather than skip ACLs"
+        main_list=pathlib.Path(work)/"main.list"
+        acl_list=pathlib.Path(work)/"graphql-acl.list"
+        main_list.write_text("\n".join(line for line in entries if line not in deferred)+"\n")
+        acl_list.write_text(deferred[0]+"\n")
+        # Fixed paths inside verified throwaway DB container, no host mounts.
+        main_remote="/tmp/lmr-gate4-main.list"
+        acl_remote="/tmp/lmr-gate4-graphql-acl.list"
+        for local,remote in [(main_list,main_remote),(acl_list,acl_remote)]:
+            subprocess.run(["docker","cp",str(local),containers[0]+":"+remote],check=True)
+        try:
+            with archive.open("rb") as inp:
+                subprocess.run(prefix+["pg_restore","-U",restore_role,"-d",target,"--exit-on-error","--single-transaction","--use-list="+main_remote],stdin=inp,check=True)
+            if query(target,"SELECT to_regprocedure('"+graphql_signature+"') IS NULL",restore_role)=="t":
+                # The source definition is catalog-derived local fixture SQL,
+                # not a substitute stub or an externally provided command.
+                query(target,graphql_source["definition"],restore_role)
+                def ident(x):
+                    return '"'+x.replace('"','""')+'"'
+                query(target,"ALTER FUNCTION "+graphql_signature+" OWNER TO "+ident(graphql_source["owner"]),restore_role)
+                if graphql_source["extension"]:
+                    query(target,"ALTER EXTENSION "+ident(graphql_source["extension"])+" ADD FUNCTION "+graphql_signature,restore_role)
+            with archive.open("rb") as inp:
+                subprocess.run(prefix+["pg_restore","-U",restore_role,"-d",target,"--exit-on-error","--single-transaction","--use-list="+acl_remote],stdin=inp,check=True)
+            assert json.loads(query(target,graphql_meta_sql,restore_role))==graphql_source,"GraphQL wrapper definition/ownership/ACL/extension differs"
+        finally:
+            subprocess.run(prefix+["rm","-f",main_remote,acl_remote],check=True)
         after=snapshot(target)
         assert after==before,"Restored mismatch in: "+",".join(k for k in before if after.get(k)!=before[k])
         assert snapshot("postgres")==before,"source changed during rehearsal"
