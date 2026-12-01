@@ -153,6 +153,23 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/v2-local-application-csv-bridge.sql"
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
           RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-application-csv-signed.cjs
+      - name: Verify signed exception queues and independent supervision
+        env:
+          CI: 'true'
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/rc1-v2-application-exceptions.REVIEW-ONLY.sql').read_text()
+          old="'lmr_v2_disposable'"
+          assert s.count(old)==1, 'Unexpected guard drift'
+          (Path(os.environ['RUNNER_TEMP'])/'v2-local-application-exceptions.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/v2-local-application-exceptions.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-application-exceptions-signed.mjs
       - name: Tear down local stack
         if: always()
         run: |
