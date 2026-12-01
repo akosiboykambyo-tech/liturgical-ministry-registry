@@ -40,3 +40,26 @@ export async function issueRegistryManifest(file: File, year: number) {
     throw new RegistryV2Error("Unexpected manifest response.");
   return body as { manifest_id: string; file_name: string; row_count: number };
 }
+
+type Identity = {first_name:string;last_name:string;parish:string};
+type IdentitySubject = Identity & {member_id:string;uid:string;identity_revision:number};
+export type IdentityRequest = {body:string;id:string};
+export async function submitRegistryIdentityCorrection(
+  member: Identity & {id:string;uid:string;identity_revision?:number}, proposed: Identity,
+  request: {current:IdentityRequest|null},
+) {
+  const subject = await registryV2Rpc<IdentitySubject>("registry_get_identity_subject_v2",{p_member_id:member.id});
+  if (subject.member_id!==member.id || subject.uid!==member.uid ||
+      subject.first_name!==member.first_name || subject.last_name!==member.last_name || subject.parish!==member.parish ||
+      (member.identity_revision!==undefined && subject.identity_revision!==member.identity_revision) ||
+      !Number.isSafeInteger(subject.identity_revision))
+    throw new RegistryV2Error("Member identity changed. Reload the record before requesting a correction.");
+  const args={p_member_id:member.id,p_data:proposed,p_expected_subject:subject};
+  const body=JSON.stringify(args);
+  if(request.current?.body!==body) request.current={body,id:crypto.randomUUID()};
+  const result=await registryV2Rpc<{status:string;case_id?:string}>("registry_submit_identity_change_v2",{p_request_id:request.current.id,...args});
+  if(result.status==="unchanged") return "Identity is unchanged.";
+  if((result.status==="review_required"||result.status==="referred")&&result.case_id)
+    return (result.status==="referred"?"Parish transfer referred for supervised review. ":"Correction submitted for independent review. ")+"Case: "+result.case_id+". Existing member unchanged.";
+  throw new RegistryV2Error("Correction not confirmed. Reload the record and check Identity Review.");
+}
