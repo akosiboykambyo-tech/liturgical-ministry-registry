@@ -24,7 +24,7 @@ function pg(args,input){
  if(r.status!==0)throw Error('Independent local PostgreSQL command failed: '+String(r.stderr).split('\n')[0].slice(0,300));
  return r.stdout;
 }
-function sql(q){return pg(['psql','-X','-At','-v','ON_ERROR_STOP=1','-U','supabase_admin','-d','postgres','-c',q]).toString().trim();}
+function sql(q){return pg(['psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','supabase_admin','-d','postgres','-c',q]).toString().trim();}
 assert.equal(sql('select current_user||\':\'||rolsuper::text from pg_roles where rolname=current_user'),'supabase_admin:true');
 assert.equal(sql("select marker from registry_private.v2_disposable_fixture"),"synthetic-rc1-independent-"+phase);
 assert.match(sql('show server_version_num'),/^17\d{4}$/);
