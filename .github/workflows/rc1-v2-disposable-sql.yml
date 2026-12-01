@@ -163,6 +163,11 @@ jobs:
           chmod 755 "$qa_dir"
           install -m 644 scripts/qa/rc1-v2-fixture-csv.py scripts/qa/rc1-v2-diverse-25k-benchmark.py "$qa_dir/"
           (cd "$qa_dir" && sudo -u postgres python3 -B rc1-v2-diverse-25k-benchmark.py)
+      - name: Catalog-only authorization inventory on disposable fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < docs/sql/rc1-v2-authorization-inventory.REVIEW-ONLY.sql
       - name: Full 3000-row endurance and concurrent mixed-workload acceptance
         shell: bash
         run: |
