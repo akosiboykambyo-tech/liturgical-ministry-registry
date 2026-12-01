@@ -10,6 +10,7 @@ export function RegistryV2Import({ onBusy, onReview }: { onBusy: (busy: boolean)
   const [summary, setSummary] = useState<ManifestSummary | null>(null);
   const [rows, setRows] = useState<ManifestChunk["rows"]>([]);
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
   const refresh = useCallback(async () => {
@@ -28,7 +29,7 @@ export function RegistryV2Import({ onBusy, onReview }: { onBusy: (busy: boolean)
     finally { inFlight.current = false; setBusy(false); onBusy(false); }
   }
   function choose(m: Manifest) {
-    setSelected(m); setSummary(m.summary); setRows([]);
+    setSelected(m); setSummary(m.summary); setRows([]); setConfirmed(false);
   }
   async function stage() {
     if (!file) return;
@@ -41,7 +42,7 @@ export function RegistryV2Import({ onBusy, onReview }: { onBusy: (busy: boolean)
     });
   }
   async function process() {
-    if (!selected) return;
+    if (!selected || !confirmed) return;
     const id = selected.manifest_id;
     if (!Number.isInteger(selected.row_count) || selected.row_count < 1 || selected.row_count > 3000) {
       setError("Unexpected manifest row count."); return;
@@ -61,6 +62,7 @@ export function RegistryV2Import({ onBusy, onReview }: { onBusy: (busy: boolean)
         setRows(prev => [...prev, ...result.rows]);
       }
       await refresh();
+      setConfirmed(false);
     });
   }
   const button = "border border-[#890022] px-4 py-2 text-sm font-medium text-[#890022] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#890022]";
@@ -85,7 +87,8 @@ export function RegistryV2Import({ onBusy, onReview }: { onBusy: (busy: boolean)
       <h3 className="break-all font-medium">{selected.file_name}</h3>
       <div role="status" aria-live="polite" className="text-sm">{summary.row_count-summary.not_submitted} of {summary.row_count} processed · {summary.created} created · {summary.review_required} review required · {summary.rejected} rejected</div>
       <progress aria-label="Registration import progress" max={summary.row_count} value={summary.row_count-summary.not_submitted} className="w-full"/>
-      <div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={busy || summary.status==="completed"} onClick={process}>{busy?"Processing…":"Start or resume import"}</button><button type="button" disabled={busy} className={button} onClick={onReview}>Identity Review</button></div>
+      {summary.status!=="completed"&&<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)} className="mt-1 accent-[#890022]"/>I understand this import creates Pending Verification registrations and saves unresolved identity cases for independent review.</label>}
+      <div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={busy || !confirmed || summary.status==="completed"} onClick={process}>{busy?"Processing…":"Start or resume import"}</button><button type="button" disabled={busy} className={button} onClick={onReview}>Identity Review</button></div>
       {rows.length>0 && <details><summary className="cursor-pointer text-sm">Source-row outcomes ({rows.length})</summary><div className="max-h-80 overflow-auto"><table className="w-full text-left text-sm"><thead><tr><th scope="col">Row</th><th scope="col">Outcome</th><th scope="col">Reference</th></tr></thead><tbody>{rows.map(r=><tr key={r.row_number} className="border-t"><td>{r.row_number}</td><td>{r.outcome.status.replaceAll("_"," ")}</td><td className="break-all">{r.outcome.uid ?? r.outcome.case_id ?? "—"}</td></tr>)}</tbody></table></div></details>}
     </div>}
   </section>;

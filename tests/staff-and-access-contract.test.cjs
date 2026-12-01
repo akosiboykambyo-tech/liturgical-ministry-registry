@@ -24,5 +24,9 @@ test("Launch roster binds real approved account IDs and denies extra active gran
  assert.match(sql,/curia_financial_workspace_viewer/);
  assert.match(sql,/ENABLE ROW LEVEL SECURITY/);
  assert.match(sql,/FROM PUBLIC,anon,authenticated,service_role/);
- assert.doesNotMatch(sql,/INSERT INTO registry_private\.v2_launch_staff_appointments|staff_access_change_v1/);
+ assert.match(sql,/CREATE FUNCTION registry_private\.v2_bind_launch_staff/);
+ assert.match(sql,/v2_launch_binding_preflight/);
+ assert.match(sql,/REVOKE ALL ON FUNCTION registry_private\.v2_launch_binding_preflight[\s\S]*?FROM PUBLIC,anon,authenticated,service_role/);
+ assert.match(sql,/v2_launch_appointment_no_rewrite/);
+ assert.doesNotMatch(sql,/staff_access_change_v1|INSERT INTO public\.fs_staff_grants/);
 });

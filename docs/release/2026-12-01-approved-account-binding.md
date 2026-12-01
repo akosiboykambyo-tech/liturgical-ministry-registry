@@ -1,0 +1,9 @@
+# Gate 2 — Approved account binding (review only)
+
+Institutional scope: exactly one designated Registry Administrator with COWL read-only viewer access and one distinct Curia read-only viewer. No other live or scheduled financial grant, platform provisioner or independent decision capability. No names, emails, UUIDs, credentials or approval evidence containing personal data are committed here.
+
+The owner must verify the actual two existing accounts privately in Supabase Authentication before the approved cutover. Match the official identity, confirmed email and Auth UUID; confirm that neither account is anonymous, banned or duplicated. Do not paste account IDs, passwords or tokens into chat or GitHub. The existing metadata-only authorization does not authorize inspection of auth.users or live role records. Actual account binding and role reconciliation are separately authorized operations, not performed here.
+
+The disposable binding preflight accepts the two supplied UUIDs and returns only boolean checks. It requires confirmed accounts, exact existing grants, no extra non-revoked (including scheduled or expired-but-not-revoked) financial grants, no active independent role, and a compatible appointment. The owner-only binding operation locks the appointment and grant tables, checks the two Auth rows, rechecks all conditions, and inserts a single immutable appointment with a documented institutional reference. Replays must match both identities and reference. It never creates accounts or changes a grant; any discrepancy is a stop requiring documented reconciliation. No API-role execution. All tests use synthetic local Auth UUIDs; no live account verification or binding is implied.
+
+Release remains blocked pending complete Gate 1 parity, actual approved identity mapping, global authorization, populated migration/recovery and independent review. A checked synthetic binding is not authority to run the same operation in Production.

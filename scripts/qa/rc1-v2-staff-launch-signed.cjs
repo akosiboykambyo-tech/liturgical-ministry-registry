@@ -53,7 +53,25 @@ async function main(){
  sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,authorization_reference) values ('"+a.id+"','cowl_financial_workspace_viewer','"+b.id+"','Synthetic appointment reference only'),('"+b.id+"','curia_financial_workspace_viewer','"+a.id+"','Synthetic appointment reference only')");
  const req=(u,route="/api/admin/staff-access")=>new NextRequest("http://localhost"+route,{headers:u?{authorization:"Bearer "+u.token}:{}});
  assert.equal((await GET(req(a))).status,403,"No appointment binding may disclose a roster");
- sql("insert into registry_private.v2_launch_staff_appointments(registry_actor,curia_actor,authorization_reference) values ('"+a.id+"','"+b.id+"','Synthetic two-person launch fixture')");
+ const preflight=(x,y)=>JSON.parse(sql("select registry_private.v2_launch_binding_preflight('"+x+"','"+y+"')"));
+ const bind=(x,y,reference="Synthetic two-person launch fixture")=>JSON.parse(sql("select registry_private.v2_bind_launch_staff('"+x+"','"+y+"','"+reference+"')"));
+ const denyBind=(x,y,reference="Synthetic two-person launch fixture")=>{
+  const p=spawnSync("psql",["-X","-At","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-c","select registry_private.v2_bind_launch_staff('"+x+"','"+y+"','"+reference+"')"],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
+  assert.notEqual(p.status,0);assert.match(p.stderr,/Approved accounts or grants do not match|Existing appointment reference differs/);
+ };
+ assert.equal(preflight(a.id,a.id).distinct_accounts,false);denyBind(a.id,a.id);
+ assert.equal(preflight(a.id,c.id).finance_grants_match,false);denyBind(a.id,c.id);
+ assert.equal(sql("select count(*) from registry_private.v2_launch_staff_appointments"),"0");
+ sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,granted_at,authorization_reference) values ('"+c.id+"','cowl_financial_workspace_viewer','"+a.id+"',now()+interval '1 day','Synthetic future grant drift')");
+ assert.equal(preflight(a.id,b.id).finance_grants_match,false);denyBind(a.id,b.id);
+ sql("update public.fs_staff_grants set revoked_at=now(),revoked_by='"+a.id+"' where user_id='"+c.id+"'");
+ assert.ok(Object.values(preflight(a.id,b.id)).every(v=>v===true));
+ assert.equal(bind(a.id,b.id).status,"bound");
+ assert.equal(bind(a.id,b.id).status,"already_bound");
+ denyBind(a.id,b.id,"Different synthetic appointment reference");
+ assert.equal(sql("select count(*) from registry_private.v2_launch_staff_appointments"),"1");
+ assert.equal(sql("select has_function_privilege('authenticated','registry_private.v2_bind_launch_staff(uuid,uuid,text)','EXECUTE') OR has_function_privilege('service_role','registry_private.v2_bind_launch_staff(uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','registry_private.v2_bind_launch_staff(uuid,uuid,text)','EXECUTE')"),"f");
+ console.log("PASS STAFF BINDING: confirmed identities, no future grant drift, owner-only exact replay and immutable appointment");
  const result=await GET(req(a));assert.equal(result.status,200);const body=await result.json();
  assert.equal(body.users.length,2);assert.equal(body.mutationsEnabled,false);assert.equal(body.currentUserId,a.id);
  assert.deepEqual(body.users.find(x=>x.id===a.id).roles.map(x=>x.roleCode).sort(),["cowl_financial_workspace_viewer","registry_administrator"]);
