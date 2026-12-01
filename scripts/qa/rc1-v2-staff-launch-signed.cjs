@@ -43,53 +43,63 @@ async function user(name){
 }
 
 async function main(){
- const [a,b,c]=await Promise.all(["registry","curia","ordinary"].map(user));
- // Last suite in a disposable stack: retire earlier synthetic grants only.
+ const [a,d,b,c]=await Promise.all(["registry","cowl","curia","ordinary"].map(user));
  sql("update registry_private.registration_administrators set active=false,revoked_at=now() where active");
  sql("update registry_private.identity_reviewer_grants set active=false,revoked_at=now(),revoked_by='"+a.id+"' where active");
  for(const table of ["v2_evidence_custodian_grants","v2_legacy_supervisor_grants","v2_batch_supervisor_grants"])
    sql("update registry_private."+table+" set active=false,revoked_at=now() where active");
  sql("insert into registry_private.registration_administrators(user_id,active) values ('"+a.id+"',true)");
- sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,authorization_reference) values ('"+a.id+"','cowl_financial_workspace_viewer','"+b.id+"','Synthetic appointment reference only'),('"+b.id+"','curia_financial_workspace_viewer','"+a.id+"','Synthetic appointment reference only')");
+ sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,authorization_reference) values ('"+d.id+"','cowl_financial_workspace_viewer','"+a.id+"','Synthetic appointment reference only'),('"+b.id+"','curia_financial_workspace_viewer','"+a.id+"','Synthetic appointment reference only')");
  const req=(u,route="/api/admin/staff-access")=>new NextRequest("http://localhost"+route,{headers:u?{authorization:"Bearer "+u.token}:{}});
- assert.equal((await GET(req(a))).status,403,"No appointment binding may disclose a roster");
- const preflight=(x,y)=>JSON.parse(sql("select registry_private.v2_launch_binding_preflight('"+x+"','"+y+"')"));
- const bind=(x,y,reference="Synthetic two-person launch fixture")=>JSON.parse(sql("select registry_private.v2_bind_launch_staff('"+x+"','"+y+"','"+reference+"')"));
- const denyBind=(x,y,reference="Synthetic two-person launch fixture")=>{
-  const p=spawnSync("psql",["-X","-At","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-c","select registry_private.v2_bind_launch_staff('"+x+"','"+y+"','"+reference+"')"],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
+ assert.equal((await GET(req(a))).status,403);
+ const preflight=(x,y,z)=>JSON.parse(sql("select registry_private.v2_launch_binding_preflight('"+x+"','"+y+"','"+z+"')"));
+ const bindingSql=(x,y,z,reference)=>"select registry_private.v2_bind_launch_staff('"+x+"','"+y+"','"+z+"','"+reference+"')";
+ const bind=(x,y,z,reference="Synthetic three-account launch fixture")=>JSON.parse(sql(bindingSql(x,y,z,reference)));
+ const denyBind=(x,y,z,reference="Synthetic three-account launch fixture")=>{
+  const p=spawnSync("psql",["-X","-At","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-c",bindingSql(x,y,z,reference)],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
   assert.notEqual(p.status,0);assert.match(p.stderr,/Approved accounts or grants do not match|Existing appointment reference differs/);
  };
- assert.equal(preflight(a.id,a.id).distinct_accounts,false);denyBind(a.id,a.id);
- assert.equal(preflight(a.id,c.id).finance_grants_match,false);denyBind(a.id,c.id);
+ assert.equal(preflight(a.id,a.id,b.id).distinct_accounts,false);denyBind(a.id,a.id,b.id);
+ assert.equal(preflight(a.id,d.id,d.id).distinct_accounts,false);denyBind(a.id,d.id,d.id);
+ assert.equal(preflight(a.id,b.id,d.id).finance_grants_match,false);denyBind(a.id,b.id,d.id);
+ assert.equal(preflight(a.id,c.id,b.id).finance_grants_match,false);denyBind(a.id,c.id,b.id);
  assert.equal(sql("select count(*) from registry_private.v2_launch_staff_appointments"),"0");
  sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,granted_at,authorization_reference) values ('"+c.id+"','cowl_financial_workspace_viewer','"+a.id+"',now()+interval '1 day','Synthetic future grant drift')");
- assert.equal(preflight(a.id,b.id).finance_grants_match,false);denyBind(a.id,b.id);
+ assert.equal(preflight(a.id,d.id,b.id).finance_grants_match,false);denyBind(a.id,d.id,b.id);
  sql("update public.fs_staff_grants set revoked_at=now(),revoked_by='"+a.id+"' where user_id='"+c.id+"'");
- assert.ok(Object.values(preflight(a.id,b.id)).every(v=>v===true));
- assert.equal(bind(a.id,b.id).status,"bound");
- assert.equal(bind(a.id,b.id).status,"already_bound");
- denyBind(a.id,b.id,"Different synthetic appointment reference");
+ assert.ok(Object.values(preflight(a.id,d.id,b.id)).every(v=>v===true));
+ assert.equal(bind(a.id,d.id,b.id).status,"bound");
+ assert.equal(bind(a.id,d.id,b.id).status,"already_bound");
+ denyBind(a.id,d.id,b.id,"Different synthetic appointment reference");
  assert.equal(sql("select count(*) from registry_private.v2_launch_staff_appointments"),"1");
- assert.equal(sql("select has_function_privilege('authenticated','registry_private.v2_bind_launch_staff(uuid,uuid,text)','EXECUTE') OR has_function_privilege('service_role','registry_private.v2_bind_launch_staff(uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','registry_private.v2_bind_launch_staff(uuid,uuid,text)','EXECUTE')"),"f");
- console.log("PASS STAFF BINDING: confirmed identities, no future grant drift, owner-only exact replay and immutable appointment");
+ assert.equal(sql("select has_function_privilege('authenticated','registry_private.v2_bind_launch_staff(uuid,uuid,uuid,text)','EXECUTE') OR has_function_privilege('service_role','registry_private.v2_bind_launch_staff(uuid,uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','registry_private.v2_bind_launch_staff(uuid,uuid,uuid,text)','EXECUTE')"),"f");
+ console.log("PASS STAFF BINDING: three distinct confirmed accounts, no future grant drift, exact replay and immutable appointment");
  const result=await GET(req(a));assert.equal(result.status,200);const body=await result.json();
- assert.equal(body.users.length,2);assert.equal(body.mutationsEnabled,false);assert.equal(body.currentUserId,a.id);
- assert.deepEqual(body.users.find(x=>x.id===a.id).roles.map(x=>x.roleCode).sort(),["cowl_financial_workspace_viewer","registry_administrator"]);
- assert.deepEqual(body.users.find(x=>x.id===b.id).roles.map(x=>x.roleCode),["curia_financial_workspace_viewer"]);
- assert.equal((await GET(req(b))).status,403);assert.equal((await GET(req(c))).status,403);assert.equal((await GET(req(null))).status,401);
+ assert.equal(body.users.length,3);assert.equal(body.mutationsEnabled,false);assert.equal(body.currentUserId,a.id);
+ for(const [u,role] of [[a,"registry_administrator"],[d,"cowl_financial_workspace_viewer"],[b,"curia_financial_workspace_viewer"]]){
+   assert.deepEqual(body.users.find(x=>x.id===u.id).roles.map(x=>x.roleCode),[role]);
+ }
+ for(const u of [d,b,c])assert.equal((await GET(req(u))).status,403);
+ assert.equal((await GET(req(null))).status,401);
  process.env.STAFF_ACCESS_MUTATIONS_ENABLED="true";assert.equal((await POST()).status,403);
- const p=await finance(req(a,"/api/financial-stewardship/access?workspace=all"));assert.equal(p.status,200);const pa=await p.json();assert.ok(pa.access.cowl.length>0);assert.equal(pa.access.curia.length,0);
- const q=await finance(req(b,"/api/financial-stewardship/access?workspace=all"));assert.equal(q.status,200);const qb=await q.json();assert.ok(qb.access.curia.length>0);assert.equal(qb.access.cowl.length,0);
- assert.equal((await finance(req(c,"/api/financial-stewardship/access?workspace=all"))).status,403);
- const direct=await api("/rest/v1/v2_launch_staff_appointments","POST",{registry_actor:c.id,curia_actor:b.id},a.token);assert.equal(direct.ok,false);
+ const all="/api/financial-stewardship/access?workspace=all";
+ assert.equal((await finance(req(a,all))).status,403,"Registry account has no finance access");
+ assert.equal((await finance(req(c,all))).status,403);
+ for(const [u,allowed,denied] of [[d,"cowl","curia"],[b,"curia","cowl"]]){
+   const response=await finance(req(u,all));assert.equal(response.status,200);
+   const data=await response.json();assert.ok(data.access[allowed].length>0);assert.equal(data.access[denied].length,0);
+   assert.equal(data.registryAdmin,false);
+   const r=await api("/rest/v1/rpc/registry_submit_registration_v2","POST",{p_request_id:randomUUID(),p_data:{first_name:"Unauthorized",last_name:"Fixture",parish:"San Bartolome Parish",ministries:["Mother Butler Guild"],service_year:2026,notes:null}},u.token);
+   assert.equal(r.ok,false);assert.equal(r.data.code,"42501");
+ }
+ const direct=await api("/rest/v1/v2_launch_staff_appointments","POST",{registry_actor:c.id,cowl_actor:d.id,curia_actor:b.id},a.token);assert.equal(direct.ok,false);
  sql("insert into registry_private.registration_administrators(user_id,active) values ('"+c.id+"',true)");
  assert.equal((await GET(req(a))).status,403,"Unexpected administrator must fail closed");
  sql("update registry_private.registration_administrators set active=false,revoked_at=now() where user_id='"+c.id+"'");
  sql("update public.fs_staff_grants set revoked_at=now(),revoked_by='"+a.id+"' where user_id='"+b.id+"'");
  assert.equal((await GET(req(a))).status,403);
- assert.equal((await finance(req(b,"/api/financial-stewardship/access?workspace=all"))).status,403);
- assert.equal((await api("/rest/v1/rpc/registry_submit_registration_v2","POST",{p_request_id:randomUUID(),p_data:{first_name:"Unauthorized",last_name:"Fixture",parish:"San Bartolome Parish",ministries:["Mother Butler Guild"],service_year:2026,notes:null}},b.token)).data.code,"42501");
+ assert.equal((await finance(req(b,all))).status,403);
  process.env.LMR_V2_DISPOSABLE="false";assert.equal((await GET(req(a))).status,503);
- console.log("PASS STAFF LAUNCH: exact synthetic two-person appointments, read-only role separation, no mutation path, scope drift and revocation fail closed");
+ console.log("PASS STAFF LAUNCH: three separate accounts, Registry-only and isolated read-only finance, no mutation path, drift and revocation fail closed");
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

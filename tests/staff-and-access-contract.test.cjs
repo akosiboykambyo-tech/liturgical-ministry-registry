@@ -17,7 +17,10 @@ test("Launch directory is JWT-scoped, loopback-only and has no provisioning path
 test("Launch roster binds real approved account IDs and denies extra active grants",()=>{
  const sql=read("docs/sql/staff-access-provisioning.REVIEW-ONLY.sql");
  assert.match(sql,/actor uuid:=auth\.uid\(\)/);
- assert.match(sql,/registry_actor<>curia_actor/);
+ assert.match(sql,/registry_actor<>curia_actor AND registry_actor<>cowl_actor AND cowl_actor<>curia_actor/);
+ assert.match(sql,/user_id=a.cowl_actor AND role_code='cowl_financial_workspace_viewer'/);
+ assert.match(sql,/user_id=p_cowl AND role_code='cowl_financial_workspace_viewer'/);
+ assert.match(read("app/api/admin/staff-access/route.ts"),/users.length !== 3/);
  assert.match(sql,/identity_reviewer_grants WHERE active/);
  assert.match(sql,/v2_batch_supervisor_grants WHERE active/);
  assert.match(sql,/cowl_financial_workspace_viewer/);

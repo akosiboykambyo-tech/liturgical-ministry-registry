@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     const result = await client.rpc("staff_access_launch_roster_v1");
     if (result.error) return reply(result.error.code === "42501" ? 403 : 503,
       { error: "Approved staff scope could not be verified. No directory data was disclosed." });
-    if (!Array.isArray(result.data?.users) || result.data.users.length !== 2 ||
+    if (!Array.isArray(result.data?.users) || result.data.users.length !== 3 ||
         result.data.currentUserId !== verified.data.user.id || result.data.mutationsEnabled !== false)
       return reply(503, { error: "Approved staff scope could not be verified." });
     return reply(200, result.data);

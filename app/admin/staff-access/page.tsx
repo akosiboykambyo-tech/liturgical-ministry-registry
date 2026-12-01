@@ -20,7 +20,7 @@ export default function StaffAndAccessPage(){
    const response=await fetch("/api/admin/staff-access",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal});
    const data=await response.json();
    if(signal.aborted)return;
-   if(!response.ok||!Array.isArray(data.users)||data.users.length!==2||data.mutationsEnabled!==false)throw new Error(data.error||"Approved staff directory unavailable.");
+   if(!response.ok||!Array.isArray(data.users)||data.users.length!==3||data.mutationsEnabled!==false)throw new Error(data.error||"Approved staff directory unavailable.");
    setDirectory(data);
   }catch(e){if(!signal.aborted)setError(e instanceof Error?e.message:"Staff directory unavailable.");}
   finally{if(!signal.aborted)setBusy(false);}
@@ -39,7 +39,7 @@ export default function StaffAndAccessPage(){
    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-xl font-semibold"><Users className="h-5 w-5" aria-hidden="true"/>Staff Directory</h2><button className={button} disabled={busy} type="button" onClick={()=>setRefresh(n=>n+1)}><RefreshCw className="h-4 w-4" aria-hidden="true"/>Refresh</button></div>
    {busy&&<p role="status" className="text-sm text-[#6B5C62]">Verifying approved staff access…</p>}
    {error&&<p role="alert" className="border-l-2 border-[#890022] bg-[#FBF3F5] p-3 text-sm">{error}</p>}
-   {directory&&<ul className="grid gap-3 sm:grid-cols-2">{directory.users.map(user=><li key={user.id} className="space-y-3 border border-[#E6DADB] p-4">
+   {directory&&<ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{directory.users.map(user=><li key={user.id} className="space-y-3 border border-[#E6DADB] p-4">
     <p className="break-all font-semibold">{user.email||"Account email unavailable"}</p>
     {user.id===directory.currentUserId&&<p className="text-xs text-[#6B5C62]">Your account</p>}
     <ul className="space-y-2">{user.roles.map(r=><li className="border border-[#B7D4CC] bg-[#F1FAF7] px-3 py-2 text-sm font-medium text-[#0B5C5A]" key={r.roleCode}>{labels[r.roleCode]??"Restricted role"}</li>)}</ul>
