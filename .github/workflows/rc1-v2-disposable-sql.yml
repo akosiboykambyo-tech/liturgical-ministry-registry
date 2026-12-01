@@ -1,0 +1,74 @@
+name: RC1 duplicate arbitration v2 — disposable SQL contract
+on:
+  pull_request:
+    branches: [integration/rc1-security-consolidation-20261123]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-sql-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Create isolated PostgreSQL fixture (no remote credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql
+          sudo -u postgres createdb lmr_v2_disposable
+          run_sql() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable "$@"; }
+          run_sql < tests/qa/rc1-v2-slice1-bootstrap.sql
+          run_sql < tests/qa/rc1-live-prodshape-schema.sql
+          python3 scripts/qa/rc1-extract-production-rpc.py "$RUNNER_TEMP/rc1-v2-legacy-rpcs.sql"
+          run_sql < "$RUNNER_TEMP/rc1-v2-legacy-rpcs.sql"
+          run_sql -c "CREATE TABLE registry_private.v2_disposable_fixture(marker text PRIMARY KEY); INSERT INTO registry_private.v2_disposable_fixture VALUES ('synthetic-rc1-v2');"
+          run_sql < docs/sql/rc1-duplicate-arbitration-v2-slice1.REVIEW-ONLY.sql
+          run_sql -c "SELECT version();"
+      - name: SQL-role simulation, not genuine JWT or GoTrue acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-slice1-contract.sql
+      - name: Two separate connections — concurrent conflicting registrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_sql() { sudo -u postgres psql -X -At -v ON_ERROR_STOP=1 -d lmr_v2_disposable "$@"; }
+          (
+            run_sql <<'SQL'
+          SET application_name='v2-concurrency-a';
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',true);
+          SELECT public.registry_submit_registration_v2('20000000-0000-0000-0000-000000000001','{"first_name":"Concurrency","last_name":"Fixture","parish":"Synthetic A","service_year":2026,"ministries":["Mother Butler Guild"]}')->>'status';
+          SELECT pg_sleep(5);
+          COMMIT;
+          SQL
+          ) > "$RUNNER_TEMP/v2-first.txt" &
+          pid=$!
+          ready=false
+          for attempt in $(seq 1 40); do
+            if [ "$(run_sql -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='v2-concurrency-a' AND state='active' AND query LIKE 'SELECT pg_sleep%';")" = 1 ]; then ready=true; break; fi
+            sleep 0.1
+          done
+          if [ "$ready" != true ]; then wait "$pid" || true; cat "$RUNNER_TEMP/v2-first.txt"; exit 1; fi
+          run_sql <<'SQL' > "$RUNNER_TEMP/v2-second.txt"
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',true);
+          SELECT public.registry_submit_registration_v2('20000000-0000-0000-0000-000000000002','{"first_name":"Concurrency","last_name":"Fixture","parish":"Synthetic B","service_year":2026,"ministries":["Mother Butler Guild"]}')->>'status';
+          COMMIT;
+          SQL
+          wait "$pid"
+          grep -qx created "$RUNNER_TEMP/v2-first.txt"
+          grep -qx review_required "$RUNNER_TEMP/v2-second.txt"
+          test "$(run_sql -c "SELECT count(*) FROM public.members WHERE first_name='Concurrency' AND last_name='Fixture';")" = 1
+          test "$(run_sql -c "SELECT count(*) FROM registry_private.identity_review_cases WHERE incoming_payload->>'first_name'='Concurrency';")" = 1
+          test "$(run_sql -c "SELECT count(*) FROM registry_private.identity_write_permits;")" = 0
+          echo 'PASS: two independent connections, one created and one durable review'
+      - name: Scope notice
+        if: always()
+        run: echo 'Disposable PostgreSQL only; no remote TEST/PROD, real credentials, migrations, signed-session acceptance or production rollout.'
