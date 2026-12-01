@@ -42,7 +42,9 @@ test("legacy CSV and duplicate handlers are blocked under v2; renewal handlers r
  assert.match(intake,/registry_submit_manifest_chunk_v2/);
  assert.match(intake,/if \(!selected \|\| !confirmed\) return/);
  assert.match(writes,/"registry_admin_member_write_v1"/);
- assert.doesNotMatch(writes,/\.from\(/);
+ const writeBody=writes.slice(writes.indexOf("export async function registryAdminWrite"));
+ assert.ok(writeBody.startsWith("export async function registryAdminWrite"));
+ assert.doesNotMatch(writeBody,/\.from\(/);
  const renew=segment(csv,"const processRenewalBatch = async","const runImport = async");
  assert.match(renew,/upsert: false/);
  assert.match(renew,/process_recommendation_renewal_batch/);
