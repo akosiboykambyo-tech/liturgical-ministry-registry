@@ -26,12 +26,14 @@ jobs:
           run_sql < "$RUNNER_TEMP/rc1-v2-legacy-rpcs.sql"
           run_sql -c "CREATE TABLE registry_private.v2_disposable_fixture(marker text PRIMARY KEY); INSERT INTO registry_private.v2_disposable_fixture VALUES ('synthetic-rc1-v2');"
           run_sql < docs/sql/rc1-duplicate-arbitration-v2-slice1.REVIEW-ONLY.sql
+          run_sql < docs/sql/rc1-duplicate-arbitration-v2-slice2.REVIEW-ONLY.sql
           run_sql -c "SELECT version();"
       - name: SQL-role simulation, not genuine JWT or GoTrue acceptance
         shell: bash
         run: |
           set -euo pipefail
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-slice1-contract.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-slice2-contract.sql
       - name: Two separate connections — concurrent conflicting registrations
         shell: bash
         run: |
