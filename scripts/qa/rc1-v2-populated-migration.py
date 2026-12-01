@@ -26,6 +26,8 @@ def runfile(path):
     sql(pathlib.Path(path).read_text())
 require(scalar("SELECT current_database()='lmr_v2_disposable' AND inet_server_addr() IS NULL AND to_regclass('public.members') IS NULL;")=="t","Fresh local fixture required")
 runfile("tests/qa/rc1-v2-slice1-bootstrap.sql")
+# Manifest SQL expects the same explicit API role as the existing SQL CI.
+sql("CREATE ROLE service_role NOLOGIN;")
 runfile("tests/qa/rc1-live-prodshape-schema.sql")
 # Use only the exact previously reviewed RPC bodies, not the Production migration.
 import tempfile
