@@ -82,11 +82,18 @@ jobs:
           run_sql < tests/qa/rc1-v2-slice3a-contract.sql
           run_sql < docs/sql/rc1-duplicate-arbitration-v2-slice3a-legacy-supervision.REVIEW-ONLY.sql
           run_sql < tests/qa/rc1-v2-slice3a-legacy-supervision-contract.sql
+      - name: Apply recall-preserving matching optimization
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < docs/sql/rc1-duplicate-arbitration-v2-slice3b-performance.REVIEW-ONLY.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-slice3b-recall-contract.sql
       - name: Synthetic load benchmark (timed 1,001 and 10,001 member fixtures)
         shell: bash
         run: |
           set -euo pipefail
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-benchmark.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-slice3b-recall-contract.sql
       - name: Scope notice
         if: always()
         run: echo 'Disposable PostgreSQL only; no remote TEST/PROD, real credentials, migrations, signed-session acceptance or production rollout.'
