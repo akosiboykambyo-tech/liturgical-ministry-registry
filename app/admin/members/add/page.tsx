@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { registryV2Enabled, registryV2Rpc } from "@/lib/registry-v2-client";
 import { Check, ChevronsUpDown } from "@/components/phosphor-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -30,6 +31,8 @@ export default function AddMemberPage() {
   const [ministries, setMinistries] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const v2Flight = useRef(false);
+  const v2Request = useRef<{body:string;id:string}|null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [dupeMatch, setDupeMatch] = useState<Member | null>(null);
@@ -40,6 +43,7 @@ export default function AddMemberPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || v2Flight.current) return;
     // All creates and duplicate flags now use an owner-guarded database RPC.
     // Do not fall back to direct member/assignment table writes.
     setError(null);
@@ -65,6 +69,38 @@ export default function AddMemberPage() {
     }
 
     setSubmitting(true);
+    if (registryV2Enabled) {
+      v2Flight.current = true;
+      const data = {
+        first_name: validated.normalized.first_name,
+        last_name: validated.normalized.last_name,
+        parish: validated.normalized.parish,
+        ministries: approved.ministries,
+        service_year: serviceYear,
+        notes: notes.trim() || null,
+      };
+      const body = JSON.stringify(data);
+      if (v2Request.current?.body !== body) v2Request.current = { body, id: crypto.randomUUID() };
+      try {
+        const result = await registryV2Rpc<{status:string;member_id?:string;uid?:string;case_id?:string;version?:number}>(
+          "registry_submit_registration_v2", {p_request_id:v2Request.current.id,p_data:data}
+        );
+        if (result.status === "created" && result.member_id && result.uid) {
+          setSuccess("Member created (UID: "+result.uid+"). Awaiting per-ministry verification.");
+        } else if (result.status === "review_required" && result.case_id) {
+          setSuccess("Registration saved for independent identity review. Case: "+result.case_id+". No additional member was created.");
+        } else throw new Error("Unexpected registration outcome. Check the saved record before retrying.");
+        v2Request.current = null;
+        setFirstName(""); setLastName(""); setParish(""); setCustomParish(""); setMinistries([]);
+        setServiceYear(new Date().getFullYear()); setNotes("");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Registration unconfirmed. Retry the unchanged request.");
+      } finally {
+        v2Flight.current = false;
+        setSubmitting(false);
+      }
+      return; // Never fall back to legacy intake on v2 failure.
+    }
     const result = await importSingleMember({
       first_name: validated.normalized.first_name,
       last_name: validated.normalized.last_name,
@@ -114,7 +150,7 @@ export default function AddMemberPage() {
 
       {success && (
         <div role="status" className="flex items-start gap-3 border-l-[3px] border-[#0B7069] bg-[#EAF5F1] px-4 py-3 text-sm text-[#07594F]">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{success}</span>
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{success}{registryV2Enabled && success.startsWith("Registration saved") && <> <Link href="/admin/import?tab=pending" className="underline font-semibold">Open Identity Review</Link></>}</span>
         </div>
       )}
       {dupeMatch && (
