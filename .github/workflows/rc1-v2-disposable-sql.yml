@@ -71,6 +71,15 @@ jobs:
           test "$(run_sql -c "SELECT count(*) FROM registry_private.identity_review_cases WHERE incoming_payload->>'first_name'='Concurrency';")" = 1
           test "$(run_sql -c "SELECT count(*) FROM registry_private.identity_write_permits;")" = 0
           echo 'PASS: two independent connections, one created and one durable review'
+      - name: Install and verify Slice 3A on populated disposable fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_sql() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable "$@"; }
+          # Deliberately simulate historical direct grants before applying fences.
+          run_sql -c "CREATE ROLE service_role NOLOGIN; GRANT INSERT,UPDATE,DELETE,TRUNCATE ON public.members,public.member_ministries,public.duplicate_flags,public.import_batches,public.audit_logs TO authenticated,service_role; GRANT UPDATE(notes) ON public.members TO authenticated;"
+          run_sql < docs/sql/rc1-duplicate-arbitration-v2-slice3a.REVIEW-ONLY.sql
+          run_sql < tests/qa/rc1-v2-slice3a-contract.sql
       - name: Synthetic load benchmark (timed 1,001 and 10,001 member fixtures)
         shell: bash
         run: |
