@@ -32,8 +32,47 @@ def snapshot(database):
     for table in tables:
         result[table]=query(database,"SELECT count(*)::text || ':' || md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM "+table+" t")
     result["policies"]=query(database,"SELECT md5(coalesce(string_agg(to_jsonb(p)::text,',' ORDER BY schemaname,tablename,policyname),'')) FROM pg_policies p WHERE schemaname IN ('public','registry_private')")
-    result["table_acl"]=query(database,"SELECT md5(coalesce(string_agg(n.nspname||'.'||c.relname||':'||pg_get_userbyid(c.relowner)||':'||coalesce(c.relacl::text,'')||':'||c.relrowsecurity::text||':'||c.relforcerowsecurity::text,',' ORDER BY n.nspname,c.relname),'')) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','registry_private') AND c.relkind IN ('r','p')")
-    result["routine_security"]=query(database,"SELECT md5(coalesce(string_agg(n.nspname||'.'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef::text||':'||coalesce(p.proacl::text,'')||':'||coalesce(p.proconfig::text,''),',' ORDER BY n.nspname,p.oid::regprocedure::text),'')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','registry_private') AND p.prokind='f'")
+    # ACL arrays are unordered; NULL means the built-in default. Expand every
+    # ACL into sorted grants (including grantor and grant option), retaining
+    # ownership, RLS flags, column grants, defaults and effective API rights.
+    # Compare per-object catalog values; a real extra/missing grant still fails.
+    table_security_sql = """
+    SELECT coalesce(jsonb_object_agg(n.nspname||'.'||c.relname,
+      jsonb_build_object('owner',pg_get_userbyid(c.relowner),'rls',c.relrowsecurity,'force_rls',c.relforcerowsecurity,
+        'acl',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
+          FROM aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x),'[]'::jsonb),
+        'columns',coalesce((SELECT jsonb_object_agg(a.attname,
+          coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
+           FROM aclexplode(coalesce(a.attacl,'{}'::aclitem[])) x),'[]'::jsonb))
+          FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped),'{}'::jsonb),
+        'api_rights', (SELECT jsonb_object_agg(r.rolname,(SELECT jsonb_object_agg(p.privilege,has_table_privilege(r.oid,c.oid,p.privilege))
+          FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p(privilege)))
+          FROM pg_roles r WHERE r.rolname IN ('anon','authenticated','service_role'))
+      )),'{}'::jsonb)
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname IN ('public','registry_private','auth','storage') AND c.relkind IN ('r','p')
+    """
+    result["table_acl"]=json.loads(query(database,table_security_sql,restore_role))
+    routine_security_sql = """
+    SELECT coalesce(jsonb_object_agg(n.nspname||'.'||p.oid::regprocedure::text,
+      jsonb_build_object('owner',pg_get_userbyid(p.proowner),'definer',p.prosecdef,
+      'acl',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
+      FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) x),'[]'::jsonb),
+      'config',coalesce(to_jsonb(p.proconfig),'[]'::jsonb),'definition_digest',md5(pg_get_functiondef(p.oid)),
+      'api_rights',(SELECT jsonb_object_agg(r.rolname,has_function_privilege(r.oid,p.oid,'EXECUTE'))
+      FROM pg_roles r WHERE r.rolname IN ('anon','authenticated','service_role')))),'{}'::jsonb)
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname IN ('public','registry_private') AND p.prokind='f'
+    """
+    result["routine_security"]=json.loads(query(database,routine_security_sql,restore_role))
+    default_acl_sql = """
+    SELECT coalesce(jsonb_object_agg(pg_get_userbyid(d.defaclrole)||':'||coalesce(n.nspname,'GLOBAL')||':'||d.defaclobjtype,
+    coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
+     FROM aclexplode(d.defaclacl) x),'[]'::jsonb)),'{}'::jsonb)
+    FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
+    WHERE d.defaclnamespace=0 OR n.nspname IN ('public','registry_private','auth','storage')
+    """
+    result["default_acl"]=json.loads(query(database,default_acl_sql,restore_role))
     return result
 # Supabase's GraphQL wrapper is provisioned by platform bootstrap and can be
 # absent in a template0 restore even though its ACL is present in pg_dump.
@@ -92,7 +131,21 @@ with tempfile.TemporaryDirectory(prefix="lmr-gate4-") as work:
         finally:
             subprocess.run(prefix+["rm","-f",main_remote,acl_remote],check=True)
         after=snapshot(target)
-        assert after==before,"Restored mismatch in: "+",".join(k for k in before if after.get(k)!=before[k])
+        if after!=before:
+            for k in before:
+                if after.get(k)==before[k]: continue
+                if isinstance(before[k],dict) and isinstance(after.get(k),dict):
+                    changed=sorted(set(before[k])|set(after[k]))
+                    for obj in changed:
+                        if before[k].get(obj)!=after[k].get(obj):
+                            # Only synthetic catalog object names and changed
+                            # field labels, no row values, grants or credentials.
+                            x,y=before[k].get(obj),after[k].get(obj)
+                            fields=sorted(set(x)|set(y)) if isinstance(x,dict) and isinstance(y,dict) else []
+                            print("RESTORE CATALOG DIFFERENCE:",k,obj,
+                                  ",".join(z for z in fields if x.get(z)!=y.get(z)) if fields else "value differs",flush=True)
+                else: print("RESTORE FINGERPRINT DIFFERENCE:",k,flush=True)
+            raise AssertionError("Restored schema, privileges or data differ from source")
         assert snapshot("postgres")==before,"source changed during rehearsal"
         print(json.dumps({"status":"PASS GATE 4 POPULATED DATABASE RESTORE","tables_verified":len(tables),"archive_bytes":archive.stat().st_size,"dump_seconds":round(dump_seconds,2),"restore_and_verify_seconds":round(time.monotonic()-restore_start,2),"scope":"synthetic, same-cluster separate database; no live recovery point"}))
     finally:
