@@ -8,7 +8,7 @@ permissions:
 jobs:
   disposable-sql-contract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -94,6 +94,67 @@ jobs:
           set -euo pipefail
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-benchmark.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-slice3b-recall-contract.sql
+      - name: Apply trusted manifest and recovery controls, verify parser and role contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < docs/sql/rc1-duplicate-arbitration-v2-slice3b-manifest.REVIEW-ONLY.sql
+          sudo -u postgres python3 scripts/qa/rc1-v2-manifest-fixture.py
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-slice3b-manifest-contract.sql
+      - name: Bounded lock contention and identical-request retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_sql() { sudo -u postgres psql -X -Atq -v ON_ERROR_STOP=1 -d lmr_v2_disposable "$@"; }
+          mid=$(run_sql -c "select id from registry_private.v2_csv_manifests where file_name='manifest-third.csv'")
+          test -n "$mid"
+          k=30000000-0000-0000-0000-000000000099
+          before=$(run_sql -c "select count(*) from registry_private.v2_import_rows")
+          (
+            run_sql <<'SQL'
+          SET application_name='v2-contention-holder';
+          BEGIN;
+          SELECT registry_private.v2_lock();
+          SELECT pg_sleep(6);
+          COMMIT;
+          SQL
+          ) > "$RUNNER_TEMP/v2-holder.txt" &
+          pid=$!
+          ready=false
+          for attempt in $(seq 1 40); do
+            if [ "$(run_sql -c "select count(*) from pg_stat_activity where application_name='v2-contention-holder' and state='active' and query like 'SELECT pg_sleep%';")" = 1 ]; then ready=true; break; fi
+            sleep 0.1
+          done
+          if [ "$ready" != true ]; then wait "$pid" || true; exit 1; fi
+          if run_sql > "$RUNNER_TEMP/v2-busy.txt" 2>&1 <<SQL
+          \set VERBOSITY verbose
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SET LOCAL request.jwt.claim.sub='30000000-0000-0000-0000-000000000001';
+          SELECT public.registry_submit_manifest_chunk_v2('$k','$mid',ARRAY[1]);
+          COMMIT;
+          SQL
+          then echo 'Unexpected unlocked submission'; exit 1; fi
+          grep -q '55P03' "$RUNNER_TEMP/v2-busy.txt"
+          test "$(run_sql -c "select count(*) from registry_private.v2_import_rows")" = "$before"
+          test "$(run_sql -c "select count(*) from registry_private.registration_requests where request_id='$k'")" = 0
+          wait "$pid"
+          run_sql <<SQL > "$RUNNER_TEMP/v2-retry.txt"
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SET LOCAL request.jwt.claim.sub='30000000-0000-0000-0000-000000000001';
+          SELECT public.registry_submit_manifest_chunk_v2('$k','$mid',ARRAY[1])->'summary'->>'status';
+          COMMIT;
+          SQL
+          grep -qx completed "$RUNNER_TEMP/v2-retry.txt"
+          test "$(run_sql -c "select count(*) from registry_private.v2_import_rows")" = "$((before+1))"
+          echo 'PASS CONTENTION: held lock returns SQLSTATE 55P03, no partial writes, identical retry succeeds once'
+      - name: Diverse 25,000-member trusted-manifest benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-diverse-25k-seed.sql
+          sudo -u postgres python3 scripts/qa/rc1-v2-diverse-25k-benchmark.py
       - name: Scope notice
         if: always()
         run: echo 'Disposable PostgreSQL only; no remote TEST/PROD, real credentials, migrations, signed-session acceptance or production rollout.'
