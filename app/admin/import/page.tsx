@@ -717,9 +717,10 @@ export default function CsvImportPage() {
     );
 
     if (renewalError) {
-      await supabase.storage.from("member-documents").remove([storagePath]);
+      // A failed response does not prove the renewal transaction rolled back.
+      // Preserve private evidence and inspect the batch before any retry.
       setRenewalProcessing(false);
-      setRenewalActionError(renewalError.message);
+      setRenewalActionError("Renewal outcome could not be confirmed. The private letter was retained; inspect renewal history before retrying. " + renewalError.message);
       return;
     }
 
@@ -733,6 +734,7 @@ export default function CsvImportPage() {
   // STAGING + IMPORT FLOW
   // ============================================================
   const runImport = async () => {
+    if (registryV2Enabled) { setImportFailure("Use the trusted manifest workflow for Registry v2."); return; }
     if (!rows.length || processing || importInFlightRef.current || importBlocked || !importConfirmed) return;
     if (pendingMerges.length) {
       setImportFailure("Resolve the existing temporary duplicate queue before starting another import.");
@@ -932,6 +934,7 @@ export default function CsvImportPage() {
   const currentDuplicate = pendingMerges[currentIndex];
 
   const resolveMerge = async () => {
+    if (registryV2Enabled) { setActionError("Identity decisions require the persistent independent review workflow."); return; }
     if (!currentDuplicate || !currentDuplicate.existing) return;
     setActionLoading(true);
     setActionError(null);
@@ -952,6 +955,7 @@ export default function CsvImportPage() {
   };
 
   const resolveKeepSeparate = async () => {
+    if (registryV2Enabled) { setActionError("Identity decisions require the persistent independent review workflow."); return; }
     if (!currentDuplicate) return;
     setActionLoading(true);
     setActionError(null);
@@ -975,6 +979,7 @@ export default function CsvImportPage() {
   };
 
   const resolveDiscard = () => {
+    if (registryV2Enabled) { setActionError("Identity decisions require the persistent independent review workflow."); return; }
     if (!currentDuplicate) return;
     setActionLoading(true);
     setActionError(null);
