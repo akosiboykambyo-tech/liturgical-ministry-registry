@@ -1,0 +1,24 @@
+name: RC1 populated pre-v2 migration rehearsal
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  populated-migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Exercise populated legacy fixture and transactional migration failure
+        env:
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql
+          sudo -u postgres createdb lmr_v2_disposable
+          trap 'sudo -u postgres dropdb lmr_v2_disposable' EXIT
+          python3 -B scripts/qa/rc1-v2-populated-migration.py
