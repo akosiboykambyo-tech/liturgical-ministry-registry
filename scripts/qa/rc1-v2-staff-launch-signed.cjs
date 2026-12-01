@@ -43,37 +43,52 @@ async function user(name){
 }
 
 async function main(){
- const [a,d,b,c]=await Promise.all(["registry","cowl","curia","ordinary"].map(user));
+ const [a,d,b,c,oldR,oldC,oldU]=await Promise.all(["registry","cowl","curia","ordinary","former-registry","former-cowl","former-curia"].map(user));
  sql("update registry_private.registration_administrators set active=false,revoked_at=now() where active");
  sql("update registry_private.identity_reviewer_grants set active=false,revoked_at=now(),revoked_by='"+a.id+"' where active");
  for(const table of ["v2_evidence_custodian_grants","v2_legacy_supervisor_grants","v2_batch_supervisor_grants"])
    sql("update registry_private."+table+" set active=false,revoked_at=now() where active");
- sql("insert into registry_private.registration_administrators(user_id,active) values ('"+a.id+"',true)");
- sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,authorization_reference) values ('"+d.id+"','cowl_financial_workspace_viewer','"+a.id+"','Synthetic appointment reference only'),('"+b.id+"','curia_financial_workspace_viewer','"+a.id+"','Synthetic appointment reference only')");
+ sql("insert into registry_private.registration_administrators(user_id,active) values ('"+oldR.id+"',true)");
+ const grant=(u,role)=>sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,authorization_reference) values ('"+u.id+"','"+role+"','"+oldR.id+"','Synthetic previous grant only') returning id");
+ const oldCg=grant(oldC,"cowl_financial_workspace_viewer"),oldUg=grant(oldU,"curia_financial_workspace_viewer");
  const req=(u,route="/api/admin/staff-access")=>new NextRequest("http://localhost"+route,{headers:u?{authorization:"Bearer "+u.token}:{}});
- assert.equal((await GET(req(a))).status,403);
  const preflight=(x,y,z)=>JSON.parse(sql("select registry_private.v2_launch_binding_preflight('"+x+"','"+y+"','"+z+"')"));
  const bindingSql=(x,y,z,reference)=>"select registry_private.v2_bind_launch_staff('"+x+"','"+y+"','"+z+"','"+reference+"')";
- const bind=(x,y,z,reference="Synthetic three-account launch fixture")=>JSON.parse(sql(bindingSql(x,y,z,reference)));
- const denyBind=(x,y,z,reference="Synthetic three-account launch fixture")=>{
-  const p=spawnSync("psql",["-X","-At","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-c",bindingSql(x,y,z,reference)],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
-  assert.notEqual(p.status,0);assert.match(p.stderr,/Approved accounts or grants do not match|Existing appointment reference differs/);
+ const bind=(x,y,z,reference="Synthetic three-account transfer fixture")=>JSON.parse(sql(bindingSql(x,y,z,reference)));
+ const transferSql=(r,cg,ug,x,y,z,reference="Synthetic three-account transfer fixture")=>"select registry_private.v2_reassign_launch_staff_fixture('"+r+"','"+cg+"','"+ug+"','"+x+"','"+y+"','"+z+"','"+oldR.id+"','"+reference+"')";
+ const deny=(query,pattern)=>{
+  const p=spawnSync("psql",["-X","-At","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-c",query],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
+  assert.notEqual(p.status,0);assert.match(p.stderr,pattern);
  };
- assert.equal(preflight(a.id,a.id,b.id).distinct_accounts,false);denyBind(a.id,a.id,b.id);
- assert.equal(preflight(a.id,d.id,d.id).distinct_accounts,false);denyBind(a.id,d.id,d.id);
- assert.equal(preflight(a.id,b.id,d.id).finance_grants_match,false);denyBind(a.id,b.id,d.id);
- assert.equal(preflight(a.id,c.id,b.id).finance_grants_match,false);denyBind(a.id,c.id,b.id);
+ assert.equal((await GET(req(a))).status,403);
+ assert.equal(preflight(a.id,d.id,b.id).registry_grants_match,false);
+ assert.equal(preflight(a.id,d.id,b.id).finance_grants_match,false);
+ deny(bindingSql(a.id,d.id,b.id,"Synthetic three-account transfer fixture"),/Approved accounts or grants do not match/);
+ deny(transferSql(oldR.id,oldUg,oldCg,a.id,d.id,b.id),/Verified previous grants/);
+ deny(transferSql(oldR.id,oldCg,oldUg,a.id,a.id,b.id),/Proposed accounts/);
+ sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,granted_at,authorization_reference) values ('"+c.id+"','cowl_financial_workspace_viewer','"+oldR.id+"',now()+interval '1 day','Synthetic future grant drift')");
+ deny(transferSql(oldR.id,oldCg,oldUg,a.id,d.id,b.id),/Verified previous grants/);
+ sql("update public.fs_staff_grants set revoked_at=now(),revoked_by='"+oldR.id+"' where user_id='"+c.id+"'");
  assert.equal(sql("select count(*) from registry_private.v2_launch_staff_appointments"),"0");
- sql("insert into public.fs_staff_grants(user_id,role_code,granted_by,granted_at,authorization_reference) values ('"+c.id+"','cowl_financial_workspace_viewer','"+a.id+"',now()+interval '1 day','Synthetic future grant drift')");
- assert.equal(preflight(a.id,d.id,b.id).finance_grants_match,false);denyBind(a.id,d.id,b.id);
- sql("update public.fs_staff_grants set revoked_at=now(),revoked_by='"+a.id+"' where user_id='"+c.id+"'");
+ assert.equal(sql("select count(*) from registry_private.v2_launch_transfer_events"),"0");
+ assert.equal((await finance(req(oldC,"/api/financial-stewardship/access?workspace=all"))).status,200);
+ assert.equal((await finance(req(oldU,"/api/financial-stewardship/access?workspace=all"))).status,200);
+ const legacyAdmin=await api("/rest/v1/rpc/registration_is_admin","POST",{},oldR.token);
+ assert.equal(legacyAdmin.data,true);
+ assert.equal(JSON.parse(sql(transferSql(oldR.id,oldCg,oldUg,a.id,d.id,b.id))).status,"reassigned_and_bound");
  assert.ok(Object.values(preflight(a.id,d.id,b.id)).every(v=>v===true));
- assert.equal(bind(a.id,d.id,b.id).status,"bound");
  assert.equal(bind(a.id,d.id,b.id).status,"already_bound");
- denyBind(a.id,d.id,b.id,"Different synthetic appointment reference");
- assert.equal(sql("select count(*) from registry_private.v2_launch_staff_appointments"),"1");
- assert.equal(sql("select has_function_privilege('authenticated','registry_private.v2_bind_launch_staff(uuid,uuid,uuid,text)','EXECUTE') OR has_function_privilege('service_role','registry_private.v2_bind_launch_staff(uuid,uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','registry_private.v2_bind_launch_staff(uuid,uuid,uuid,text)','EXECUTE')"),"f");
- console.log("PASS STAFF BINDING: three distinct confirmed accounts, no future grant drift, exact replay and immutable appointment");
+ deny(bindingSql(a.id,d.id,b.id,"Different synthetic appointment reference"),/Existing appointment reference differs/);
+ deny(transferSql(oldR.id,oldCg,oldUg,a.id,d.id,b.id),/initial binding already exists/);
+ assert.equal(sql("select count(*) from registry_private.v2_launch_transfer_events"),"1");
+ assert.equal(sql("select count(*) from public.fs_staff_grants where id in ('"+oldCg+"','"+oldUg+"') and revoked_at is not null"),"2");
+ assert.equal(sql("select count(*) from registry_private.registration_administrators where user_id='"+oldR.id+"' and not active and revoked_at is not null"),"1");
+ assert.equal((await api("/rest/v1/rpc/registration_is_admin","POST",{},oldR.token)).data,false);
+ assert.equal((await api("/rest/v1/rpc/registration_is_admin","POST",{},a.token)).data,true);
+ assert.equal((await finance(req(oldC,"/api/financial-stewardship/access?workspace=all"))).status,403);
+ assert.equal((await finance(req(oldU,"/api/financial-stewardship/access?workspace=all"))).status,403);
+ assert.equal(sql("select has_function_privilege('authenticated','registry_private.v2_reassign_launch_staff_fixture(uuid,uuid,uuid,uuid,uuid,uuid,uuid,text)','EXECUTE') OR has_function_privilege('service_role','registry_private.v2_reassign_launch_staff_fixture(uuid,uuid,uuid,uuid,uuid,uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','registry_private.v2_reassign_launch_staff_fixture(uuid,uuid,uuid,uuid,uuid,uuid,uuid,text)','EXECUTE')"),"f");
+ console.log("PASS STAFF TRANSFER: existing grants preserved as revoked history, atomic three-account reassignment and binding, prior JWTs denied, mismatches and replay rejected");
  const result=await GET(req(a));assert.equal(result.status,200);const body=await result.json();
  assert.equal(body.users.length,3);assert.equal(body.mutationsEnabled,false);assert.equal(body.currentUserId,a.id);
  for(const [u,role] of [[a,"registry_administrator"],[d,"cowl_financial_workspace_viewer"],[b,"curia_financial_workspace_viewer"]]){
