@@ -64,6 +64,26 @@ jobs:
         env:
           CI: 'true'
         run: RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-signed.mjs
+      - name: Apply hardening to populated local fixture and test signed evidence
+        env:
+          PGPASSWORD: postgres
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          run_sql() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres "$@"; }
+          run_sql -c "GRANT INSERT,UPDATE,DELETE,TRUNCATE ON public.members,public.member_ministries,public.duplicate_flags,public.import_batches,public.audit_logs TO authenticated,service_role; GRANT UPDATE(notes) ON public.members TO authenticated;"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/rc1-duplicate-arbitration-v2-slice3a.REVIEW-ONLY.sql').read_text()
+          old="'lmr_v2_disposable'"
+          assert s.count(old)==1, 'Unexpected guard drift'
+          (Path(os.environ['RUNNER_TEMP'])/'v2-local-slice3a.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          run_sql -f "$RUNNER_TEMP/v2-local-slice3a.sql"
+          run_sql -c "NOTIFY pgrst, 'reload schema';"
+          node --check scripts/qa/rc1-v2-slice3a-signed.mjs
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-slice3a-signed.mjs
       - name: Tear down local stack
         if: always()
         run: |
