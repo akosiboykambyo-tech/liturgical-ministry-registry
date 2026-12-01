@@ -16,15 +16,35 @@ jobs:
       - name: Rehearse dependent table and legacy RPC hardening
         run: |
           set -euo pipefail
-          # Hosted runner's default cluster is PG16; this test requires PG17.
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-17
-          sudo pg_ctlcluster 17 main start || sudo pg_ctlcluster 17 main status
-          port=$(pg_lsclusters --no-header | awk '$1=="17" && $2=="main" && $4=="online" {print $3}')
-          test -n "$port"
-          sudo -u postgres /usr/lib/postgresql/17/bin/createdb -h /var/run/postgresql -p "$port" lmr_v2_disposable
-          trap 'sudo -u postgres /usr/lib/postgresql/17/bin/dropdb -h /var/run/postgresql -p "$port" lmr_v2_disposable' EXIT
-          run_sql() { sudo -u postgres /usr/lib/postgresql/17/bin/psql -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -p "$port" -d lmr_v2_disposable; }
+          # No apt repository dependency. Official PostgreSQL major 17 image;
+          # record the exact image digest and verify the running server version.
+          image=postgres:17
+          container="lmr-dependent-pg17-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker pull "$image"
+          docker image inspect --format '{{json .RepoDigests}}' "$image"
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$container" --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust \
+            -e POSTGRES_DB=lmr_v2_disposable "$image" >/dev/null
+          ready=false
+          for i in $(seq 1 60); do
+            # Do not mistake the entrypoint's temporary init server for readiness.
+            if docker exec "$container" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -q -h /var/run/postgresql -U postgres -d lmr_v2_disposable'; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            docker logs --tail 30 "$container"
+            exit 1
+          fi
+          run_sql() { docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d lmr_v2_disposable "$@"; }
+          version=$(run_sql -Atc 'SHOW server_version_num')
+          test "$version" -ge 170000
+          test "$version" -lt 180000
+          test "$(run_sql -Atc 'SELECT inet_server_addr() IS NULL')" = t
+          echo "Verified isolated PostgreSQL server_version_num=$version"
           run_sql < tests/qa/rc1-v2-slice1-bootstrap.sql
           run_sql < tests/qa/rc1-v2-dependent-privilege-fixture.sql
           run_sql < docs/sql/rc1-v2-dependent-privilege-hardening.REVIEW-ONLY.sql
