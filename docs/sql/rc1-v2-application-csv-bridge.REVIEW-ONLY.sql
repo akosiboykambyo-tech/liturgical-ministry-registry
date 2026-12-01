@@ -11,7 +11,7 @@ ALTER TABLE registry_private.v2_csv_manifests DROP CONSTRAINT v2_csv_manifests_p
 ALTER TABLE registry_private.v2_csv_manifests ADD CONSTRAINT v2_csv_manifests_parser_version_check
  CHECK(parser_version IN ('lmr-fixture-csv-v1','lmr-application-csv-v1'));
 CREATE FUNCTION registry_private.v2_issue_application_csv_manifest(p_owner uuid,p_file_name text,p_bytes bytea,p_rows jsonb) RETURNS uuid
-LANGUAGE plpgsql VOLATILE SET search_path='' SET lock_timeout='3s' AS $
+LANGUAGE plpgsql VOLATILE SET search_path='' SET lock_timeout='3s' AS $$
 DECLARE h text; n integer; b uuid; m uuid; existing registry_private.v2_csv_manifests%ROWTYPE; fname text:=btrim(p_file_name);
 BEGIN
  IF p_owner IS NULL OR fname IS NULL OR length(fname) NOT BETWEEN 1 AND 240
@@ -50,7 +50,7 @@ BEGIN
  INSERT INTO registry_private.v2_csv_manifest_rows(manifest_id,row_number,payload,payload_digest)
  SELECT m,i::integer,x,registry_private.v2_digest(x) FROM jsonb_array_elements(p_rows) WITH ORDINALITY e(x,i);
  RETURN m;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION registry_private.v2_issue_application_csv_manifest(uuid,text,bytea,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 -- Only the trusted application server is allowed to supply parsed rows.
 -- Its authenticated user identity is verified through GoTrue before calling.
