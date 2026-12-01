@@ -23,6 +23,12 @@ assert query("postgres","SELECT marker FROM registry_private.v2_disposable_fixtu
 restore_role="supabase_admin"
 assert query("postgres","SELECT current_user||\u0027:\u0027||rolsuper::text FROM pg_roles WHERE rolname=current_user",restore_role)=="supabase_admin:true", "Disposable platform owner required for exact ownership restoration"
 assert query("postgres","SELECT marker FROM registry_private.v2_disposable_fixture",restore_role)=="synthetic-rc1-v2"
+# MAINTAIN was introduced in PostgreSQL 17. This rehearsal is pinned to
+# the same major version as Production; do not silently omit a privilege.
+server_version_num=int(query("postgres","SHOW server_version_num",restore_role))
+if not 170000 <= server_version_num < 180000:
+    raise RuntimeError(f"PostgreSQL 17 required for this recovery rehearsal; found {server_version_num}")
+print(f"Recovery preflight: PostgreSQL server_version_num={server_version_num}",flush=True)
 target="lmr_gate4_restore"
 assert query("postgres","SELECT count(*) FROM pg_database WHERE datname='"+target+"'")=="0"
 tables=["public.members","public.member_ministries","public.audit_logs","public.duplicate_flags","public.import_batches","public.fs_staff_grants","public.certificate_downloads","registry_private.registration_administrators","registry_private.identity_review_cases","registry_private.identity_review_events","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users","auth.identities","storage.buckets","storage.objects"]
@@ -40,10 +46,10 @@ def snapshot(database):
     SELECT coalesce(jsonb_object_agg(n.nspname||'.'||c.relname,
       jsonb_build_object('owner',pg_get_userbyid(c.relowner),'rls',c.relrowsecurity,'force_rls',c.relforcerowsecurity,
         'acl',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
-          FROM aclexplode(NULLIF(coalesce(c.relacl,acldefault('r',c.relowner)),'{}'::aclitem[])) x),'[]'::jsonb),
+          FROM aclexplode(CASE WHEN cardinality(coalesce(c.relacl,acldefault('r',c.relowner)))=0 THEN NULL::aclitem[] ELSE coalesce(c.relacl,acldefault('r',c.relowner)) END) x),'[]'::jsonb),
         'columns',coalesce((SELECT jsonb_object_agg(a.attname,
           coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
-           FROM aclexplode(NULLIF(a.attacl,'{}'::aclitem[])) x),'[]'::jsonb))
+           FROM aclexplode(CASE WHEN cardinality(a.attacl)=0 THEN NULL::aclitem[] ELSE a.attacl END) x),'[]'::jsonb))
           FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped),'{}'::jsonb),
         'api_rights', (SELECT jsonb_object_agg(r.rolname,(SELECT jsonb_object_agg(p.privilege,has_table_privilege(r.oid,c.oid,p.privilege))
           FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p(privilege)))
@@ -57,7 +63,7 @@ def snapshot(database):
     SELECT coalesce(jsonb_object_agg(n.nspname||'.'||p.oid::regprocedure::text,
       jsonb_build_object('owner',pg_get_userbyid(p.proowner),'definer',p.prosecdef,
       'acl',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
-      FROM aclexplode(NULLIF(coalesce(p.proacl,acldefault('f',p.proowner)),'{}'::aclitem[])) x),'[]'::jsonb),
+      FROM aclexplode(CASE WHEN cardinality(coalesce(p.proacl,acldefault('f',p.proowner)))=0 THEN NULL::aclitem[] ELSE coalesce(p.proacl,acldefault('f',p.proowner)) END) x),'[]'::jsonb),
       'config',coalesce(to_jsonb(p.proconfig),'[]'::jsonb),'definition_digest',md5(pg_get_functiondef(p.oid)),
       'api_rights',(SELECT jsonb_object_agg(r.rolname,has_function_privilege(r.oid,p.oid,'EXECUTE'))
       FROM pg_roles r WHERE r.rolname IN ('anon','authenticated','service_role')))),'{}'::jsonb)
@@ -66,9 +72,9 @@ def snapshot(database):
     """
     result["routine_security"]=json.loads(query(database,routine_security_sql,restore_role))
     default_acl_sql = """
-    SELECT coalesce(jsonb_object_agg(pg_get_userbyid(d.defaclrole)||':'||coalesce(n.nspname,'GLOBAL')||':'||d.defaclobjtype,
+    SELECT coalesce(jsonb_object_agg(pg_get_userbyid(d.defaclrole)::text||':'||coalesce(n.nspname::text,'GLOBAL')||':'||d.defaclobjtype::text,
     coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
-     FROM aclexplode(NULLIF(d.defaclacl,'{}'::aclitem[])) x),'[]'::jsonb)),'{}'::jsonb)
+     FROM aclexplode(CASE WHEN cardinality(d.defaclacl)=0 THEN NULL::aclitem[] ELSE d.defaclacl END) x),'[]'::jsonb)),'{}'::jsonb)
     FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
     WHERE d.defaclnamespace=0 OR n.nspname IN ('public','registry_private','auth','storage')
     """
@@ -83,9 +89,12 @@ graphql_meta_sql="SELECT jsonb_build_object('definition',pg_get_functiondef(p.oi
 graphql_source=json.loads(query("postgres",graphql_meta_sql,restore_role))
 assert graphql_source["definition"] and graphql_source["owner"]
 # Exercise the exact empty/NULL ACL edge case before the restore.
-assert query("postgres", "SELECT count(*) FROM aclexplode(NULLIF('{}'::aclitem[],'{}'::aclitem[]))",restore_role)=="0"
+assert query("postgres", "SELECT count(*) FROM aclexplode(CASE WHEN cardinality('{}'::aclitem[])=0 THEN NULL::aclitem[] ELSE '{}'::aclitem[] END)",restore_role)=="0"
 assert query("postgres", "SELECT count(*) FROM aclexplode(NULL::aclitem[])",restore_role)=="0"
 assert query("postgres", "SELECT count(*)>0 FROM aclexplode(acldefault('r',(SELECT oid FROM pg_roles WHERE rolname=current_user)))",restore_role)=="t"
+# Verify the catalog key expression against the actual PostgreSQL types.
+assert query("postgres", "SELECT count(*)>=0 FROM (SELECT pg_get_userbyid(d.defaclrole)::text||':'||coalesce(n.nspname::text,'GLOBAL')||':'||d.defaclobjtype::text AS acl_key FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace) keys",restore_role)=="t"
+assert query("postgres", "SELECT has_table_privilege('postgres','public.members','MAINTAIN') IS NOT NULL",restore_role)=="t"
 before=snapshot("postgres")
 for table in ["public.members","public.member_ministries","public.audit_logs","public.fs_staff_grants","registry_private.identity_review_cases","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users"]:
     assert int(before[table].split(":")[0])>0,table+" must be populated"
