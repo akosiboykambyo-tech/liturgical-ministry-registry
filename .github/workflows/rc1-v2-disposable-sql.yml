@@ -71,6 +71,11 @@ jobs:
           test "$(run_sql -c "SELECT count(*) FROM registry_private.identity_review_cases WHERE incoming_payload->>'first_name'='Concurrency';")" = 1
           test "$(run_sql -c "SELECT count(*) FROM registry_private.identity_write_permits;")" = 0
           echo 'PASS: two independent connections, one created and one durable review'
+      - name: Synthetic load benchmark (timed 1,001 and 10,001 member fixtures)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-benchmark.sql
       - name: Scope notice
         if: always()
         run: echo 'Disposable PostgreSQL only; no remote TEST/PROD, real credentials, migrations, signed-session acceptance or production rollout.'
