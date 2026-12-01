@@ -84,6 +84,12 @@ jobs:
           run_sql -c "NOTIFY pgrst, 'reload schema';"
           node --check scripts/qa/rc1-v2-slice3a-signed.mjs
           RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-slice3a-signed.mjs
+      - name: Prove existing private Storage bytes can be hashed and checked
+        env:
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-storage-byte-proof.mjs
       - name: Tear down local stack
         if: always()
         run: |
