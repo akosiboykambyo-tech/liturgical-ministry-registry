@@ -1,5 +1,8 @@
 "use client";
 
+import { RegistryV2Import } from "@/components/registry-v2-import";
+import { RegistryV2Review } from "@/components/registry-v2-review";
+import { registryV2Enabled } from "@/lib/registry-v2-client";
 import { normalizeApprovedMinistries } from "@/lib/registration-ministry-validation";
 import { expirationOneYearAfter } from "@/lib/registration-validity";
 import { secureMinistryVerificationEnabled } from "@/lib/secure-ministry-verification";
@@ -198,6 +201,7 @@ export default function CsvImportPage() {
   const [fileHash, setFileHash] = useState<string>("");
   const [serviceYear, setServiceYear] = useState(new Date().getFullYear());
   const [processing, setProcessing] = useState(false);
+  const [v2Busy, setV2Busy] = useState(false);
   const [results, setResults] = useState<RowResult[]>([]);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -218,6 +222,7 @@ export default function CsvImportPage() {
   }, [workspaceTab]);
 
   const changeTab = (next: Tab) => {
+    if (v2Busy) return;
     setActiveTab(next);
     onWorkspaceTabChange?.(next);
   };
@@ -287,9 +292,9 @@ export default function CsvImportPage() {
   // finalization is in flight. Staged rows/duplicates remain mounted across views.
   useEffect(() => {
     onCriticalOperationChange?.(
-      processing || renewalProcessing || reviewQueueSaving || actionLoading
+      processing || renewalProcessing || reviewQueueSaving || actionLoading || v2Busy
     );
-  }, [processing, renewalProcessing, reviewQueueSaving, actionLoading, onCriticalOperationChange]);
+  }, [processing, renewalProcessing, reviewQueueSaving, actionLoading, v2Busy, onCriticalOperationChange]);
 
   const handleFile = useCallback(async (file: File) => {
     if (processing) return;
@@ -1147,7 +1152,7 @@ export default function CsvImportPage() {
           }`}
         >
           <GitMerge className="h-4 w-4" />
-          Pending Merges
+          {registryV2Enabled ? "Identity Review" : "Pending Merges"}
           {pendingMerges.length > 0 && (
             <span className="ml-1 inline-flex items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
               {pendingMerges.length}
@@ -1161,7 +1166,8 @@ export default function CsvImportPage() {
       {/* ============================================================ */}
         </>
       )}
-      {activeTab === "import" && (
+      {registryV2Enabled && activeTab === "import" && <RegistryV2Import onBusy={setV2Busy} onReview={() => changeTab("pending")} />}
+      {!registryV2Enabled && activeTab === "import" && (
         <>
           {importFailure && (
             <div role="alert" className="border border-[#C69BA6] border-l-[4px] border-l-[#890022] bg-[#FBF1F3] p-4 text-sm leading-6 text-[#5C2634]">
@@ -2285,7 +2291,8 @@ export default function CsvImportPage() {
       {/* ============================================================ */}
       {/* PENDING MERGES TAB */}
       {/* ============================================================ */}
-      {activeTab === "pending" && (
+      {registryV2Enabled && activeTab === "pending" && <RegistryV2Review onBusy={setV2Busy} />}
+      {!registryV2Enabled && activeTab === "pending" && (
         <div className="space-y-5">
           {!embedded && (
           <div>
