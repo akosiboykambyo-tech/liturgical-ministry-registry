@@ -25,6 +25,18 @@ CREATE TABLE registry_private.v2_csv_manifest_rows(
  payload_digest text NOT NULL CHECK(payload_digest ~ '^[0-9a-f]{64}$'),
  PRIMARY KEY(manifest_id,row_number)
 );
+-- Separate capability; legacy supervisors do not gain batch authority.
+CREATE TABLE registry_private.v2_batch_supervisor_grants(
+ user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE RESTRICT,
+ granted_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ granted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ active boolean NOT NULL DEFAULT true,
+ revoked_at timestamptz,
+ CHECK(user_id<>granted_by),
+ CHECK((active AND revoked_at IS NULL) OR (NOT active AND revoked_at IS NOT NULL))
+);
+ALTER TABLE registry_private.v2_batch_supervisor_grants ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON registry_private.v2_batch_supervisor_grants FROM PUBLIC,anon,authenticated,service_role;
 CREATE TABLE registry_private.v2_batch_recovery(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  manifest_id uuid NOT NULL REFERENCES registry_private.v2_csv_manifests(id) ON DELETE RESTRICT,
@@ -196,7 +208,7 @@ DECLARE a uuid; r registry_private.v2_batch_recovery%ROWTYPE; m registry_private
  old uuid; d text; o jsonb; st text; reason text:=btrim(p_reason); old_active boolean; new_active boolean;
 BEGIN
  a:=registry_private.v2_actor(true);
- PERFORM 1 FROM registry_private.v2_legacy_supervisor_grants WHERE user_id=a AND active AND revoked_at IS NULL FOR SHARE;
+ PERFORM 1 FROM registry_private.v2_batch_supervisor_grants WHERE user_id=a AND active AND revoked_at IS NULL FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Separate supervisor required' USING ERRCODE='42501'; END IF;
  PERFORM registry_private.v2_lock();
  IF p_recovery_id IS NULL OR reason IS NULL OR length(reason) NOT BETWEEN 12 AND 500 THEN RAISE EXCEPTION 'Invalid recovery approval' USING ERRCODE='22023'; END IF;
@@ -209,6 +221,7 @@ BEGIN
  SELECT actor_id INTO old FROM registry_private.v2_import_owners WHERE batch_id=m.batch_id FOR UPDATE;
  -- Serialize against account activation/revocation; bounded row waits.
  PERFORM 1 FROM registry_private.registration_administrators WHERE user_id IN(r.old_owner,r.new_owner,r.requester) ORDER BY user_id FOR SHARE;
+ PERFORM 1 FROM registry_private.identity_reviewer_grants WHERE user_id=r.requester FOR SHARE;
  old_active:=EXISTS(SELECT 1 FROM registry_private.registration_administrators WHERE user_id=r.old_owner AND active AND revoked_at IS NULL);
  new_active:=EXISTS(SELECT 1 FROM registry_private.registration_administrators WHERE user_id=r.new_owner AND active AND revoked_at IS NULL);
  st:='stale';
