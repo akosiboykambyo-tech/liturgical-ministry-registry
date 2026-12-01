@@ -61,9 +61,16 @@ async function runBrowserAcceptance({env,sql,roles}){
  async function fill(page,first,last){
   await page.locator("#firstName").fill(first);
   await page.locator("#lastName").fill(last);
-  await page.getByRole("button",{name:"Custom",exact:true}).click();
-  await page.locator("#customParish").fill("San Bartolome Parish");
-  await page.getByLabel("Mother Butler Guild",{exact:true}).check();
+  // The form deliberately keeps custom-parish mode after a successful save.
+  // Open it only if needed; use the real visible label for the sr-only input.
+  const custom=page.locator("#customParish");
+  if(!(await custom.isVisible())) await page.getByRole("button",{name:"Custom",exact:true}).click();
+  await custom.fill("San Bartolome Parish");
+  const ministry=page.getByRole("checkbox",{name:"Mother Butler Guild",exact:true});
+  const ministryLabel=page.locator("label").filter({has:ministry});
+  assert.equal(await ministryLabel.count(),1);
+  if(!(await ministry.isChecked())) await ministryLabel.click();
+  assert.equal(await ministry.isChecked(),true,"Visible ministry label must select the native checkbox");
   await page.getByRole("button",{name:"Save Member",exact:true}).click();
  }
  try{
@@ -152,7 +159,7 @@ async function runBrowserAcceptance({env,sql,roles}){
   await mobile.page.keyboard.press("Enter");
   const dialog=mobile.page.getByRole("dialog",{name:"Mobile admin sidebar"});
   await dialog.waitFor({timeout:wait});
-  assert.equal(await mobile.page.locator("#admin-mobile-close").evaluate(x=>x===document.activeElement),true);
+  await mobile.page.waitForFunction(()=>document.activeElement?.id==="admin-mobile-close");
   await mobile.page.keyboard.press("Shift+Tab");
   assert.equal(await dialog.getByRole("button",{name:"Sign Out"}).evaluate(x=>x===document.activeElement),true);
   await mobile.page.keyboard.press("Tab");
