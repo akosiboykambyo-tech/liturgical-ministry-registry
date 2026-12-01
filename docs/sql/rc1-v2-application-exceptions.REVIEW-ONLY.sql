@@ -59,7 +59,7 @@ BEGIN
  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'Invalid page size' USING ERRCODE='22023'; END IF;
  supervisor:=EXISTS(SELECT 1 FROM registry_private.v2_batch_supervisor_grants WHERE user_id=a AND active AND revoked_at IS NULL);
  SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.recovery_id),'[]'::jsonb) INTO o FROM (
- SELECT r.id AS recovery_id,r.manifest_id,r.status,r.reason,r.created_at,
+ SELECT r.id AS recovery_id,r.manifest_id,r.status,r.reason,r.created_at,r.old_owner,r.new_owner,r.requester,
  (supervisor AND a NOT IN(r.old_owner,r.new_owner,r.requester) AND r.status='pending') AS can_approve
  FROM registry_private.v2_batch_recovery r
  WHERE (r.requester=a OR (supervisor AND a NOT IN(r.old_owner,r.new_owner)))
