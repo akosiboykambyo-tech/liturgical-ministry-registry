@@ -21,7 +21,9 @@ export async function POST(request: NextRequest) {
   try {
     const { data, error } = await auth.auth.getUser(token);
     if (error || !data.user) return reply(401, { error: "Sign in again." });
-    const name = request.headers.get("x-lmr-file-name");
+    let name: string;
+    try { name = decodeURIComponent(request.headers.get("x-lmr-file-name") ?? ""); }
+    catch { return reply(400, { error: "Invalid CSV filename." }); }
     const year = Number(request.headers.get("x-lmr-service-year"));
     if (!name || name.length > 240 || !/\.csv$/i.test(name) || /[\\/\x00-\x1f]/.test(name) ||
         !Number.isInteger(year) || year < 2000 || year > 2100)
