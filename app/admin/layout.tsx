@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -85,6 +85,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileWasOpen = useRef(false);
+  useEffect(() => {
+    if (mobileWasOpen.current && !mobileOpen) mobileToggleRef.current?.focus();
+    mobileWasOpen.current = mobileOpen;
+  }, [mobileOpen]);
   const [hoverOpen, setHoverOpen] = useState(false);
   const [focusOpen, setFocusOpen] = useState(false);
   const [pinnedOpen, setPinnedOpen] = useState(false);
@@ -326,6 +332,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </Link>
         <button
           type="button"
+          ref={mobileToggleRef}
           aria-controls="admin-mobile-sidebar"
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}

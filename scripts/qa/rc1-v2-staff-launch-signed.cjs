@@ -39,7 +39,7 @@ async function user(name){
  const s=await api("/auth/v1/signup","POST",{email,password});
  assert.ok(s.ok&&s.data.user?.id);
  const r=await api("/auth/v1/token?grant_type=password","POST",{email,password});
- assert.ok(r.ok&&r.data.access_token);assert.match(s.data.user.id,/^[a-f0-9-]{36}$/i);return {id:s.data.user.id,token:r.data.access_token};
+ assert.ok(r.ok&&r.data.access_token);assert.match(s.data.user.id,/^[a-f0-9-]{36}$/i);return {id:s.data.user.id,token:r.data.access_token,session:r.data};
 }
 
 async function main(){
@@ -228,6 +228,8 @@ async function main(){
  }
  console.log("PASS GATE 3 MODULES: real signed private attachment, no overwrite/delete, v3 backdated verification and renewal, certificate pending denial and service-only issuance, no cross-role history or letter access");
 
+ const browserProof=await require("./rc1-v2-browser-signed.cjs").runBrowserAcceptance({env,sql,roles:{registry:a,cowl:d,curia:b,ordinary:c,formerRegistry:oldR,formerCowl:oldC,formerCuria:oldU}});
+ assert.equal(browserProof,true);
  const direct=await api("/rest/v1/v2_launch_staff_appointments","POST",{registry_actor:c.id,cowl_actor:d.id,curia_actor:b.id},a.token);assert.equal(direct.ok,false);
  sql("insert into registry_private.registration_administrators(user_id,active) values ('"+c.id+"',true)");
  assert.equal((await GET(req(a))).status,403,"Unexpected administrator must fail closed");
