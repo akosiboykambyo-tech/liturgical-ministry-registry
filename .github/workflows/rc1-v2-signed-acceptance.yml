@@ -90,6 +90,27 @@ jobs:
         run: |
           set -euo pipefail
           RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-storage-byte-proof.mjs
+      - name: Verify case-bound existing-document receipt and custodian attestation
+        env:
+          PGPASSWORD: postgres
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          run_sql() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres "$@"; }
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          for suffix in ('slice3a-existing-evidence','slice3b-performance'):
+              s=Path(f'docs/sql/rc1-duplicate-arbitration-v2-{suffix}.REVIEW-ONLY.sql').read_text()
+              old="'lmr_v2_disposable'"
+              assert s.count(old)==1, 'Unexpected guard drift'
+              (Path(os.environ['RUNNER_TEMP'])/f'v2-local-{suffix}.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          run_sql -f "$RUNNER_TEMP/v2-local-slice3b-performance.sql"
+          run_sql -f "$RUNNER_TEMP/v2-local-slice3a-existing-evidence.sql"
+          run_sql -c "NOTIFY pgrst, 'reload schema';"
+          node --check scripts/qa/rc1-v2-evidence-reference-signed.mjs
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-evidence-reference-signed.mjs
       - name: Tear down local stack
         if: always()
         run: |
