@@ -153,6 +153,81 @@ async function main(){
  }
  console.log("PASS GATE 3 CORE MATRIX: populated Registry reads, direct mutation denial, trusted intake, duplicate hold without reviewer, cross-workspace and former JWT denials, unchanged denied-write counts");
 
+
+ // Gate 3 operational module slice: exact published v3 and v2 attachment
+ // routines + staging-reviewed certificate allocator; representative dependent
+ // table and candidate Storage policies, NOT full Production parity.
+ const {createClient}=require("@supabase/supabase-js");
+ const opts={auth:{persistSession:false,autoRefreshToken:false}};
+ const svc=createClient(env.API_URL,env.SERVICE_ROLE_KEY,opts);
+ const storageFor=u=>createClient(env.API_URL,env.ANON_KEY,{...opts,global:{headers:{Authorization:"Bearer "+u.token}}}).storage.from("member-documents");
+ const createdBucket=await svc.storage.createBucket("member-documents",{public:false,fileSizeLimit:5*1024*1024,allowedMimeTypes:["application/pdf","image/jpeg","image/png"]});
+ assert.ifError(createdBucket.error);
+ const am=sql("select id from public.member_ministries where member_id='"+mid+"'");
+ assert.match(am,/^[0-9a-f-]{36}$/i);
+ const today=sql("select (now() at time zone 'Asia/Manila')::date");
+ const priorDay=sql("select ((now() at time zone 'Asia/Manila')::date-1)::text");
+ const priorExpiry=sql("select (date '"+priorDay+"'+interval '1 year')::date");
+ const expiry=sql("select (date '"+today+"'+interval '1 year')::date");
+ const verify={p_member_id:mid,p_membership_ids:[am],p_status:"New",p_effective_date:priorDay,p_reason:"Synthetic documented earlier ministry approval"};
+ const rpc=(u,name,args)=>api("/rest/v1/rpc/"+name,"POST",args,u?.token||env.ANON_KEY);
+ const alloc={p_registry_id:created.data.uid,p_member_ministry_id:am};
+ const missing=await rpc(a,"registry_verify_ministries_v3",verify);
+ assert.equal(missing.data.code,"22023","No verification without private letter");
+ const pendingCert=await api("/rest/v1/rpc/allocate_certificate_issuance","POST",alloc,env.SERVICE_ROLE_KEY);
+ assert.equal(pendingCert.data.code,"22023","Pending assignment cannot receive a certificate");
+ const object="attachments/"+randomUUID()+".pdf";
+ const bytes=Buffer.from("%PDF-1.4\n% disposable synthetic recommendation evidence only\n%%EOF\n");
+ const digest=x=>createHash("sha256").update(x).digest("hex");
+ const uploaded=await storageFor(a).upload(object,bytes,{upsert:false,contentType:"application/pdf"});
+ assert.ifError(uploaded.error);
+ const attach={p_assignment_ids:[am],p_document_path:object};
+ for(const u of [d,b,c,oldR,oldC,oldU]){
+  const denied=await rpc(u,"registry_attach_ministry_letters_v2",attach);
+  assert.equal(denied.data.code,"42501");
+  assert.equal((await rpc(u,"registry_verify_ministries_v3",verify)).data.code,"42501");
+  const noRead=await storageFor(u).download(object);
+  assert.ok(noRead.error,"Private letter read leaked");
+  const noUpload=await storageFor(u).upload("attachments/"+randomUUID()+".pdf",bytes,{upsert:false,contentType:"application/pdf"});
+  assert.ok(noUpload.error,"Non-Registry document upload allowed");
+ }
+ const anonymous=await fetch(env.API_URL+"/storage/v1/object/public/member-documents/"+object);
+ assert.equal(anonymous.ok,false);
+ const linked=await rpc(a,"registry_attach_ministry_letters_v2",attach);
+ assert.ok(linked.ok);assert.equal(linked.data.count,1);
+ assert.equal(sql("select status||':'||coalesce(expiration_date::text,'null') from public.member_ministries where id='"+am+"'"),"Pending Verification:null");
+ assert.equal((await rpc(a,"registry_attach_ministry_letters_v2",attach)).data.code,"22023");
+ const replaced=await storageFor(a).upload(object,Buffer.from("replacement"),{upsert:true,contentType:"application/pdf"});
+ assert.ok(replaced.error,"Registry must not overwrite private evidence");
+ await storageFor(a).remove([object]); // API may report zero affected rows as success.
+ const still=await storageFor(a).download(object);
+ assert.ifError(still.error);assert.equal(digest(Buffer.from(await still.data.arrayBuffer())),digest(bytes));
+ const signedUrl=await storageFor(a).createSignedUrl(object,300);
+ assert.ifError(signedUrl.error);assert.ok(signedUrl.data?.signedUrl);
+ const approved=await rpc(a,"registry_verify_ministries_v3",verify);
+ assert.ok(approved.ok,"v3 approval "+approved.data?.code);assert.equal(approved.data.expires_on,priorExpiry);
+ assert.equal(approved.data.effective_on,priorDay);
+ assert.equal(sql("select status||':'||start_date::text||':'||expiration_date::text from public.member_ministries where id='"+am+"'"),"New:"+priorDay+":"+priorExpiry);
+ for(const u of [a,d,b,c,oldR,oldC,oldU]){
+  const denied=await rpc(u,"allocate_certificate_issuance",alloc);
+  assert.equal(denied.ok,false);assert.equal(denied.data.code,"42501");
+ }
+ const firstCert=await api("/rest/v1/rpc/allocate_certificate_issuance","POST",alloc,env.SERVICE_ROLE_KEY);
+ assert.ok(firstCert.ok);assert.equal(firstCert.data[0].issuance_number,1);
+ const secondCert=await api("/rest/v1/rpc/allocate_certificate_issuance","POST",alloc,env.SERVICE_ROLE_KEY);
+ assert.ok(secondCert.ok);assert.equal(secondCert.data[0].issuance_number,2);
+ assert.equal(secondCert.data[0].reprint_suffix,"-R2");
+ const renew=await rpc(a,"registry_verify_ministries_v3",{...verify,p_status:"Renewed",p_effective_date:today,p_reason:null});
+ assert.ok(renew.ok,"v3 renewal "+renew.data?.code);assert.equal(renew.data.expires_on,expiry);
+ assert.equal(sql("select status||':'||start_date::text||':'||renewal_date::text||':'||expiration_date::text from public.member_ministries where id='"+am+"'"),"Renewed:"+priorDay+":"+today+":"+expiry);
+ assert.equal(sql("select count(*) from public.certificate_downloads where member_ministry_id='"+am+"' and download_count=2"),"1");
+ assert.equal(sql("select count(*) from public.audit_logs where member_id='"+mid+"' and admin_action in ('MINISTRY_VERIFICATION_BACKDATED','MINISTRY_VERIFICATION_APPROVED')"),"2");
+ for(const u of [d,b,c,oldR,oldC,oldU]){
+  const history=await api("/rest/v1/certificate_downloads?select=id&limit=1","GET",undefined,u.token);
+  assert.ok(history.ok&&history.data.length===0,"Certificate history leaked");
+ }
+ console.log("PASS GATE 3 MODULES: real signed private attachment, no overwrite/delete, v3 backdated verification and renewal, certificate pending denial and service-only issuance, no cross-role history or letter access");
+
  const direct=await api("/rest/v1/v2_launch_staff_appointments","POST",{registry_actor:c.id,cowl_actor:d.id,curia_actor:b.id},a.token);assert.equal(direct.ok,false);
  sql("insert into registry_private.registration_administrators(user_id,active) values ('"+c.id+"',true)");
  assert.equal((await GET(req(a))).status,403,"Unexpected administrator must fail closed");

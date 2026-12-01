@@ -25,7 +25,7 @@ assert query("postgres","SELECT current_user||\u0027:\u0027||rolsuper::text FROM
 assert query("postgres","SELECT marker FROM registry_private.v2_disposable_fixture",restore_role)=="synthetic-rc1-v2"
 target="lmr_gate4_restore"
 assert query("postgres","SELECT count(*) FROM pg_database WHERE datname='"+target+"'")=="0"
-tables=["public.members","public.member_ministries","public.audit_logs","public.duplicate_flags","public.import_batches","public.fs_staff_grants","registry_private.registration_administrators","registry_private.identity_review_cases","registry_private.identity_review_events","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users","auth.identities"]
+tables=["public.members","public.member_ministries","public.audit_logs","public.duplicate_flags","public.import_batches","public.fs_staff_grants","public.certificate_downloads","registry_private.registration_administrators","registry_private.identity_review_cases","registry_private.identity_review_events","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users","auth.identities","storage.buckets","storage.objects"]
 def snapshot(database):
     # Digest row contents in a deterministic order. Never print values or hashes.
     result={}
