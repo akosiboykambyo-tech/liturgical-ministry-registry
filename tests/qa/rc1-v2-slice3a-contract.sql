@@ -90,6 +90,8 @@ BEGIN
  -- Collision-aware correction: only subject evidence is insufficient.
  PERFORM set_config('request.jwt.claim.sub',a::text,true);
  snapshot:=public.registry_get_identity_subject_v2(m1); oldrev:=(snapshot->>'identity_revision')::bigint;
+ y:=public.registry_submit_identity_change_v2(gen_random_uuid(),m1,jsonb_build_object('first_name','EarlierProposal','last_name','EvidenceTest','parish','QA parish'),snapshot);
+ oldca:=(y->>'case_id')::uuid;
  x:=public.registry_submit_identity_change_v2(gen_random_uuid(),m1,jsonb_build_object('first_name','CollisionTarget','last_name','SeparateName','parish','QA parish'),snapshot);
  ca:=(x->>'case_id')::uuid; v:=(x->>'version')::integer;
  PERFORM set_config('request.jwt.claim.sub',b::text,true);
@@ -112,18 +114,37 @@ BEGIN
  x:=public.registry_resolve_identity_review_with_evidence_v2(gen_random_uuid(),ca,v,'approve_identity_change',NULL,reason,ev);
  IF x->>'status'<>'resolved' THEN RAISE EXCEPTION 'Return correction failed %',x; END IF;
  IF (public.registry_get_identity_subject_v2(m1)->>'identity_revision')::bigint<>oldrev+2 THEN RAISE EXCEPTION 'ABA revision did not advance'; END IF;
+ SELECT version INTO v FROM registry_private.identity_review_cases WHERE id=oldca;
+ x:=public.registry_resolve_identity_review_with_evidence_v2(gen_random_uuid(),oldca,v,'approve_identity_change',NULL,reason,ev);
+ IF x->>'status'<>'stale_subject' THEN RAISE EXCEPTION 'ABA historical case not rejected: %',x; END IF;
  BEGIN UPDATE public.members SET identity_revision=1 WHERE id=m1; RAISE EXCEPTION 'Revision manually reset'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  RAISE NOTICE 'PASS S3A M02: second authorized edit advances revision; manual rollback forbidden';
  -- Legacy provenance gate protects original flags from ordinary terminal approval.
- SELECT id INTO legacy FROM registry_private.identity_review_cases WHERE source='legacy' AND status='pending' AND submitted_by<>b LIMIT 1;
- IF legacy IS NOT NULL THEN
-  SELECT version INTO v FROM registry_private.identity_review_cases WHERE id=legacy;
-  BEGIN PERFORM public.registry_resolve_identity_review_with_evidence_v2(gen_random_uuid(),legacy,v,'discard',NULL,reason,'[]'); RAISE EXCEPTION 'Unknown historical submitter bypass'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- END IF;
+ INSERT INTO public.duplicate_flags(existing_member_id,incoming_data,resolved) VALUES(m1,payload,false) RETURNING id INTO legacy;
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ x:=public.registry_adopt_legacy_duplicate_v2(gen_random_uuid(),legacy);
+ IF x->>'status'<>'review_required' THEN RAISE EXCEPTION 'Legacy test case not adopted: %',x; END IF;
+ ca:=(x->>'case_id')::uuid; v:=(x->>'version')::integer;
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ IF public.registry_get_review_evidence_options_v2(ca,v)->>'legacy_provenance'<>'original_submitter_unknown' THEN RAISE EXCEPTION 'Legacy provenance concealed'; END IF;
+ BEGIN PERFORM public.registry_resolve_identity_review_with_evidence_v2(gen_random_uuid(),ca,v,'discard',NULL,reason,'[]'); RAISE EXCEPTION 'Unknown historical submitter bypass'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF (SELECT resolved FROM public.duplicate_flags WHERE id=legacy) IS DISTINCT FROM false THEN RAISE EXCEPTION 'Legacy flag changed'; END IF;
+ RAISE NOTICE 'PASS S3A H04: adopted legacy case explicitly unknown; terminal decision rejected';
  -- Old save with new assignment denied; verify notes update stays available.
  PERFORM set_config('request.jwt.claim.sub',a::text,true);
  BEGIN PERFORM public.registry_admin_member_write_v1('save',jsonb_build_object('member_id',m1,'memberships',jsonb_build_array(jsonb_build_object('ministry','Ministry of Altar Servers')))); RAISE EXCEPTION 'Legacy save added assignment'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF EXISTS(SELECT 1 FROM public.member_ministries WHERE member_id=m1 AND ministry='Ministry of Altar Servers') THEN RAISE EXCEPTION 'Legacy assignment added'; END IF;
- RAISE NOTICE 'PASS S3A M01: generic save cannot introduce new assignments';
+ x:=public.registry_admin_member_write_v1('save',jsonb_build_object('member_id',m1,'notes','QA routine maintenance'));
+ IF x->>'status' IS NULL AND NOT EXISTS(SELECT 1 FROM public.members WHERE id=m1 AND notes='QA routine maintenance') THEN RAISE EXCEPTION 'Routine metadata edit lost'; END IF;
+ RAISE NOTICE 'PASS S3A M01: generic save cannot introduce new assignments; metadata maintenance remains';
+ -- Exercise the authenticated role, not only the synthetic request subject.
+ SET LOCAL ROLE authenticated;
+ BEGIN UPDATE public.members SET notes='direct-bypass' WHERE id=m1; RAISE EXCEPTION 'Direct update permitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN DELETE FROM public.members WHERE id=m1; RAISE EXCEPTION 'Direct delete permitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN INSERT INTO public.member_ministries(member_id,ministry,status) VALUES(m1,'Ministry of Altar Servers','Pending Verification'); RAISE EXCEPTION 'Direct assignment permitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN UPDATE public.duplicate_flags SET resolved=true WHERE id=legacy; RAISE EXCEPTION 'Direct legacy closure permitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN TRUNCATE public.audit_logs; RAISE EXCEPTION 'Direct audit truncate permitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ RAISE NOTICE 'PASS S3A H01: direct authenticated role mutation paths rejected';
  RAISE NOTICE 'PASS S3A contract completed';
 END $test$;
