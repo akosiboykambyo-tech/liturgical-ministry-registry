@@ -182,12 +182,12 @@ END $$;
 -- Requires independent reviewer request and separate active supervisor.
 CREATE FUNCTION public.registry_request_batch_recovery_v2(p_request_id uuid,p_manifest_id uuid,p_new_owner uuid,p_reason text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path='' SET lock_timeout='3s' AS $$
-DECLARE a uuid; m registry_private.v2_csv_manifests%ROWTYPE; old uuid; r uuid; d text; o jsonb; reason text:=btrim(p_reason);
+DECLARE a uuid; m registry_private.v2_csv_manifests%ROWTYPE; old uuid; r uuid; d text; o jsonb; v_reason text:=btrim(p_reason);
 BEGIN
  a:=registry_private.v2_actor(true); PERFORM registry_private.v2_lock();
- IF p_manifest_id IS NULL OR p_new_owner IS NULL OR p_new_owner=a OR reason IS NULL OR length(reason) NOT BETWEEN 12 AND 500
+ IF p_manifest_id IS NULL OR p_new_owner IS NULL OR p_new_owner=a OR v_reason IS NULL OR length(v_reason) NOT BETWEEN 12 AND 500
  THEN RAISE EXCEPTION 'Invalid recovery request' USING ERRCODE='22023'; END IF;
- d:=registry_private.v2_digest(jsonb_build_object('op','batch_recovery_request','manifest',p_manifest_id,'new_owner',p_new_owner,'reason',reason));
+ d:=registry_private.v2_digest(jsonb_build_object('op','batch_recovery_request','manifest',p_manifest_id,'new_owner',p_new_owner,'reason',v_reason));
  o:=registry_private.v2_replay(a,p_request_id,d); IF o IS NOT NULL THEN RETURN o; END IF;
  SELECT * INTO m FROM registry_private.v2_csv_manifests WHERE id=p_manifest_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'Manifest unavailable' USING ERRCODE='22023'; END IF;
@@ -198,21 +198,21 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM public.import_batches WHERE id=m.batch_id AND status='processing')
  THEN RAISE EXCEPTION 'Incomplete batch and active replacement required' USING ERRCODE='22023'; END IF;
  INSERT INTO registry_private.v2_batch_recovery(manifest_id,old_owner,new_owner,requester,reason)
- VALUES(m.id,old,p_new_owner,a,reason) RETURNING id INTO r;
+ VALUES(m.id,old,p_new_owner,a,v_reason) RETURNING id INTO r;
  INSERT INTO registry_private.v2_batch_recovery_events(recovery_id,actor_id,request_id,event_type) VALUES(r,a,p_request_id,'requested');
  RETURN registry_private.v2_record(a,p_request_id,d,jsonb_build_object('status','pending','recovery_id',r));
 END $$;
 CREATE FUNCTION public.registry_approve_batch_recovery_v2(p_request_id uuid,p_recovery_id uuid,p_reason text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path='' SET lock_timeout='3s' AS $$
 DECLARE a uuid; r registry_private.v2_batch_recovery%ROWTYPE; m registry_private.v2_csv_manifests%ROWTYPE;
- old uuid; d text; o jsonb; st text; reason text:=btrim(p_reason); old_active boolean; new_active boolean;
+ old uuid; d text; o jsonb; st text; v_reason text:=btrim(p_reason); old_active boolean; new_active boolean;
 BEGIN
  a:=registry_private.v2_actor(true);
  PERFORM 1 FROM registry_private.v2_batch_supervisor_grants WHERE user_id=a AND active AND revoked_at IS NULL FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Separate supervisor required' USING ERRCODE='42501'; END IF;
  PERFORM registry_private.v2_lock();
- IF p_recovery_id IS NULL OR reason IS NULL OR length(reason) NOT BETWEEN 12 AND 500 THEN RAISE EXCEPTION 'Invalid recovery approval' USING ERRCODE='22023'; END IF;
- d:=registry_private.v2_digest(jsonb_build_object('op','batch_recovery_approval','recovery',p_recovery_id,'reason',reason));
+ IF p_recovery_id IS NULL OR v_reason IS NULL OR length(v_reason) NOT BETWEEN 12 AND 500 THEN RAISE EXCEPTION 'Invalid recovery approval' USING ERRCODE='22023'; END IF;
+ d:=registry_private.v2_digest(jsonb_build_object('op','batch_recovery_approval','recovery',p_recovery_id,'reason',v_reason));
  o:=registry_private.v2_replay(a,p_request_id,d); IF o IS NOT NULL THEN RETURN o; END IF;
  SELECT * INTO r FROM registry_private.v2_batch_recovery WHERE id=p_recovery_id FOR UPDATE;
  IF NOT FOUND OR r.status<>'pending' THEN RAISE EXCEPTION 'Recovery unavailable' USING ERRCODE='22023'; END IF;
@@ -235,7 +235,7 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'Recovery owner changed'; END IF;
  st:='transferred';
  END IF;
- UPDATE registry_private.v2_batch_recovery SET status=st,supervisor=a,decided_at=clock_timestamp(),decision_reason=reason WHERE id=r.id;
+ UPDATE registry_private.v2_batch_recovery SET status=st,supervisor=a,decided_at=clock_timestamp(),decision_reason=v_reason WHERE id=r.id;
  INSERT INTO registry_private.v2_batch_recovery_events(recovery_id,actor_id,request_id,event_type) VALUES(r.id,a,p_request_id,st);
  RETURN registry_private.v2_record(a,p_request_id,d,jsonb_build_object('status',st,'recovery_id',r.id,'manifest_id',m.id));
 END $$;
