@@ -206,6 +206,11 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f tests/qa/rc1-v2-prod-policy-drift-fixture.sql
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
           RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" RC1_POLICY_REPAIR_SQL="$RUNNER_TEMP/policy-parity.sql" node scripts/qa/rc1-v2-prod-policy-parity-signed.cjs
+      - name: Gate 4 populated logical database backup and restore
+        env:
+          CI: 'true'
+        run: |
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" python3 scripts/qa/rc1-v2-populated-restore.py
       - name: Tear down local stack
         if: always()
         run: |
