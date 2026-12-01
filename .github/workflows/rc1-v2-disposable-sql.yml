@@ -99,7 +99,11 @@ jobs:
         run: |
           set -euo pipefail
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < docs/sql/rc1-duplicate-arbitration-v2-slice3b-manifest.REVIEW-ONLY.sql
-          sudo -u postgres python3 scripts/qa/rc1-v2-manifest-fixture.py
+          qa_dir=$(mktemp -d /tmp/lmr-v2-manifest-XXXXXXXX)
+          trap 'rm -rf "$qa_dir"' EXIT
+          chmod 755 "$qa_dir"
+          install -m 644 scripts/qa/rc1-v2-fixture-csv.py scripts/qa/rc1-v2-manifest-fixture.py "$qa_dir/"
+          (cd "$qa_dir" && sudo -u postgres python3 -B rc1-v2-manifest-fixture.py)
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-slice3b-manifest-contract.sql
       - name: Bounded lock contention and identical-request retry
         shell: bash
@@ -154,7 +158,11 @@ jobs:
         run: |
           set -euo pipefail
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d lmr_v2_disposable < tests/qa/rc1-v2-diverse-25k-seed.sql
-          sudo -u postgres python3 scripts/qa/rc1-v2-diverse-25k-benchmark.py
+          qa_dir=$(mktemp -d /tmp/lmr-v2-benchmark-XXXXXXXX)
+          trap 'rm -rf "$qa_dir"' EXIT
+          chmod 755 "$qa_dir"
+          install -m 644 scripts/qa/rc1-v2-fixture-csv.py scripts/qa/rc1-v2-diverse-25k-benchmark.py "$qa_dir/"
+          (cd "$qa_dir" && sudo -u postgres python3 -B rc1-v2-diverse-25k-benchmark.py)
       - name: Scope notice
         if: always()
         run: echo 'Disposable PostgreSQL only; no remote TEST/PROD, real credentials, migrations, signed-session acceptance or production rollout.'
