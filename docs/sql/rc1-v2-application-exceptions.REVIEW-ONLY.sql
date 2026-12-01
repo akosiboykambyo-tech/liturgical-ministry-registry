@@ -21,16 +21,16 @@ BEGIN
 END $$;
 CREATE FUNCTION public.registry_list_legacy_escalations_v2(p_after uuid DEFAULT NULL,p_limit integer DEFAULT 50) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path='' AS $$
-DECLARE a uuid; supervisor boolean; o jsonb;
+DECLARE a uuid; v_is_supervisor boolean; o jsonb;
 BEGIN
  a:=registry_private.v2_actor(true);
  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'Invalid page size' USING ERRCODE='22023'; END IF;
- supervisor:=EXISTS(SELECT 1 FROM registry_private.v2_legacy_supervisor_grants WHERE user_id=a AND active AND revoked_at IS NULL);
+ v_is_supervisor:=EXISTS(SELECT 1 FROM registry_private.v2_legacy_supervisor_grants WHERE user_id=a AND active AND revoked_at IS NULL);
  SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.escalation_id),'[]'::jsonb) INTO o FROM (
  SELECT e.id AS escalation_id,e.case_id,e.case_version,e.provenance,e.status,e.reason,e.opened_at,
- (supervisor AND a<>e.reviewer_id AND a<>c.submitted_by AND e.status='awaiting_supervisor') AS can_supervise
+ (v_is_supervisor AND a<>e.reviewer_id AND a<>c.submitted_by AND e.status='awaiting_supervisor') AS can_supervise
  FROM registry_private.v2_legacy_escalations e JOIN registry_private.identity_review_cases c ON c.id=e.case_id
- WHERE (e.reviewer_id=a OR (supervisor AND a<>c.submitted_by)) AND (p_after IS NULL OR e.id>p_after)
+ WHERE (e.reviewer_id=a OR (v_is_supervisor AND a<>c.submitted_by)) AND (p_after IS NULL OR e.id>p_after)
  ORDER BY e.id LIMIT p_limit) q;
  RETURN o;
 END $$;
@@ -53,16 +53,16 @@ BEGIN
 END $$;
 CREATE FUNCTION public.registry_list_batch_recoveries_v2(p_after uuid DEFAULT NULL,p_limit integer DEFAULT 50) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path='' AS $$
-DECLARE a uuid; supervisor boolean; o jsonb;
+DECLARE a uuid; v_is_supervisor boolean; o jsonb;
 BEGIN
  a:=registry_private.v2_actor(true);
  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'Invalid page size' USING ERRCODE='22023'; END IF;
- supervisor:=EXISTS(SELECT 1 FROM registry_private.v2_batch_supervisor_grants WHERE user_id=a AND active AND revoked_at IS NULL);
+ v_is_supervisor:=EXISTS(SELECT 1 FROM registry_private.v2_batch_supervisor_grants WHERE user_id=a AND active AND revoked_at IS NULL);
  SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.recovery_id),'[]'::jsonb) INTO o FROM (
  SELECT r.id AS recovery_id,r.manifest_id,r.status,r.reason,r.created_at,r.old_owner,r.new_owner,r.requester,
- (supervisor AND a NOT IN(r.old_owner,r.new_owner,r.requester) AND r.status='pending') AS can_approve
+ (v_is_supervisor AND a NOT IN(r.old_owner,r.new_owner,r.requester) AND r.status='pending') AS can_approve
  FROM registry_private.v2_batch_recovery r
- WHERE (r.requester=a OR (supervisor AND a NOT IN(r.old_owner,r.new_owner)))
+ WHERE (r.requester=a OR (v_is_supervisor AND a NOT IN(r.old_owner,r.new_owner)))
  AND (p_after IS NULL OR r.id>p_after)
  ORDER BY r.id LIMIT p_limit) q;
  RETURN o;
