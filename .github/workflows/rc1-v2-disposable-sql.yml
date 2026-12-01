@@ -163,6 +163,15 @@ jobs:
           chmod 755 "$qa_dir"
           install -m 644 scripts/qa/rc1-v2-fixture-csv.py scripts/qa/rc1-v2-diverse-25k-benchmark.py "$qa_dir/"
           (cd "$qa_dir" && sudo -u postgres python3 -B rc1-v2-diverse-25k-benchmark.py)
+      - name: Full 3000-row endurance and concurrent mixed-workload acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          qa_dir=$(mktemp -d /tmp/lmr-v2-endurance-XXXXXXXX)
+          trap 'rm -rf "$qa_dir"' EXIT
+          chmod 755 "$qa_dir"
+          install -m 644 scripts/qa/rc1-v2-final-endurance.py "$qa_dir/"
+          (cd "$qa_dir" && sudo -u postgres python3 -B rc1-v2-final-endurance.py)
       - name: Scope notice
         if: always()
         run: echo 'Disposable PostgreSQL only; no remote TEST/PROD, real credentials, migrations, signed-session acceptance or production rollout.'
