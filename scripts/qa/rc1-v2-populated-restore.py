@@ -40,10 +40,10 @@ def snapshot(database):
     SELECT coalesce(jsonb_object_agg(n.nspname||'.'||c.relname,
       jsonb_build_object('owner',pg_get_userbyid(c.relowner),'rls',c.relrowsecurity,'force_rls',c.relforcerowsecurity,
         'acl',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
-          FROM aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x),'[]'::jsonb),
+          FROM aclexplode(NULLIF(coalesce(c.relacl,acldefault('r',c.relowner)),'{}'::aclitem[])) x),'[]'::jsonb),
         'columns',coalesce((SELECT jsonb_object_agg(a.attname,
           coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
-           FROM aclexplode(coalesce(a.attacl,'{}'::aclitem[])) x),'[]'::jsonb))
+           FROM aclexplode(NULLIF(a.attacl,'{}'::aclitem[])) x),'[]'::jsonb))
           FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped),'{}'::jsonb),
         'api_rights', (SELECT jsonb_object_agg(r.rolname,(SELECT jsonb_object_agg(p.privilege,has_table_privilege(r.oid,c.oid,p.privilege))
           FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p(privilege)))
@@ -57,7 +57,7 @@ def snapshot(database):
     SELECT coalesce(jsonb_object_agg(n.nspname||'.'||p.oid::regprocedure::text,
       jsonb_build_object('owner',pg_get_userbyid(p.proowner),'definer',p.prosecdef,
       'acl',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
-      FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) x),'[]'::jsonb),
+      FROM aclexplode(NULLIF(coalesce(p.proacl,acldefault('f',p.proowner)),'{}'::aclitem[])) x),'[]'::jsonb),
       'config',coalesce(to_jsonb(p.proconfig),'[]'::jsonb),'definition_digest',md5(pg_get_functiondef(p.oid)),
       'api_rights',(SELECT jsonb_object_agg(r.rolname,has_function_privilege(r.oid,p.oid,'EXECUTE'))
       FROM pg_roles r WHERE r.rolname IN ('anon','authenticated','service_role')))),'{}'::jsonb)
@@ -68,7 +68,7 @@ def snapshot(database):
     default_acl_sql = """
     SELECT coalesce(jsonb_object_agg(pg_get_userbyid(d.defaclrole)||':'||coalesce(n.nspname,'GLOBAL')||':'||d.defaclobjtype,
     coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.grantor,x.grantee,x.privilege_type,x.is_grantable)
-     FROM aclexplode(d.defaclacl) x),'[]'::jsonb)),'{}'::jsonb)
+     FROM aclexplode(NULLIF(d.defaclacl,'{}'::aclitem[])) x),'[]'::jsonb)),'{}'::jsonb)
     FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
     WHERE d.defaclnamespace=0 OR n.nspname IN ('public','registry_private','auth','storage')
     """
@@ -82,6 +82,10 @@ graphql_signature="graphql_public.graphql(text,text,jsonb,jsonb)"
 graphql_meta_sql="SELECT jsonb_build_object('definition',pg_get_functiondef(p.oid),'owner',pg_get_userbyid(p.proowner),'acl',p.proacl::text,'extension',(SELECT e.extname FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.refclassid='pg_extension'::regclass AND d.deptype='e')) FROM pg_proc p WHERE p.oid=to_regprocedure('"+graphql_signature+"')"
 graphql_source=json.loads(query("postgres",graphql_meta_sql,restore_role))
 assert graphql_source["definition"] and graphql_source["owner"]
+# Exercise the exact empty/NULL ACL edge case before the restore.
+assert query("postgres", "SELECT count(*) FROM aclexplode(NULLIF('{}'::aclitem[],'{}'::aclitem[]))",restore_role)=="0"
+assert query("postgres", "SELECT count(*) FROM aclexplode(NULL::aclitem[])",restore_role)=="0"
+assert query("postgres", "SELECT count(*)>0 FROM aclexplode(acldefault('r',(SELECT oid FROM pg_roles WHERE rolname=current_user)))",restore_role)=="t"
 before=snapshot("postgres")
 for table in ["public.members","public.member_ministries","public.audit_logs","public.fs_staff_grants","registry_private.identity_review_cases","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users"]:
     assert int(before[table].split(":")[0])>0,table+" must be populated"
