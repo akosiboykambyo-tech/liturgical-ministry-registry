@@ -1,0 +1,26 @@
+name: RC1 dependent authorization rehearsal
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dependent-authorization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rehearse dependent table and legacy RPC hardening
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql
+          sudo -u postgres createdb lmr_v2_disposable
+          trap 'sudo -u postgres dropdb lmr_v2_disposable' EXIT
+          run_sql() { sudo -u postgres psql -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -d lmr_v2_disposable; }
+          run_sql < tests/qa/rc1-v2-slice1-bootstrap.sql
+          run_sql < tests/qa/rc1-v2-dependent-privilege-fixture.sql
+          run_sql < docs/sql/rc1-v2-dependent-privilege-hardening.REVIEW-ONLY.sql
+          run_sql < tests/qa/rc1-v2-dependent-privilege-contract.sql
