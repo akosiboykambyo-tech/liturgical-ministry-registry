@@ -80,6 +80,8 @@ jobs:
           run_sql -c "CREATE ROLE service_role NOLOGIN; GRANT INSERT,UPDATE,DELETE,TRUNCATE ON public.members,public.member_ministries,public.duplicate_flags,public.import_batches,public.audit_logs TO authenticated,service_role; GRANT UPDATE(notes) ON public.members TO authenticated;"
           run_sql < docs/sql/rc1-duplicate-arbitration-v2-slice3a.REVIEW-ONLY.sql
           run_sql < tests/qa/rc1-v2-slice3a-contract.sql
+          run_sql < docs/sql/rc1-duplicate-arbitration-v2-slice3a-legacy-supervision.REVIEW-ONLY.sql
+          run_sql < tests/qa/rc1-v2-slice3a-legacy-supervision-contract.sql
       - name: Synthetic load benchmark (timed 1,001 and 10,001 member fixtures)
         shell: bash
         run: |
