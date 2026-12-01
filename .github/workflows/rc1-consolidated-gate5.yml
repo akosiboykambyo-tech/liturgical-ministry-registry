@@ -1,0 +1,36 @@
+name: RC1 consolidated Gate 5 acceptance
+on:
+  pull_request:
+    branches: [main, integration/rc1-security-consolidation-20261123]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    uses: ./.github/workflows/pr56-verification-qa.yml
+  signed:
+    uses: ./.github/workflows/rc1-v2-signed-acceptance.yml
+  sql:
+    uses: ./.github/workflows/rc1-v2-disposable-sql.yml
+  dependencies:
+    uses: ./.github/workflows/rc1-v2-dependent-privileges.yml
+  migration:
+    uses: ./.github/workflows/rc1-v2-populated-migration.yml
+  recovery:
+    uses: ./.github/workflows/rc1-local-recovery.yml
+  consolidated-decision:
+    name: Consolidated acceptance and operational HOLD report
+    needs: [offline, signed, sql, dependencies, migration, recovery]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Generate exact-head decision and review-input checksums
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          SUITE_RESULTS: ${{ toJSON(needs) }}
+        run: python3 -B scripts/release/rc1-gate5-report.py

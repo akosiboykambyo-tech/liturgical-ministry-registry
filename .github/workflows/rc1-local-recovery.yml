@@ -1,11 +1,6 @@
 name: RC1 disposable Auth and private Storage recovery rehearsal
 on:
-  push:
-    branches:
-      - feature/rc1-duplicate-arbitration-v2
-  pull_request:
-    branches:
-      - main
+  workflow_call:
   workflow_dispatch:
 
 permissions:

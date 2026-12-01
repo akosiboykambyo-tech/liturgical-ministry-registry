@@ -1,8 +1,8 @@
 name: RC1 v2 genuine local signed acceptance
 on:
-  pull_request:
-    branches: [main, integration/rc1-security-consolidation-20261123]
+  workflow_call:
   workflow_dispatch:
+
 permissions:
   contents: read
 jobs:
