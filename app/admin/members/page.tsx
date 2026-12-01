@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { registryAdminWrite } from "@/lib/registry-admin-writes";
+import { registryV2Enabled, submitRegistryIdentityCorrection, type IdentityRequest } from "@/lib/registry-v2-client";
 import { secureMinistryVerificationEnabled } from "@/lib/secure-ministry-verification";
 import { CenteredAdminLoader } from "@/components/admin-centered-loader";
 import { StatusBadge } from "@/components/status-badge";
@@ -640,6 +641,7 @@ export default function MembersListPage() {
     setEditParish(m.parish);
   };
 
+  const correctionRequest = useRef<IdentityRequest|null>(null);
   const handleSaveEdit = async () => {
     if (!editTarget) return;
     const first = editFirst.trim();
@@ -655,6 +657,12 @@ export default function MembersListPage() {
     }
     setSavingEdit(true);
     try {
+      if(registryV2Enabled) {
+        const message=await submitRegistryIdentityCorrection(editTarget,{first_name:first,last_name:last,parish},correctionRequest);
+        toast({title:"Identity review",description:message});
+        correctionRequest.current=null;setEditTarget(null);loadMembers();
+        return;
+      }
       await registryAdminWrite("save", {
         member_id: editTarget.id, first_name: first, last_name: last, parish,
       });
@@ -675,6 +683,7 @@ export default function MembersListPage() {
   // --- Delete a record created by user error ---
   const handleDelete = async () => {
     if (!deleteTarget) return;
+    if(registryV2Enabled){toast({title:"Record preserved",description:"Deletion is blocked in Registry v2. Use supervised reconciliation.",variant:"destructive"});return;}
     setDeleting(true);
     // Fail closed when a record carries letters, approved ministries, certificates,
     // other dependent history, or Storage objects. Never delete evidence first.

@@ -1,0 +1,51 @@
+name: RC1 dependent authorization rehearsal
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  dependent-authorization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rehearse dependent table and legacy RPC hardening
+        run: |
+          set -euo pipefail
+          # No apt repository dependency. Official PostgreSQL major 17 image;
+          # record the exact image digest and verify the running server version.
+          image=postgres:17
+          container="lmr-dependent-pg17-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker pull "$image"
+          docker image inspect --format '{{json .RepoDigests}}' "$image"
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$container" --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust \
+            -e POSTGRES_DB=lmr_v2_disposable "$image" >/dev/null
+          ready=false
+          for i in $(seq 1 60); do
+            # Do not mistake the entrypoint's temporary init server for readiness.
+            if docker exec "$container" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -q -h /var/run/postgresql -U postgres -d lmr_v2_disposable'; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            docker logs --tail 30 "$container"
+            exit 1
+          fi
+          run_sql() { docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d lmr_v2_disposable "$@"; }
+          version=$(run_sql -Atc 'SHOW server_version_num')
+          test "$version" -ge 170000
+          test "$version" -lt 180000
+          test "$(run_sql -Atc 'SELECT inet_server_addr() IS NULL')" = t
+          echo "Verified isolated PostgreSQL server_version_num=$version"
+          run_sql < tests/qa/rc1-v2-slice1-bootstrap.sql
+          run_sql < tests/qa/rc1-v2-dependent-privilege-fixture.sql
+          run_sql < docs/sql/rc1-v2-dependent-privilege-hardening.REVIEW-ONLY.sql
+          run_sql < tests/qa/rc1-v2-dependent-privilege-contract.sql

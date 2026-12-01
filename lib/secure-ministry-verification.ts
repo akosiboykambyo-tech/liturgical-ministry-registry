@@ -13,7 +13,7 @@ export type SecureVerificationResult = {
   effective_on: string;
 };
 
-// Deployment gate: absent or incorrect values MUST keep the legacy view.
+// Deployment gate: absent or incorrect values disable approvals; no legacy fallback.
 export const secureMinistryVerificationEnabled =
   process.env.NEXT_PUBLIC_SECURE_MINISTRY_VERIFICATION === "enabled";
 

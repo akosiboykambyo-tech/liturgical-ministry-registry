@@ -1,0 +1,256 @@
+name: RC1 v2 genuine local signed acceptance
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  local-signed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: 2.84.2
+      - name: Start disposable loopback-only stack
+        run: |
+          set -euo pipefail
+          node --check scripts/qa/rc1-v2-signed.mjs
+          mkdir "$RUNNER_TEMP/rc1-v2-signed"
+          cd "$RUNNER_TEMP/rc1-v2-signed"
+          supabase init
+          docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 rc1-v2-local
+          if ! supabase start --network-id rc1-v2-local -x studio,postgres-meta,imgproxy,logflare,vector,edge-runtime,realtime,supavisor > "$RUNNER_TEMP/rc1-v2-start.log" 2>&1; then
+            echo 'Disposable stack startup failed; no credential-bearing logs printed.'
+            exit 1
+          fi
+          supabase status -o env > "$RUNNER_TEMP/rc1-v2-env"
+          chmod 600 "$RUNNER_TEMP/rc1-v2-env"
+      - name: Apply pinned synthetic schema and review-only candidates
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          run_sql() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres "$@"; }
+          test "$(run_sql -Atc "select current_database()||':'||coalesce(to_regclass('public.members')::text,'empty')")" = postgres:empty
+          run_sql -f tests/qa/rc1-live-prodshape-schema.sql
+          python3 scripts/qa/rc1-extract-production-rpc.py "$RUNNER_TEMP/v2-exact-legacy.sql"
+          run_sql -f "$RUNNER_TEMP/v2-exact-legacy.sql"
+          run_sql -c "CREATE TABLE registry_private.v2_disposable_fixture(marker text PRIMARY KEY); INSERT INTO registry_private.v2_disposable_fixture VALUES ('synthetic-rc1-v2');"
+          # Local Supabase uses database postgres. Adapt ONLY the database-name
+          # guard in temporary copies; preserve all other fixture checks and SQL.
+          # The committed review-only files still require lmr_v2_disposable.
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          for i in (1,2):
+              p=Path(f'docs/sql/rc1-duplicate-arbitration-v2-slice{i}.REVIEW-ONLY.sql')
+              s=p.read_text()
+              old="'lmr_v2_disposable'"
+              assert s.count(old)==1, 'Unexpected guard drift'
+              (Path(os.environ['RUNNER_TEMP'])/f'v2-local-slice{i}.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          run_sql -f "$RUNNER_TEMP/v2-local-slice1.sql"
+          run_sql -f "$RUNNER_TEMP/v2-local-slice2.sql"
+          run_sql -c "NOTIFY pgrst, 'reload schema';"
+      - name: Real signed local REST and concurrent transaction acceptance
+        env:
+          CI: 'true'
+        run: RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-signed.mjs
+      - name: Apply hardening to populated local fixture and test signed evidence
+        env:
+          PGPASSWORD: postgres
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          run_sql() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres "$@"; }
+          run_sql -c "GRANT INSERT,UPDATE,DELETE,TRUNCATE ON public.members,public.member_ministries,public.duplicate_flags,public.import_batches,public.audit_logs TO authenticated,service_role; GRANT UPDATE(notes) ON public.members TO authenticated;"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/rc1-duplicate-arbitration-v2-slice3a.REVIEW-ONLY.sql').read_text()
+          old="'lmr_v2_disposable'"
+          assert s.count(old)==1, 'Unexpected guard drift'
+          (Path(os.environ['RUNNER_TEMP'])/'v2-local-slice3a.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          run_sql -f "$RUNNER_TEMP/v2-local-slice3a.sql"
+          run_sql -c "NOTIFY pgrst, 'reload schema';"
+          node --check scripts/qa/rc1-v2-slice3a-signed.mjs
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-slice3a-signed.mjs
+      - name: Prove existing private Storage bytes can be hashed and checked
+        env:
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-storage-byte-proof.mjs
+      - name: Verify case-bound existing-document receipt and custodian attestation
+        env:
+          PGPASSWORD: postgres
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          run_sql() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres "$@"; }
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          for suffix in ('slice3a-existing-evidence','slice3b-performance'):
+              s=Path(f'docs/sql/rc1-duplicate-arbitration-v2-{suffix}.REVIEW-ONLY.sql').read_text()
+              old="'lmr_v2_disposable'"
+              assert s.count(old)==1, 'Unexpected guard drift'
+              (Path(os.environ['RUNNER_TEMP'])/f'v2-local-{suffix}.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          run_sql -f "$RUNNER_TEMP/v2-local-slice3b-performance.sql"
+          run_sql -f "$RUNNER_TEMP/v2-local-slice3a-existing-evidence.sql"
+          run_sql -c "NOTIFY pgrst, 'reload schema';"
+          node --check scripts/qa/rc1-v2-evidence-reference-signed.mjs
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-evidence-reference-signed.mjs
+      - name: Verify trusted manifest and independent recovery with signed sessions
+        env:
+          PGPASSWORD: postgres
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          run_sql() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres "$@"; }
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          for suffix in ('slice3a-legacy-supervision','slice3b-manifest'):
+              s=Path(f'docs/sql/rc1-duplicate-arbitration-v2-{suffix}.REVIEW-ONLY.sql').read_text()
+              old="'lmr_v2_disposable'"
+              assert s.count(old)==1, 'Unexpected guard drift'
+              (Path(os.environ['RUNNER_TEMP'])/f'v2-local-{suffix}.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          run_sql -f "$RUNNER_TEMP/v2-local-slice3a-legacy-supervision.sql"
+          run_sql -f "$RUNNER_TEMP/v2-local-slice3b-manifest.sql"
+          run_sql -c "NOTIFY pgrst, 'reload schema';"
+          node --check scripts/qa/rc1-v2-manifest-signed.mjs
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-manifest-signed.mjs
+      - name: Compile application, test production-format CSV and signed issuer route
+        env:
+          CI: 'true'
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run prebuild
+          node --test tests/rc1-v2-application-csv.test.cjs
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/rc1-v2-application-csv-bridge.REVIEW-ONLY.sql').read_text()
+          old="'lmr_v2_disposable'"
+          assert s.count(old)==1, 'Unexpected guard drift'
+          (Path(os.environ['RUNNER_TEMP'])/'v2-local-application-csv-bridge.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/v2-local-application-csv-bridge.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-application-csv-signed.cjs
+      - name: Verify signed exception queues and independent supervision
+        env:
+          CI: 'true'
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/rc1-v2-application-exceptions.REVIEW-ONLY.sql').read_text()
+          old="'lmr_v2_disposable'"
+          assert s.count(old)==1, 'Unexpected guard drift'
+          (Path(os.environ['RUNNER_TEMP'])/'v2-local-application-exceptions.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/v2-local-application-exceptions.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" node scripts/qa/rc1-v2-application-exceptions-signed.mjs
+      - name: Start loopback Next.js and install isolated browser harness
+        env:
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          set -a
+          . "$RUNNER_TEMP/rc1-v2-env"
+          set +a
+          case "$API_URL" in http://127.0.0.1:*) ;; *) echo 'Loopback only'; exit 1;; esac
+          command -v google-chrome
+          mkdir -p "$RUNNER_TEMP/rc1-v2-browser-tools"
+          npm install --prefix "$RUNNER_TEMP/rc1-v2-browser-tools" --no-save --no-audit --no-fund playwright@1.58.2
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export NEXT_PUBLIC_LMR_V2_DISPOSABLE=true
+          export LMR_V2_DISPOSABLE=true
+          export NEXT_PUBLIC_SECURE_MINISTRY_VERIFICATION=enabled
+          export RESEND_API_KEY=DISABLED_LOCAL_SYNTHETIC_QA
+          export ADMIN_LOCKOUT_HMAC_SECRET=LOCAL_SYNTHETIC_QA_ONLY_NOT_A_REMOTE_KEY
+          nohup npm run dev -- --hostname 127.0.0.1 --port 3499 > "$RUNNER_TEMP/rc1-v2-next.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/rc1-v2-next.pid"
+          for i in $(seq 1 110); do
+            if curl -fsS http://127.0.0.1:3499/admin >/dev/null 2>&1; then exit 0; fi
+            sleep 1
+          done
+          echo 'Local browser app did not start. Raw logs withheld to avoid printing tokens.'
+          exit 1
+      - name: Verify approved launch staff scope, signed modules and real browser acceptance
+        env:
+          CI: 'true'
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/migrations/20261110010332_finance_role_grants_readonly_foundation.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/migrations/20261110031102_finance_readonly_workspace_roles_production.sql
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/staff-access-provisioning.REVIEW-ONLY.sql').read_text()
+          old="'lmr_v2_disposable'"
+          assert s.count(old)==1
+          (Path(os.environ['RUNNER_TEMP'])/'staff-launch.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/staff-launch.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f tests/qa/rc1-v2-module-fixture.sql
+          python3 scripts/qa/rc1-v2-extract-module-rpcs.py "$RUNNER_TEMP/module-rpcs.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/module-rpcs.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" RC1_PLAYWRIGHT_MODULE="$RUNNER_TEMP/rc1-v2-browser-tools/node_modules/playwright" node scripts/qa/rc1-v2-staff-launch-signed.cjs
+      - name: Rehearse observed Production policy parity on populated local data
+        env:
+          CI: 'true'
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/rc1-v2-production-policy-parity.REVIEW-ONLY.sql').read_text()
+          old="'lmr_v2_disposable'"
+          assert s.count(old)==1
+          (Path(os.environ['RUNNER_TEMP'])/'policy-parity.sql').write_text(s.replace(old,"'postgres'",1))
+          PY
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f tests/qa/rc1-v2-prod-policy-drift-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" RC1_POLICY_REPAIR_SQL="$RUNNER_TEMP/policy-parity.sql" node scripts/qa/rc1-v2-prod-policy-parity-signed.cjs
+      - name: Gate 4 populated logical database backup and restore
+        env:
+          CI: 'true'
+        run: |
+          RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" python3 scripts/qa/rc1-v2-populated-restore.py
+      - name: Tear down local stack
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/rc1-v2-next.pid" ]; then kill "$(cat "$RUNNER_TEMP/rc1-v2-next.pid")" 2>/dev/null || true; fi
+          rm -f "$RUNNER_TEMP/rc1-v2-next.pid" "$RUNNER_TEMP/rc1-v2-next.log"
+          if [ -d "$RUNNER_TEMP/rc1-v2-signed" ]; then
+            cd "$RUNNER_TEMP/rc1-v2-signed"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+          fi
+          rm -f "$RUNNER_TEMP/rc1-v2-env" "$RUNNER_TEMP/rc1-v2-start.log"
+          echo 'Local synthetic accounts only. No remote credentials or databases used.'

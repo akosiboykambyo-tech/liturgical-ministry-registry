@@ -13,6 +13,7 @@ import { registrationUi } from "./registration-ui";
 import { UnifiedReviewOverview } from "./review-overview";
 import RenewalBatchPreparationPage from "@/app/admin/renewal-batches/page";
 import CsvImportPage from "@/app/admin/import/page";
+import { registryV2Enabled } from "@/lib/registry-v2-client";
 import { CsvImportWorkspaceContext, type CsvImportTab } from "@/lib/verification-workspace-context";
 import { RegistrationEmbeddedContext, RegistrationReviewSearchContext } from "@/lib/registration-embedded-context";
 import QuickScanMatrixPage from "@/app/admin/verify/page";
@@ -326,8 +327,7 @@ export default function VerificationWorkspacePage() {
               </div>
               {submissionKind === "new" && (
                 <p className={registrationUi.info}>
-                  <strong>Current processing rule:</strong> The import is not a persistent draft. The final confirmation writes Pending Verification records.
-                  The proposed save-draft → review → authorize workflow requires a separate audited backend implementation.
+                  <strong>Current processing rule:</strong> {registryV2Enabled ? "The trusted manifest preserves each source record. Confirming execution creates Pending Verification records and persists unresolved cases for independent review." : "The import is not a persistent draft. The final confirmation writes Pending Verification records. The proposed save-draft → review → authorize workflow requires a separate audited backend implementation."}
                 </p>
               )}
             </>
@@ -358,8 +358,7 @@ export default function VerificationWorkspacePage() {
           </div>
           {reviewKind === "duplicates" && (
             <p className={registrationUi.caution}>
-              Registration import duplicate cases are retained in this browser session only.
-              Saved renewal exceptions use the existing persistent review queue.
+              {registryV2Enabled ? "Duplicate cases are retained in the Registry for independent review. Unappointed review capabilities remain unavailable." : "Registration import duplicate cases are retained in this browser session only."} Saved renewal exceptions use the existing persistent review queue.
             </p>
           )}
         </section>

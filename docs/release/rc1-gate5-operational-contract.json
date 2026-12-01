@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "previous_verified_baseline": "a2950502e8ef2b8445b7569b85ec7726ce4cc03e",
+  "production_reference_base": "967eb60eca0386a361b83b3f6f29bcf9d054f2df",
+  "scope": "Restricted Registry and isolated read-only finance; no live deployment authorization",
+  "institutional_direction": "confirmed by project owner; not exact-artifact cutover permission",
+  "ordered_review_inputs": [
+    {
+      "path": "docs/sql/rc1-duplicate-arbitration-v2-slice1.REVIEW-ONLY.sql",
+      "purpose": "Create review schema and guarded intake; old index transition only under coordinated write freeze"
+    },
+    {
+      "path": "docs/sql/rc1-duplicate-arbitration-v2-slice2.REVIEW-ONLY.sql",
+      "purpose": "Identity correction, batch and legacy case adoption"
+    },
+    {
+      "path": "docs/sql/rc1-duplicate-arbitration-v2-slice3a.REVIEW-ONLY.sql",
+      "purpose": "Effective core write privileges, revision snapshots, review evidence"
+    },
+    {
+      "path": "docs/sql/rc1-duplicate-arbitration-v2-slice3b-performance.REVIEW-ONLY.sql",
+      "purpose": "Matching optimization"
+    },
+    {
+      "path": "docs/sql/rc1-duplicate-arbitration-v2-slice3a-existing-evidence.REVIEW-ONLY.sql",
+      "purpose": "Existing document receipts and custody"
+    },
+    {
+      "path": "docs/sql/rc1-duplicate-arbitration-v2-slice3a-legacy-supervision.REVIEW-ONLY.sql",
+      "purpose": "Legacy supervision"
+    },
+    {
+      "path": "docs/sql/rc1-duplicate-arbitration-v2-slice3b-manifest.REVIEW-ONLY.sql",
+      "purpose": "Trusted CSV manifest and recovery"
+    },
+    {
+      "path": "docs/sql/rc1-v2-application-csv-bridge.REVIEW-ONLY.sql",
+      "purpose": "Application CSV bridge"
+    },
+    {
+      "path": "docs/sql/rc1-v2-application-exceptions.REVIEW-ONLY.sql",
+      "purpose": "Application exception endpoints"
+    },
+    {
+      "path": "docs/sql/rc1-v2-production-policy-parity.REVIEW-ONLY.sql",
+      "purpose": "Core policy parity"
+    },
+    {
+      "path": "docs/sql/rc1-v2-dependent-privilege-hardening.REVIEW-ONLY.sql",
+      "purpose": "Dependent privileges; verify integration conflicts before operationalization"
+    },
+    {
+      "path": "docs/sql/staff-access-provisioning.REVIEW-ONLY.sql",
+      "purpose": "Three-account launch scope and owner-only fixture transfer; not a live grant change"
+    }
+  ],
+  "inventory": "docs/sql/rc1-v2-authorization-inventory.REVIEW-ONLY.sql",
+  "operational_blockers": [
+    {
+      "id": "OP-01",
+      "description": "Operational DDL generated and tested on full populated schema, including all dependent routines, defaults, policies and Storage. Resolve conflicts between representative fixtures and actual catalog.",
+      "evidence": "Exact reviewed migration files under supabase/migrations, full parity report, migration SHA-256 and independently verified no-loss rehearsal.",
+      "status": "open"
+    },
+    {
+      "id": "OP-02",
+      "description": "Target-bound production activation for v2 client, manifest issuer and staff directory; deny stale/incompatible schema and wrong project.",
+      "evidence": "Reviewed activation code and deployed-target/schema compatibility contract; validated fail-closed on wrong target and missing migration.",
+      "status": "open"
+    },
+    {
+      "id": "OP-03",
+      "description": "Complete remaining signed dependent HTTP paths and production-shaped renewal/verification, certificate, correction, report and settings workflow compatibility.",
+      "evidence": "Exact-head integration acceptance with genuine sessions and audited server permissions, including service and Storage paths.",
+      "status": "open"
+    },
+    {
+      "id": "OP-04",
+      "description": "Actual independent encrypted Production recovery validation and recovery owner; all data, Auth, Storage bytes, role configuration and checkpoint.",
+      "evidence": "Privately retained approved recovery evidence with reference, timestamp, measured RPO/RTO and verified restore of the complete source. Never commit backup bytes, IDs or secrets.",
+      "status": "open"
+    },
+    {
+      "id": "OP-05",
+      "description": "Exact existing and designated grants verified privately; reviewed transactional staff transfer, preserved audit, no unapproved grants.",
+      "evidence": "Approved private binding reference and target preflight; no personal identifiers in repository.",
+      "status": "open"
+    },
+    {
+      "id": "OP-06",
+      "description": "Independent technical acceptance of exact operational artifact, resolved findings and institutional change window.",
+      "evidence": "Independent reviewer disposition referencing commit, migration hash and recovery evidence; separate exact Gate 6 authorization.",
+      "status": "open"
+    }
+  ]
+}
