@@ -14,13 +14,13 @@ export type PublicCalendarEvent = {
 export type Ministry = {id:string;name:string;active:boolean};
 export type EventInput = {
  activity_level:ActivityLevel; organizer_parish_id:string|null; organizer_body:string|null; participation:Participation; participating_parishes:string[];
- id?:string; title:string; category:string; starts_at:string; ends_at:string; all_day:boolean;
+ id?:string; expected_revision?:number; title:string; category:string; starts_at:string; ends_at:string; all_day:boolean;
  organizer_ministry_id:string|null; participating_ministries:string[]; venue:string|null;
  public_description:string|null; internal_notes:string|null; visibility:"public"|"internal";
  status:"draft"|"published"|"cancelled"|"archived"; import_key?:string|null;
  acknowledge?:boolean; override_reason?:string|null; reviewed_conflicts?:Omit<Conflict,"id">[];
 };
-export type AdminEvent = EventInput & {id:string; import_key:string|null};
+export type AdminEvent = EventInput & {id:string; import_key:string|null; revision:number};
 export type Conflict = {id:string;title:string;starts_at:string;ends_at:string;venue:string|null;severity:"info"|"warning"|"high";overlap:boolean;shared_ministry:boolean;shared_venue:boolean;shared_parish?:boolean;shared_office?:boolean;diocese_wide?:boolean};
 export type BatchResult = {preview:boolean;committed:boolean;valid:boolean;rows:{row:number;valid:boolean;error?:string;conflicts:Conflict[];reviewed_conflicts?:Omit<Conflict,"id">[];id?:string|null}[]};
 export type EventFields = {
