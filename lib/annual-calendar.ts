@@ -11,11 +11,11 @@ export type EventInput = {
  organizer_ministry_id:string|null; participating_ministries:string[]; venue:string|null;
  public_description:string|null; internal_notes:string|null; visibility:"public"|"internal";
  status:"draft"|"published"|"cancelled"|"archived"; import_key?:string|null;
- acknowledge?:boolean; override_reason?:string|null;
+ acknowledge?:boolean; override_reason?:string|null; reviewed_conflicts?:Omit<Conflict,"id">[];
 };
 export type AdminEvent = EventInput & {id:string; import_key:string|null};
 export type Conflict = {id:string;title:string;starts_at:string;ends_at:string;venue:string|null;severity:"info"|"warning"|"high";overlap:boolean;shared_ministry:boolean;shared_venue:boolean};
-export type BatchResult = {preview:boolean;committed:boolean;valid:boolean;rows:{row:number;valid:boolean;error?:string;conflicts:Conflict[];id?:string|null}[]};
+export type BatchResult = {preview:boolean;committed:boolean;valid:boolean;rows:{row:number;valid:boolean;error?:string;conflicts:Conflict[];reviewed_conflicts?:Omit<Conflict,"id">[];id?:string|null}[]};
 export type EventFields = {
  title:string;category:string;start_date:string;end_date:string;all_day:boolean;start_time:string;end_time:string;
  organizer:string;participating_ministries:string[];venue:string;description:string;internal_notes:string;
