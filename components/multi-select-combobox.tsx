@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, ChevronsUpDown, X } from "@/components/phosphor-icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,7 @@ export function MultiSelectCombobox({
   single = false,
 }: MultiSelectComboboxProps) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
 
   const toggle = (value: string) => {
     if (disabled) return;
@@ -73,17 +74,16 @@ export function MultiSelectCombobox({
           disabled={disabled}
           variant="outline"
           role="combobox"
-          aria-label={ariaLabel ?? placeholder}
+          aria-label={(ariaLabel ?? placeholder) + (selected.length ? ": " + selected.join(", ") : "")}
           aria-expanded={open && !disabled}
           className={cn(
-            "h-auto min-h-[42px] w-full justify-between px-2.5 py-1.5 font-normal hover:bg-background",
-            "transition-all duration-150",
+            "h-auto min-h-11 w-full min-w-0 justify-between gap-1 px-2.5 py-1.5 font-normal hover:bg-background",
+            "transition-[border-color,box-shadow,background-color,color] duration-150 motion-reduce:transition-none",
             selected.length > 0 && "border-primary/40 ring-1 ring-primary/10",
-            selected.length > 0 && "pr-12",
             className
           )}
         >
-          <div className="flex flex-1 flex-wrap items-center gap-1 overflow-hidden">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 overflow-hidden">
             {selected.length === 0 ? (
               <span className="truncate text-sm text-muted-foreground">
                 {placeholder}
@@ -105,13 +105,14 @@ export function MultiSelectCombobox({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+            {selected.length > 0 && <span aria-hidden="true" className="w-9"/>}
+            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden="true" />
           </div>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(280px,calc(100vw-2rem))] p-0" align="start">
         <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+          <CommandInput aria-label={searchPlaceholder} placeholder={searchPlaceholder} />
           <CommandList className="max-h-[280px] scrollbar-thin">
             <CommandEmpty>{emptyText}</CommandEmpty>
             <CommandGroup>
@@ -134,7 +135,7 @@ export function MultiSelectCombobox({
                     >
                       {isSelected && <Check className="h-3 w-3" />}
                     </div>
-                    <span className="min-w-0 break-words text-sm">{option}</span>
+                    <span className="min-w-0 break-words text-sm">{option}{isSelected&&<span className="sr-only"> (selected)</span>}</span>
                   </CommandItem>
                 );
               })}
@@ -157,7 +158,7 @@ export function MultiSelectCombobox({
         </Command>
       </PopoverContent>
     </Popover>
-    {selected.length > 0 && <button type="button" disabled={disabled} onClick={clearAll} aria-label={"Clear "+(ariaLabel ?? placeholder)} className="absolute right-7 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"><X className="h-3.5 w-3.5" aria-hidden="true"/></button>}
+    {selected.length > 0 && <button type="button" disabled={disabled} onClick={clearAll} aria-label={"Clear "+(ariaLabel ?? placeholder)} className="absolute right-7 top-1/2 grid h-10 w-9 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"><X className="h-3.5 w-3.5" aria-hidden="true"/></button>}
     </div>
   );
 }
