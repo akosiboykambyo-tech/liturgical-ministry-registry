@@ -6,7 +6,7 @@ import { RegistryFooter } from "@/components/registry-footer";
 import { PublicMaintenanceGate } from "@/components/public-maintenance-gate";
 import { ChevronLeft, ChevronRight, ExternalLink } from "@/components/phosphor-icons";
 import { ebGaramond } from "@/app/fonts";
-import { MONTHS, manilaDate, endDate, eventTime, onDay, type PublicCalendarEvent } from "@/lib/annual-calendar";
+import { MONTHS, ACTIVITY_LEVELS, LEVEL_LABELS, type ActivityLevel, manilaDate, endDate, eventTime, onDay, type PublicCalendarEvent } from "@/lib/annual-calendar";
 
 export const metadata: Metadata = { title: "Annual Calendar", description: "Public schedule of office and liturgical ministry activities." };
 export const dynamic = "force-dynamic";
@@ -20,6 +20,10 @@ const dateLabel = (s: string) => new Intl.DateTimeFormat("en-PH", {timeZone:"UTC
 const pad = (n: number) => String(n).padStart(2,"0");
 const activityCount = (count: number) => count + (count === 1 ? " activity" : " activities");
 const monthId = (m: number) => "month-" + pad(m);
+const eventLevel = (e:PublicCalendarEvent):ActivityLevel => e.level??(e.organizer==="Office"?"commission":"ministry");
+const levelLabel = (e:PublicCalendarEvent) => LEVEL_LABELS[eventLevel(e)];
+const organizerText = (e:PublicCalendarEvent) => eventLevel(e)==="commission"?"Commission":e.organizer;
+const levelStyle:Record<ActivityLevel,string> = {diocesan:"border-[#890022] bg-[#F3E7EA] text-[#890022]",commission:"border-[#3A0010] bg-[#F3E7EA] text-[#3A0010]",ministry:"border-[#0B5C5A] bg-[#EAF2F1] text-[#0B5C5A]",parish:"border-[#5F4A4F] bg-[#EEE9EA] text-[#5F4A4F]"};
 type CalendarHref = (next: Record<string,string|number>) => string;
 
 async function loadEvents(year: number): Promise<{events: PublicCalendarEvent[]; error: boolean}> {
@@ -63,7 +67,7 @@ function MonthCard({year,month,events,href,today}:{year:number;month:number;even
         <DateBlock event={e} year={year} month={month}/>
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-semibold leading-5">{e.title}</p>
-          <p className="mt-1 break-words text-xs leading-[1.5] text-[#5F4A4F]">{e.organizer}</p>
+          <p className="mt-1 break-words text-xs leading-[1.5] text-[#5F4A4F]">{levelLabel(e)}{eventLevel(e)!=="commission"?" · "+organizerText(e):""}</p>
           {e.status==="cancelled"&&<p className="mt-1 text-xs font-semibold text-[#890022]">Cancelled</p>}
         </div>
       </li>)}
@@ -88,7 +92,7 @@ function EventCard({event:e}:{event:PublicCalendarEvent}) {
           <span className="block break-words font-semibold leading-6">{e.title}</span>
           {e.status==="cancelled"&&<span className="block text-xs font-semibold text-[#890022]">Cancelled</span>}
           <span className="mt-1 block text-xs leading-5 text-[#5F4A4F]">{dateLabel(start)}{end!==start?" – "+dateLabel(end):""} · {eventTime(e)}</span>
-          <span className="mt-1 block text-xs leading-5 text-[#5F4A4F]">{e.category} · {e.organizer}</span>
+          <span className="mt-1 block text-xs leading-5 text-[#5F4A4F]">{e.category} · {levelLabel(e)}{eventLevel(e)!=="commission"?" · "+organizerText(e):""}</span>
         </span>
         <ChevronRight aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-[#890022] group-open:rotate-90"/>
       </span>
@@ -96,6 +100,9 @@ function EventCard({event:e}:{event:PublicCalendarEvent}) {
     <div className="mt-4 space-y-2 border-t border-[#E6DADC] pt-4 text-sm leading-6 text-[#5F4A4F]">
       {e.venue&&<p><strong className="font-medium text-[#1E1114]">Venue:</strong> {e.venue}</p>}
       {e.ministries.length>0&&<p><strong className="font-medium text-[#1E1114]">Participating ministries:</strong> {e.ministries.join(", ")}</p>}
+      {e.organizer_body&&eventLevel(e)==="parish"&&<p><strong className="font-medium text-[#1E1114]">Committee:</strong> {e.organizer_body}</p>}
+      {e.participation==="diocese"&&<p>Diocese-wide participation</p>}
+      {!!e.parishes?.length&&<p><strong className="font-medium text-[#1E1114]">Participating parishes:</strong> {e.parishes.join(", ")}</p>}
       {e.description&&<p className="whitespace-pre-wrap break-words">{e.description}</p>}
       {!e.venue&&!e.ministries.length&&!e.description&&<p>No additional activity details.</p>}
     </div>
@@ -112,17 +119,22 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   const month=Number.isInteger(suppliedMonth)&&suppliedMonth>=1&&suppliedMonth<=12?suppliedMonth:currentMonth;
   const view=["annual","monthly","agenda"].includes(read("view"))?read("view"):"annual";
   const {events,error}=await loadEvents(year);
-  const organizers=Array.from(new Set(events.flatMap(e=>[e.organizer,...e.ministries]))).sort((a,b)=>a.localeCompare(b));
+  const organizers=Array.from(new Set(events.flatMap(e=>[...(eventLevel(e)==="ministry"?[e.organizer]:[]),...e.ministries]))).sort((a,b)=>a.localeCompare(b));
+  const parishNames=Array.from(new Set(events.flatMap(e=>[...(e.parish?[e.parish]:[]),...(e.parishes??[])]))).sort((a,b)=>a.localeCompare(b));
+  const rawLevel=read("level");
+  const level=ACTIVITY_LEVELS.includes(rawLevel as ActivityLevel)?rawLevel:"";
+  const parish=read("parish").trim().slice(0,250);
+  const parishOptions=parish&&!parishNames.includes(parish)?[...parishNames,parish]:parishNames;
   // Preserve a selected ministry when navigating to an empty year.
   const selected=read("ministry").trim().slice(0,250);
   const options=selected&&!organizers.includes(selected)?[...organizers,selected]:organizers;
   const term=read("q").trim().slice(0,150);
-  const filtered=events.filter(e=>(!selected||e.organizer===selected||e.ministries.includes(selected))&&(!term||[e.title,e.category,e.organizer,e.venue||"",e.description||"",...e.ministries].join(" ").toLowerCase().includes(term.toLowerCase())));
+  const filtered=events.filter(e=>(!level||eventLevel(e)===level)&&(!parish||e.parish===parish||e.parishes?.includes(parish)||e.participation==="diocese")&&(!selected||e.organizer===selected||e.ministries.includes(selected)||e.participation==="diocese")&&(!term||[e.title,e.category,e.organizer,levelLabel(e),e.organizer_body||"",e.venue||"",e.description||"",...e.ministries,...(e.parishes??[])].join(" ").toLowerCase().includes(term.toLowerCase())));
   const inMonth=(m:number)=>{
     const first=year+"-"+pad(m)+"-01",last=year+"-"+pad(m)+"-"+pad(new Date(Date.UTC(year,m,0)).getUTCDate());
     return filtered.filter(e=>manilaDate(e.starts_at)<=last&&endDate(e)>=first);
   };
-  const href:CalendarHref=(next)=>"/calendar?"+new URLSearchParams({year:String(year),month:String(month),view,ministry:selected,q:term,...Object.fromEntries(Object.entries(next).map(([k,v])=>[k,String(v)]))});
+  const href:CalendarHref=(next)=>"/calendar?"+new URLSearchParams({year:String(year),month:String(month),view,ministry:selected,level,parish,q:term,...Object.fromEntries(Object.entries(next).map(([k,v])=>[k,String(v)]))});
   const shiftMonth=(offset:number)=>{
     const date=new Date(Date.UTC(year,month-1+offset,1)),y=date.getUTCFullYear();
     return y>=2000&&y<=2100?href({year:y,month:date.getUTCMonth()+1}):undefined;
@@ -133,9 +145,9 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   return <PublicMaintenanceGate><div className="min-h-screen bg-[#FBF9F9] text-[#1E1114]">
     <RegistryHeader current="calendar"/>
     <main className="mx-auto max-w-[1120px] px-4 py-9 sm:px-8 lg:px-8 xl:px-0">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#890022]">Office and ministries</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#890022]">Diocesan Commission on Worship &amp; Liturgy</p>
       <h1 className={ebGaramond.className+" mt-2 text-[44px] font-medium leading-none tracking-[-0.025em] sm:text-[56px]"}>Annual Calendar</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#5F4A4F]">Office and ministry activities throughout the year. All times are in Philippine time.</p>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#5F4A4F]">Diocesan, commission, ministry and parish activities throughout the year. All times are in Philippine time.</p>
 
       <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2" aria-label="Calendar year">
@@ -148,18 +160,20 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
           {["annual","monthly","agenda"].map(v=><Link key={v} href={href({view:v})} aria-current={v===view?"page":undefined} className={(v===view?"bg-[#890022] text-white":"text-[#5F4A4F] hover:bg-[#F3E7EA]")+" inline-flex min-h-11 items-center px-3 text-sm font-medium capitalize sm:px-4 "+focus}>{v}</Link>)}
         </nav>
       </div>
-      <form key={year+"-"+month+"-"+selected+"-"+term} method="get" action="/calendar" className="mt-4 grid gap-3 border border-[#E6DADC] bg-white p-3 sm:grid-cols-2 lg:grid-cols-[110px_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <form key={year+"-"+month+"-"+selected+"-"+term+"-"+level+"-"+parish} method="get" action="/calendar" className="mt-4 grid gap-3 border border-[#E6DADC] bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
         <input type="hidden" name="view" value={view}/>
         <input type="hidden" name="month" value={month}/>
         <label className="grid min-w-0 gap-1 text-xs font-medium">Year<input className={field} name="year" type="number" min="2000" max="2100" defaultValue={year} required/></label>
-        <label className="grid min-w-0 gap-1 text-xs font-medium">Ministry<select name="ministry" defaultValue={selected} className={field}><option value="">All ministries and office</option>{options.map(m=><option key={m}>{m}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-xs font-medium">Activity level<select name="level" defaultValue={level} className={field}><option value="">All activity levels</option>{ACTIVITY_LEVELS.map(l=><option key={l} value={l}>{LEVEL_LABELS[l]}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-xs font-medium">Parish<select name="parish" defaultValue={parish} className={field}><option value="">All parishes</option>{parishOptions.map(p=><option key={p}>{p}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-xs font-medium">Ministry<select name="ministry" defaultValue={selected} className={field}><option value="">All ministries</option>{options.map(m=><option key={m}>{m}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-xs font-medium">Search<input name="q" type="search" maxLength={150} defaultValue={term} placeholder="Find an activity" className={field}/></label>
         <button type="submit" className={"self-end min-h-11 bg-[#0B5C5A] px-5 py-2 text-sm font-semibold text-white "+focus}>Apply filters</button>
       </form>
       {error?<p role="alert" className={card+" mt-6 p-5"}>The calendar is temporarily unavailable. Please try again later.</p>:<>
         <div className="my-5 flex flex-wrap items-center justify-between gap-2 text-sm text-[#5F4A4F]">
           <p aria-live="polite">{filtered.length} matching {filtered.length===1?"activity":"activities"} in {year}</p>
-          {(selected||term)&&<Link href={href({ministry:"",q:""})} className={"text-[#0B5C5A] underline underline-offset-4 "+focus}>Clear filters</Link>}
+          {(selected||term||level||parish)&&<Link href={href({ministry:"",q:"",level:"",parish:""})} className={"text-[#0B5C5A] underline underline-offset-4 "+focus}>Clear filters</Link>}
         </div>
         {view==="annual"&&<>
           <nav aria-label="Jump to month" className="sticky top-0 z-10 mb-5 grid grid-cols-6 gap-px border border-[#E6DADC] bg-[#E6DADC] shadow-[0_8px_16px_-12px_rgba(58,0,16,0.3)] lg:grid-cols-12">
@@ -194,7 +208,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
                   {list.length>0&&<a href={"#date-"+key} aria-label={activityCount(list.length)+" on "+dateLabel(key)} className={"mt-1 block min-h-11 bg-white p-1 text-center text-xs font-medium text-[#890022] sm:text-left "+focus}>
                     <span className="block lg:hidden">{list.length}<span className="sr-only"> activities</span></span>
                     <span className="hidden space-y-1 lg:block" aria-hidden="true">
-                      {list.slice(0,2).map(e=><span key={e.id} title={e.title} className={"block truncate border-l-2 px-1 py-1 "+(e.organizer==="Office"?"border-[#890022] bg-[#F3E7EA] text-[#890022]":"border-[#0B5C5A] bg-[#EAF2F1] text-[#0B5C5A]")}>{e.status==="cancelled"?"Cancelled: ":""}{e.title}</span>)}
+                      {list.slice(0,2).map(e=><span key={e.id} title={e.title} className={"block truncate border-l-2 px-1 py-1 "+levelStyle[eventLevel(e)]}>{e.status==="cancelled"?"Cancelled: ":""}{e.title}</span>)}
                       {list.length>2&&<span className="block text-xs">+ {list.length-2} more</span>}
                     </span>
                   </a>}
@@ -202,8 +216,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
               })}</tr>)}</tbody>
             </table>
             <div className="mt-4 flex flex-wrap gap-4 border-t border-[#E6DADC] pt-3 text-xs text-[#5F4A4F]">
-              <span className="flex items-center gap-2"><span className="h-2 w-2 bg-[#890022]"/>Office activity</span>
-              <span className="flex items-center gap-2"><span className="h-2 w-2 bg-[#0B5C5A]"/>Ministry activity</span>
+              {ACTIVITY_LEVELS.map(l=><span key={l} className="flex items-center gap-2"><span className={"h-3 w-3 border-l-2 "+levelStyle[l]}/>{LEVEL_LABELS[l]}</span>)}
               <span className="flex items-center gap-2"><span className="h-3 w-3 border border-[#890022]"/>Today</span>
             </div>
           </div>
