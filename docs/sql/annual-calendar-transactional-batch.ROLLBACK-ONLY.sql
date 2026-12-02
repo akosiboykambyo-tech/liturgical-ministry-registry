@@ -301,7 +301,7 @@ create function calendar_private.save_batch(p_events jsonb,p_preview boolean,p_i
 returns jsonb language plpgsql volatile security definer set search_path = '' as $fn$
 declare
  actor uuid:=auth.uid(); item jsonb; r record; existing public.calendar_events%rowtype;
- new_id uuid; ord integer:=0; report jsonb:='[]'; warnings jsonb; high_risk boolean; needs_ack boolean;
+ new_id uuid; ord integer:=0; report jsonb:='[]'; warnings jsonb; review_token jsonb; high_risk boolean; needs_ack boolean;
  invalid boolean:=false; next_status text; next_visibility text; next_publication timestamptz;
  import_id text; seen uuid[]:='{}'; current_action text; row_error text;
 begin
@@ -311,13 +311,13 @@ begin
  perform pg_advisory_xact_lock(20261202,9171);
  begin
   for item in select value from jsonb_array_elements(p_events) loop
-   ord:=ord+1; warnings:='[]'; row_error:=null;
+   ord:=ord+1; warnings:='[]'; review_token:='[]'; row_error:=null;
    begin
     if jsonb_typeof(item) is distinct from 'object' then raise exception 'Invalid event object' using errcode='22023'; end if;
     select * into r from jsonb_to_record(item) as x(
      id uuid,title text,category text,organizer_ministry_id uuid,starts_at timestamptz,ends_at timestamptz,
      all_day boolean,venue text,public_description text,visibility text,status text,import_key text,
-     participating_ministries uuid[],internal_notes text,override_reason text,acknowledge boolean
+     participating_ministries uuid[],internal_notes text,override_reason text,acknowledge boolean,reviewed_conflicts jsonb
     );
     if p_import and r.id is not null then raise exception 'CSV import cannot edit an existing event' using errcode='22023'; end if;
     if r.id is not null then
@@ -341,6 +341,9 @@ begin
      if exists(select 1 from public.calendar_events e where e.id is distinct from r.id and e.status in ('draft','published') and lower(btrim(e.title))=lower(btrim(r.title)) and e.starts_at=r.starts_at and e.ends_at=r.ends_at and e.organizer_ministry_id is not distinct from r.organizer_ministry_id) then raise exception 'Potential duplicate event: title, schedule and organizer match' using errcode='22023'; end if;
      warnings:=calendar_private.conflicts(r.starts_at,r.ends_at,r.organizer_ministry_id,r.participating_ministries,nullif(btrim(r.venue),''),r.id);
      select coalesce(bool_or(j->>'severity'='high'),false),coalesce(bool_or(j->>'severity' in ('high','warning')),false) into high_risk,needs_ack from jsonb_array_elements(warnings) j;
+     -- Ignore temporary preview IDs, but compare the entire displayed conflict multiset.
+     select coalesce(jsonb_agg(j - 'id' order by (j - 'id')::text),'[]'::jsonb) into review_token from jsonb_array_elements(warnings) j;
+     if not p_preview and jsonb_array_length(warnings)>0 and r.reviewed_conflicts is distinct from review_token then raise exception 'Schedule changed or was not reviewed; revalidate before saving' using errcode='22023'; end if;
      if not p_preview and needs_ack and not coalesce(r.acknowledge,false) then raise exception 'Scheduling warning must be acknowledged' using errcode='22023'; end if;
      if not p_preview and high_risk and nullif(btrim(r.override_reason),'') is null then raise exception 'High-priority conflict requires a justification' using errcode='22023'; end if;
     else high_risk:=false; end if;
@@ -367,10 +370,10 @@ begin
     if high_risk and not p_preview then
      insert into public.calendar_audit_events(event_id,actor_id,action,reason,details) values(new_id,actor,'override',btrim(r.override_reason),jsonb_build_object('conflicts',warnings));
     end if;
-    report:=report||jsonb_build_array(jsonb_build_object('row',ord,'valid',true,'conflicts',warnings,'id',case when not p_preview then new_id end));
+    report:=report||jsonb_build_array(jsonb_build_object('row',ord,'valid',true,'conflicts',warnings,'reviewed_conflicts',review_token,'id',case when not p_preview then new_id end));
    exception when invalid_parameter_value or invalid_text_representation or invalid_datetime_format or datetime_field_overflow or check_violation or unique_violation or foreign_key_violation or not_null_violation or string_data_right_truncation then
     invalid:=true; get stacked diagnostics row_error=message_text;
-    report:=report||jsonb_build_array(jsonb_build_object('row',ord,'valid',false,'error',row_error,'conflicts',warnings));
+    report:=report||jsonb_build_array(jsonb_build_object('row',ord,'valid',false,'error',row_error,'conflicts',warnings,'reviewed_conflicts',review_token));
    end;
   end loop;
   if p_preview or invalid then raise exception 'Calendar batch rollback' using errcode='P0C01'; end if;
@@ -387,7 +390,7 @@ grant execute on function public.calendar_save_batch(jsonb,boolean,boolean) to a
 
 -- Additional rollback-only checks; SQL claims are synthetic, not signed HTTP sessions.
 do $qa$
-declare editor uuid; r jsonb; entry jsonb; new_id uuid; prior_count integer;
+declare editor uuid; r jsonb; entry jsonb; new_id uuid; prior_count integer; token jsonb;
 begin
  select user_id into editor from calendar_private.editors limit 1;
  update calendar_private.editors set revoked_at=null where user_id=editor;
@@ -412,11 +415,16 @@ begin
  r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('id',new_id,'status','published')),false,false);
  if not (r->>'committed')::boolean or not exists(select 1 from jsonb_array_elements(public.calendar_public_events(2027)) j where j->>'id'=new_id::text) then raise exception 'Publish failed: %',r; end if;
  if public.calendar_public_events(2027)::text like '%Private batch note%' then raise exception 'Private notes leaked'; end if;
- r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('title','Overlap QA','import_key','qa-overlap')),false,false);
+ r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('title','Overlap QA','import_key','qa-overlap')),true,false);
+ token:=r->'rows'->0->'reviewed_conflicts';
+ if not (r->>'valid')::boolean or jsonb_array_length(token)=0 then raise exception 'Overlap review token missing'; end if;
+ r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('title','Overlap QA','import_key','qa-overlap','reviewed_conflicts',token)),false,false);
  if (r->>'committed')::boolean then raise exception 'Unacknowledged overlap committed'; end if;
- r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('title','Overlap QA','import_key','qa-overlap','acknowledge',true)),false,false);
+ r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('title','Overlap QA','import_key','qa-overlap','acknowledge',true,'reviewed_conflicts',token)),false,false);
  if (r->>'committed')::boolean then raise exception 'High conflict without reason committed'; end if;
- r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('title','Overlap QA','import_key','qa-overlap','acknowledge',true,'override_reason','Synthetic test exception')),false,false);
+ r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('title','Overlap QA','import_key','qa-overlap','acknowledge',true,'override_reason','Synthetic test exception','reviewed_conflicts','[]'::jsonb)),false,false);
+ if (r->>'committed')::boolean then raise exception 'Stale review committed'; end if;
+ r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('title','Overlap QA','import_key','qa-overlap','acknowledge',true,'override_reason','Synthetic test exception','reviewed_conflicts',token)),false,false);
  if not (r->>'committed')::boolean or not exists(select 1 from public.calendar_audit_events where action='override' and reason='Synthetic test exception') then raise exception 'Authorized override failed: %',r; end if;
  r:=public.calendar_save_batch(jsonb_build_array(entry||jsonb_build_object('id',new_id,'status','cancelled')),false,false);
  if not (r->>'committed')::boolean or not exists(select 1 from jsonb_array_elements(public.calendar_public_events(2027)) j where j->>'id'=new_id::text and j->>'status'='cancelled') then raise exception 'Published cancellation missing: %',r; end if;
