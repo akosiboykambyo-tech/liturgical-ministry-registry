@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 import {getSupabaseBrowserClient} from "@/lib/supabase/client";
 import {eventTime,manilaDate,TIME_ZONE,type EventInput,type Conflict,type AdminEvent} from "@/lib/annual-calendar";
+import {DirectoryCombobox} from "@/components/calendar-filter-controls";
 import {ebGaramond} from "@/app/fonts";
 
 const button="min-h-11 border border-[#CDBFC3] bg-white px-4 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#890022] disabled:opacity-50";
@@ -59,7 +60,7 @@ export function CalendarAuditHistory({events,sessionKey}:{events:AdminEvent[];se
   <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="calendar-audit" className={ebGaramond.className+" text-2xl font-medium"}>Activity audit history</h2><p className="mt-1 text-sm text-[#5F4A4F]">Read-only change history across all years. The activity filter lists records in the selected calendar year.</p></div><button className={button} type="button" disabled={busy} onClick={()=>void load()}>Refresh</button></div>
   <div className="mt-4 grid gap-3 sm:grid-cols-2">
    <label className="grid min-w-0 gap-1 text-sm font-medium">Action<select className={field} value={action} onChange={e=>setAction(e.target.value)}><option value="">All actions</option>{actions.map(a=><option key={a} value={a}>{a.charAt(0).toUpperCase()+a.slice(1)}</option>)}</select></label>
-   <label className="grid min-w-0 gap-1 text-sm font-medium">Activity<select className={field} value={event} onChange={e=>setEvent(e.target.value)}><option value="">All activities</option>{events.map(e=><option key={e.id} value={e.id}>{e.title}</option>)}</select></label>
+   <div className="grid min-w-0 gap-1 text-sm font-medium"><span>Activity</span><DirectoryCombobox options={events.map(e=>({id:e.id,name:e.title}))} selected={event?[event]:[]} onChange={v=>setEvent(v[0]??"")} placeholder="All activities" searchPlaceholder="Search activities..." single/></div>
   </div>
   {error&&<p role="alert" className="mt-4 text-sm text-[#890022]">Audit history could not be verified. Refresh to retry.</p>}
   <p role="status" className="my-4 text-sm text-[#5F4A4F]">{busy?"Loading audit history…":rows.length+" entries loaded"}</p>
