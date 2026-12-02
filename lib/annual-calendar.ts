@@ -132,3 +132,14 @@ export function csvToInputs(rows:string[][],ministries:Ministry[],parishes:Paris
  });
  return {events,errors};
 }
+
+/** Match all search words in any order across the supplied activity fields.
+ *  Like Registry member search, matching is case insensitive and ignores
+ *  punctuation other than apostrophes and hyphens. Only caller-supplied fields
+ *  participate; never include internal notes in public search.
+ */
+export function matchesCalendarSearch(input:string, fields:readonly (string|null|undefined)[]):boolean {
+ const tokens=input.trim().toLowerCase().split(/\s+/).map(t=>t.replace(/[^\p{L}\p{N}'-]/gu,"")).filter(Boolean);
+ const haystack=fields.filter(Boolean).join(" ").toLowerCase().replace(/[^\p{L}\p{N}'-]+/gu," ");
+ return tokens.every(t=>haystack.includes(t));
+}
