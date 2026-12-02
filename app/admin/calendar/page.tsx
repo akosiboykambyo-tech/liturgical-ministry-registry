@@ -1,14 +1,19 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import Papa from "papaparse";
+import { ebGaramond } from "@/app/fonts";
+import { Plus } from "@/components/phosphor-icons";
 import {useAuth} from "@/lib/auth-context";
 import {getSupabaseBrowserClient} from "@/lib/supabase/client";
-import {CSV_HEADERS,csvToInputs,editFields,eventTime,initialFields,manilaDate,toEventInput,type AdminEvent,type BatchResult,type EventFields,type EventInput,type Ministry} from "@/lib/annual-calendar";
+import {ACTIVITY_LEVELS,LEVEL_LABELS,CSV_HEADERS,csvToInputs,editFields,eventTime,initialFields,manilaDate,toEventInput,type AdminEvent,type BatchResult,type EventFields,type EventInput,type Ministry,type Parish,type ActivityLevel} from "@/lib/annual-calendar";
 
 const field="min-h-11 w-full border border-[#CDBFC3] bg-white px-3 py-2 text-[#1E1114] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#890022]";
 const button="min-h-11 border border-[#CDBFC3] bg-white px-4 py-2 font-medium text-[#1E1114] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#890022] disabled:opacity-50";
 const primary=button+" !bg-[#890022] !text-white";
-const labelClass="grid gap-1 text-sm font-medium";
+const labelClass="grid min-w-0 gap-1 text-sm font-medium";
+const panel="border border-[#E6DADC] border-t-[3px] border-t-[#890022] bg-white p-4 sm:p-6";
+const card="border border-[#E6DADC] bg-[#FBF9F9] shadow-[0_12px_24px_-20px_rgba(58,0,16,0.4)]";
+const heading=ebGaramond.className+" text-2xl font-medium";
 type Pending={events:EventInput[];isImport:boolean;result:BatchResult};
 
 function download(name:string,text:string){
@@ -21,6 +26,15 @@ export default function AdminCalendarPage(){
  const [access,setAccess]=useState<"loading"|"granted"|"denied"|"error">("loading");
  const [events,setEvents]=useState<AdminEvent[]>([]);
  const [ministries,setMinistries]=useState<Ministry[]>([]);
+ const [parishes,setParishes]=useState<Parish[]>([]);
+ const [workspace,setWorkspace]=useState<"records"|"editor"|"csv">("records");
+ const [search,setSearch]=useState("");
+ const [statusFilter,setStatusFilter]=useState("");
+ const [levelFilter,setLevelFilter]=useState("");
+ const [monthFilter,setMonthFilter]=useState("");
+ const [parishFilter,setParishFilter]=useState("");
+ const [parishSearch,setParishSearch]=useState("");
+ const [yearInput,setYearInput]=useState(String(year));
  const [form,setForm]=useState<EventFields>(()=>initialFields());
  const [editId,setEditId]=useState<string|null>(null);
  const [pending,setPending]=useState<Pending|null>(null);
@@ -30,7 +44,7 @@ export default function AdminCalendarPage(){
  const fileInput=useRef<HTMLInputElement>(null);
  const refresh=useCallback(async()=>{
   const n=++epoch.current;
-  setAccess("loading");setEvents([]);setMinistries([]);setPending(null);
+  setAccess("loading");setEvents([]);setMinistries([]);setParishes([]);setPending(null);
   if(!session?.access_token){setAccess("denied");return;}
   try{
    const db=getSupabaseBrowserClient();
@@ -40,16 +54,16 @@ export default function AdminCalendarPage(){
    if(grant.data!==true){setAccess("denied");return;}
    const result=await db.rpc("calendar_admin_snapshot",{p_year:year});
    if(n!==epoch.current)return;
-   if(result.error||!result.data||!Array.isArray(result.data.events)||!Array.isArray(result.data.ministries)){setAccess("error");return;}
-   setEvents(result.data.events as AdminEvent[]);setMinistries(result.data.ministries as Ministry[]);setAccess("granted");
+   if(result.error||!result.data||!Array.isArray(result.data.events)||!Array.isArray(result.data.ministries)||!Array.isArray(result.data.parishes)){setAccess("error");return;}
+   setEvents(result.data.events as AdminEvent[]);setMinistries(result.data.ministries as Ministry[]);setParishes(result.data.parishes as Parish[]);setAccess("granted");
   }catch{if(n===epoch.current)setAccess("error");}
  },[session?.access_token,year]);
- useEffect(()=>{if(!authLoading){setEditId(null);setForm(initialFields());setErrors([]);setMessage("");void refresh();}return ()=>{epoch.current++;};},[authLoading,refresh]);
+ useEffect(()=>{if(!authLoading){setEditId(null);setForm(initialFields());setErrors([]);setMessage("");setWorkspace("records");void refresh();}return ()=>{epoch.current++;};},[authLoading,refresh]);
  function change<K extends keyof EventFields>(key:K,value:EventFields[K]){
   setForm(prev=>({...prev,[key]:value}));setPending(null);setAck(false);setReason("");setErrors([]);setMessage("");
  }
  function beginEdit(event?:AdminEvent){
-  setEditId(event?.id??null);setForm(event?editFields(event):initialFields());setPending(null);setErrors([]);setMessage("");setAck(false);setReason("");
+  setEditId(event?.id??null);setForm(event?editFields(event):initialFields(year===Number(manilaDate(Date.now()).slice(0,4))?manilaDate(Date.now()):year+"-01-01"));setWorkspace("editor");setParishSearch("");setPending(null);setErrors([]);setMessage("");setAck(false);setReason("");
  }
  async function review(items:EventInput[],isImport:boolean){
   setBusy(true);setErrors([]);setMessage("");setPending(null);setAck(false);setReason("");
@@ -75,7 +89,7 @@ export default function AdminCalendarPage(){
   try{
    const parsed=Papa.parse<string[]>(await file.text(),{skipEmptyLines:"greedy"});
    if(parsed.errors.length){setErrors(parsed.errors.map(e=>"CSV: "+e.message));return;}
-   const normalized=csvToInputs(parsed.data,ministries);
+   const normalized=csvToInputs(parsed.data,ministries,parishes);
    if(normalized.errors.length){setErrors(normalized.errors);return;}
    await review(normalized.events,true);
   }catch{setErrors(["Unable to read the CSV file."]);}
@@ -98,29 +112,44 @@ export default function AdminCalendarPage(){
     setErrors(["No records were saved. Review the updated validation results, then run validation again."]);return;
    }
    const count=items.length;
-   beginEdit();await refresh();setMessage(count+" "+(count===1?"event":"events")+" saved.");
+   beginEdit();await refresh();setWorkspace("records");setMessage(count+" "+(count===1?"event":"events")+" saved.");
   }catch{if(n===epoch.current)setErrors(["Save could not be confirmed. Reload before retrying."]);}
   finally{setBusy(false);}
  }
  function exportCsv(){
   const name=(id:string|null)=>id?ministries.find(m=>m.id===id)?.name??id:"Office";
-  const rows=events.map(e=>{const f=editFields(e);return [f.title,f.category,f.start_date,f.end_date,String(f.all_day),f.start_time,f.end_time,name(e.organizer_ministry_id),e.participating_ministries.map(name).join("|"),f.venue,f.description,f.visibility,f.internal_notes,f.import_key];});
+  const rows=events.map(e=>{const f=editFields(e);return [f.title,f.category,f.start_date,f.end_date,String(f.all_day),f.start_time,f.end_time,name(e.organizer_ministry_id),e.participating_ministries.map(name).join("|"),f.venue,f.description,f.visibility,f.internal_notes,f.import_key,f.activity_level,parishes.find(p=>p.id===f.organizer_parish)?.name??"",f.organizer_body,f.participation,f.participating_parishes.map(id=>parishes.find(p=>p.id===id)?.name??id).join("|")];});
   download("annual-calendar-"+year+".csv",Papa.unparse({fields:[...CSV_HEADERS],data:rows},{escapeFormulae:true}));
+ }
+ const organizerName=(e:AdminEvent)=>e.activity_level==="parish"?parishes.find(p=>p.id===e.organizer_parish_id)?.name??"Parish":e.activity_level==="diocesan"?e.organizer_body??"Diocese":e.organizer_ministry_id?ministries.find(m=>m.id===e.organizer_ministry_id)?.name??"Ministry":"Commission";
+ const filtered=events.filter(e=>(!statusFilter||e.status===statusFilter)&&(!levelFilter||e.activity_level===levelFilter)&&(!monthFilter||(manilaDate(e.starts_at)<=year+"-"+monthFilter+"-"+String(new Date(Date.UTC(year,Number(monthFilter),0)).getUTCDate()).padStart(2,"0")&&manilaDate(Date.parse(e.ends_at)-1)>=year+"-"+monthFilter+"-01"))&&(!parishFilter||e.organizer_parish_id===parishFilter||e.participating_parishes?.includes(parishFilter)||e.participation==="diocese")&&(!search.trim()||[e.title,e.category,organizerName(e),e.venue??""].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
+ function switchWorkspace(next:typeof workspace){
+  if(busy)return;
+  if(next!==workspace&&(pending||workspace==="editor"&&form.title.trim())&&!window.confirm("Discard the current unsaved entry or review?"))return;
+  setPending(null);setErrors([]);setMessage("");setAck(false);setReason("");if(next==="editor")beginEdit();else {setWorkspace(next);setEditId(null);setForm(initialFields());}
  }
  if(authLoading||access==="loading")return <p role="status" className="p-6">Checking calendar access…</p>;
  if(access!=="granted")return <section className="p-6"><h1 className="text-2xl font-semibold">Annual Calendar</h1><p role="alert" className="mt-3">{access==="denied"?"Calendar editor permission is required. Registry access alone does not grant calendar access.":"Calendar access could not be verified. Try again later."}</p><button className={button+" mt-4"} onClick={()=>void refresh()}>Retry</button></section>;
- return <div className="mx-auto max-w-6xl space-y-7 p-4 sm:p-6 text-[#1E1114]">
-  <header><h1 className="text-3xl font-semibold">Annual Calendar</h1><p className="mt-2 text-sm text-[#5F4A4F]">Manage office and ministry activities. Times are in Asia/Manila; review scheduling warnings before saving.</p></header>
-  <div className="flex flex-wrap items-end gap-3">
-   <label className={labelClass}>Calendar year<input className={field+" max-w-[150px]"} type="number" min={2000} max={2100} value={year} onChange={e=>{const y=Number(e.target.value);if(Number.isInteger(y)&&y>=2000&&y<=2100)setYear(y);}}/></label>
-   <button type="button" className={button} onClick={()=>beginEdit()} disabled={busy}>New event</button>
-   <button type="button" className={button} onClick={()=>download("calendar-import-template.csv",Papa.unparse([[...CSV_HEADERS]]))}>CSV template</button>
-   <button type="button" className={button} onClick={exportCsv}>Export year (includes internal fields)</button>
+ return <div className="mx-auto max-w-[1440px] space-y-5 text-[#1E1114]">
+  <header className="flex flex-wrap items-end justify-between gap-4">
+   <div><p className="text-xs font-semibold uppercase tracking-wider text-[#890022]">Admin portal / Annual Calendar</p><h1 className={ebGaramond.className+" mt-1 text-4xl font-medium"}>Calendar Management</h1><p className="mt-2 text-sm text-[#5F4A4F]">Manage diocesan, commission, ministry and parish activities. Philippine time.</p></div>
+   <button type="button" className={primary+" inline-flex items-center gap-2"} onClick={()=>switchWorkspace("editor")} disabled={busy}><Plus className="h-4 w-4" aria-hidden="true"/>New activity</button>
+  </header>
+  <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+   {[["Total activities",events.length],["Published",events.filter(e=>e.status==="published").length],["Drafts",events.filter(e=>e.status==="draft").length],["Cancelled",events.filter(e=>e.status==="cancelled").length],["Archived",events.filter(e=>e.status==="archived").length]].map(([label,value])=><div key={label} className={card+" p-4"}><p className="text-xs font-medium text-[#5F4A4F]">{label}</p><p className={ebGaramond.className+" mt-1 text-3xl font-medium tabular-nums text-[#890022]"}>{value}</p></div>)}
   </div>
+  <div className="flex flex-wrap items-end justify-between gap-3">
+   <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();const y=Number(yearInput);if(!Number.isInteger(y)||y<2000||y>2100||busy)return;if((pending||workspace==="editor"&&form.title.trim())&&!window.confirm("Discard the current unsaved entry or review?"))return;setYear(y);}}>
+    <label className={labelClass}>Calendar year<input className={field+" max-w-[120px]"} type="number" required min={2000} max={2100} value={yearInput} disabled={busy} onChange={e=>setYearInput(e.target.value)}/></label>
+    <button className={button} disabled={busy}>Go</button>
+   </form>
+   <a href={"/calendar?year="+year} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-[#0B5C5A] underline underline-offset-4">View public calendar (new tab)</a>
+  </div>
+  <nav aria-label="Calendar management workspace" className="flex flex-wrap gap-2">{([["records","Activities"],["editor",editId?"Edit activity":"New activity"],["csv","CSV import"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={workspace===id} className={workspace===id?primary:button} disabled={busy} onClick={()=>switchWorkspace(id)}>{label}</button>)}</nav>
   {message&&<p role="status" className="border border-[#CDBFC3] bg-white p-3">{message}</p>}
   {errors.length>0&&<div role="alert" className="border border-[#890022] bg-white p-4"><p className="font-semibold text-[#890022]">Review required</p><ul className="mt-2 list-disc space-y-1 pl-5">{errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
-  <section className="border border-[#E6DADC] bg-white p-4 sm:p-6" aria-labelledby="calendar-editor">
-   <h2 id="calendar-editor" className="text-xl font-semibold">{editId?"Edit event":"New event"}</h2>
+  {workspace==="editor"&&<section className={panel} aria-labelledby="calendar-editor">
+   <h2 id="calendar-editor" className={heading}>{editId?"Edit event":"New event"}</h2>
    <form onSubmit={submitForm}><fieldset disabled={busy} className="mt-4 grid gap-4 sm:grid-cols-2">
     <label className={labelClass}>Title<input required maxLength={250} className={field} value={form.title} onChange={e=>change("title",e.target.value)}/></label>
     <label className={labelClass}>Category<input required maxLength={100} className={field} value={form.category} onChange={e=>change("category",e.target.value)} placeholder="Meeting, formation, celebration…"/></label>
@@ -128,31 +157,53 @@ export default function AdminCalendarPage(){
     <label className={labelClass}>End date (inclusive for all-day)<input required className={field} type="date" value={form.end_date} onChange={e=>change("end_date",e.target.value)}/></label>
     <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" checked={form.all_day} onChange={e=>change("all_day",e.target.checked)}/> All-day activity</label>
     {!form.all_day&&<><label className={labelClass}>Start time<input required type="time" className={field} value={form.start_time} onChange={e=>change("start_time",e.target.value)}/></label><label className={labelClass}>End time<input required type="time" className={field} value={form.end_time} onChange={e=>change("end_time",e.target.value)}/></label></>}
-    <label className={labelClass}>Organizer<select className={field} value={form.organizer} onChange={e=>change("organizer",e.target.value)}><option value="">Office</option>{ministries.filter(m=>m.active||m.id===form.organizer).map(m=><option key={m.id} value={m.id}>{m.name}{!m.active?" (inactive)":""}</option>)}</select></label>
+    <label className={labelClass}>Activity level<select className={field} value={form.activity_level} onChange={e=>{setForm(prev=>({...prev,activity_level:e.target.value as ActivityLevel,organizer:"",organizer_parish:"",organizer_body:""}));setPending(null);setAck(false);setReason("");}}>{ACTIVITY_LEVELS.map(l=><option key={l} value={l}>{LEVEL_LABELS[l]}</option>)}</select></label>
+    {form.activity_level==="commission"&&<div className={labelClass}>Organizer<p className={field}>Commission on Worship &amp; Liturgy</p></div>}
+    {form.activity_level==="ministry"&&<label className={labelClass}>Organizing ministry<select required className={field} value={form.organizer} onChange={e=>change("organizer",e.target.value)}><option value="">Choose ministry</option>{ministries.filter(m=>m.active||m.id===form.organizer).map(m=><option key={m.id} value={m.id}>{m.name}{!m.active?" (inactive)":""}</option>)}</select></label>}
+    {form.activity_level==="parish"&&<label className={labelClass}>Organizing parish<select required className={field} value={form.organizer_parish} onChange={e=>change("organizer_parish",e.target.value)}><option value="">Choose parish</option>{parishes.filter(p=>p.active||p.id===form.organizer_parish).map(p=><option key={p.id} value={p.id}>{p.name}{!p.active?" (inactive)":""}</option>)}</select></label>}
+    {(form.activity_level==="diocesan"||form.activity_level==="parish")&&<label className={labelClass}>{form.activity_level==="diocesan"?"Organizing diocesan office":"Parish committee (optional)"}<input required={form.activity_level==="diocesan"} className={field} maxLength={250} value={form.organizer_body} onChange={e=>change("organizer_body",e.target.value)}/></label>}
     <label className={labelClass}>Venue<input className={field} maxLength={250} value={form.venue} onChange={e=>change("venue",e.target.value)}/></label>
-    <fieldset className="sm:col-span-2"><legend className="text-sm font-medium">Participating ministries</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{ministries.filter(m=>m.active||form.participating_ministries.includes(m.id)).map(m=><label className="flex items-start gap-2 text-sm" key={m.id}><input type="checkbox" className="mt-1" checked={form.participating_ministries.includes(m.id)} onChange={e=>change("participating_ministries",e.target.checked?[...form.participating_ministries,m.id]:form.participating_ministries.filter(id=>id!==m.id))}/>{m.name}</label>)}</div></fieldset>
+    <label className={labelClass}>Participation<select className={field} value={form.participation} onChange={e=>{const value=e.target.value as EventFields["participation"];setForm(prev=>({...prev,participation:value,...(value==="host"?{participating_ministries:[],participating_parishes:[]}:{} )}));setPending(null);setAck(false);setReason("");}}><option value="host">Organizing institution only</option><option value="selected">Selected parishes or ministries</option><option value="diocese">Diocese-wide</option></select></label>
+    {form.participation!=="host"&&<>
+     <fieldset className="min-w-0 border border-[#E6DADC] p-3 sm:col-span-2"><legend className="text-sm font-medium">Participating ministries</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{ministries.filter(m=>m.active||form.participating_ministries.includes(m.id)).map(m=><label className="flex min-h-10 items-start gap-2 text-sm" key={m.id}><input type="checkbox" className="mt-1 accent-[#890022]" checked={form.participating_ministries.includes(m.id)} onChange={e=>change("participating_ministries",e.target.checked?[...form.participating_ministries,m.id]:form.participating_ministries.filter(id=>id!==m.id))}/>{m.name}</label>)}</div></fieldset>
+     <fieldset className="min-w-0 border border-[#E6DADC] p-3 sm:col-span-2"><legend className="text-sm font-medium">Participating parishes ({form.participating_parishes.length} selected)</legend><label className={labelClass}>Find parish<input className={field} value={parishSearch} onChange={e=>setParishSearch(e.target.value)} placeholder="Search parish names"/></label><div className="mt-2 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">{parishes.filter(p=>(p.active||form.participating_parishes.includes(p.id))&&(p.name.toLowerCase().includes(parishSearch.toLowerCase())||form.participating_parishes.includes(p.id))).map(p=><label className="flex min-h-10 items-start gap-2 text-sm" key={p.id}><input type="checkbox" className="mt-1 accent-[#890022]" checked={form.participating_parishes.includes(p.id)} onChange={e=>change("participating_parishes",e.target.checked?[...form.participating_parishes,p.id]:form.participating_parishes.filter(id=>id!==p.id))}/>{p.name}</label>)}</div></fieldset>
+    </>}
     <label className={labelClass}>Visibility<select className={field} value={form.visibility} onChange={e=>change("visibility",e.target.value as EventFields["visibility"])}><option value="public">Public</option><option value="internal">Internal</option></select></label>
     <label className={labelClass}>Status<select className={field} value={form.status} onChange={e=>change("status",e.target.value as EventFields["status"])}>{["draft","published","cancelled","archived"].map(s=><option value={s} key={s}>{s}</option>)}</select></label>
     <label className={labelClass+" sm:col-span-2"}>Public description<textarea className={field} rows={3} maxLength={10000} value={form.description} onChange={e=>change("description",e.target.value)}/></label>
     <label className={labelClass+" sm:col-span-2"}>Internal notes (never public)<textarea className={field} rows={3} maxLength={10000} value={form.internal_notes} onChange={e=>change("internal_notes",e.target.value)}/></label>
     <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" className={primary} disabled={busy}>Review schedule</button><button type="button" className={button} disabled={busy} onClick={()=>beginEdit()}>Reset</button></div>
    </fieldset></form>
-  </section>
-  <section className="border border-[#E6DADC] bg-white p-4 sm:p-6" aria-labelledby="csv-import">
-   <h2 id="csv-import" className="text-xl font-semibold">CSV bulk upload</h2>
-   <p className="mt-2 text-sm leading-6 text-[#5F4A4F]">Use the template, ISO dates (YYYY-MM-DD), 24-hour times (HH:mm), exact ministry names or Office, and a pipe (|) between participating ministries. Up to 200 rows, 1 MB. Imports are saved as drafts; any invalid row blocks the batch.</p>
+  </section>}
+  {workspace==="csv"&&<section className={panel} aria-labelledby="csv-import">
+   <h2 id="csv-import" className={heading}>CSV bulk upload</h2>
+   <p className="mt-2 text-sm leading-6 text-[#5F4A4F]">Use the template, ISO dates (YYYY-MM-DD), 24-hour times (HH:mm), activity_level (diocesan, commission, ministry, parish), exact directory names, and a pipe (|) between participants. Participation is host, selected or diocese. Legacy Office/ministry CSV files remain supported. Up to 200 rows, 1 MB. Imports are saved as drafts; any invalid row blocks the batch.</p>
+   <button type="button" className={button+" mt-4"} disabled={busy} onClick={()=>download("calendar-import-template.csv",Papa.unparse([[...CSV_HEADERS]]))}>Download CSV template</button>
    <label className={labelClass+" mt-4"}>Choose CSV file<input ref={fileInput} className={field} type="file" accept=".csv,text/csv" disabled={busy} onChange={e=>void handleFile(e.target.files?.[0])}/></label>
-  </section>
+  </section>}
   {busy&&<p role="status">Processing calendar request…</p>}
-  {pending&&<section className="border border-[#E6DADC] bg-white p-4 sm:p-6" aria-labelledby="calendar-review">
-   <h2 id="calendar-review" className="text-xl font-semibold">Review {pending.isImport?"import":"event"}</h2>
+  {pending&&<section className={panel} aria-labelledby="calendar-review">
+   <h2 id="calendar-review" className={heading}>Review {pending.isImport?"import":"event"}</h2>
    <p className="mt-2 text-sm">{pending.events.length} {pending.events.length===1?"entry":"entries"} · {pending.result.valid?"Validated":"Corrections required"}. No changes are saved by a preview.</p>
-   <div className="mt-4 space-y-3">{pending.result.rows.map(row=><article key={row.row} className="border border-[#E6DADC] p-3"><h3 className="font-semibold">{row.row}. {pending.events[row.row-1]?.title??"Event"}</h3>{row.error&&<p className="mt-1 text-sm text-[#890022]">{row.error}</p>}{row.conflicts.length===0&&row.valid&&<p className="mt-1 text-sm">No scheduling warnings.</p>}{row.conflicts.map((c,i)=><div className="mt-2 border-l-2 border-[#CDBFC3] pl-3 text-sm" key={c.id+"-"+i}><p className="font-medium">{c.severity==="high"?"High-priority conflict":c.severity==="warning"?"Time overlap":"Same-day activity"}: {c.title}</p><p>{manilaDate(c.starts_at)} · {eventTime({...c,all_day:false})}{c.venue?" · "+c.venue:""}{c.shared_ministry?" · Shared organizer/ministry":""}{c.shared_venue?" · Shared venue":""}</p></div>)}</article>)}</div>
+   <div className="mt-4 space-y-3">{pending.result.rows.map(row=><article key={row.row} className="border border-[#E6DADC] p-3"><h3 className="font-semibold">{row.row}. {pending.events[row.row-1]?.title??"Event"}</h3>{row.error&&<p className="mt-1 text-sm text-[#890022]">{row.error}</p>}{row.conflicts.length===0&&row.valid&&<p className="mt-1 text-sm">No scheduling warnings.</p>}{row.conflicts.map((c,i)=><div className="mt-2 border-l-2 border-[#CDBFC3] pl-3 text-sm" key={c.id+"-"+i}><p className="font-medium">{c.severity==="high"?"High-priority conflict":c.severity==="warning"?"Time overlap":"Same-day activity"}: {c.title}</p><p>{manilaDate(c.starts_at)} · {eventTime({...c,all_day:false})}{c.venue?" · "+c.venue:""}{c.shared_ministry?" · Shared organizer/ministry":""}{c.shared_venue?" · Shared venue":""}{c.shared_parish?" · Shared parish":""}{c.shared_office?" · Shared organizing office":""}{c.diocese_wide?" · Diocese-wide participation":""}</p></div>)}</article>)}</div>
    {warning&&<label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I acknowledge the overlapping activities listed above.</label>}
    {high&&<label className={labelClass+" mt-3"}>Reason for proceeding with high-priority conflicts<textarea className={field} maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)} rows={3}/></label>}
    {!pending.result.valid&&<p className="mt-3 text-sm">Correct the event or CSV file, or run validation again before saving.</p>}
    <div className="mt-4 flex flex-wrap gap-3"><button className={primary} type="button" disabled={busy||!pending.result.valid||(warning&&!ack)||(high&&!reason.trim())} onClick={()=>void commit()}>{pending.isImport?"Save draft events":"Save event"}</button><button className={button} type="button" disabled={busy} onClick={()=>void review(pending.events,pending.isImport)}>Revalidate</button><button className={button} type="button" disabled={busy} onClick={()=>setPending(null)}>Close review</button></div>
   </section>}
-  <section className="border border-[#E6DADC] bg-white p-4 sm:p-6" aria-labelledby="calendar-records"><h2 id="calendar-records" className="text-xl font-semibold">Activities in {year}</h2><p className="mt-2 text-sm">{events.length} records</p><div className="mt-4 space-y-3">{events.map(e=><article key={e.id} className="flex flex-wrap items-center justify-between gap-3 border border-[#E6DADC] p-3"><div><h3 className="font-semibold">{e.title}</h3><p className="text-sm text-[#5F4A4F]">{manilaDate(e.starts_at)} · {eventTime(e)} · {e.status} · {e.visibility}</p></div><button type="button" className={button} onClick={()=>{beginEdit(e);document.getElementById("calendar-editor")?.scrollIntoView({block:"start"});}} disabled={busy}>Edit</button></article>)}{events.length===0&&<p className="text-sm">No events recorded for this year.</p>}</div></section>
+  {workspace==="records"&&<section className={panel} aria-labelledby="calendar-records">
+   <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="calendar-records" className={heading}>Activities in {year}</h2><button type="button" className={button} disabled={busy} onClick={exportCsv}>Export year (includes internal fields)</button></div>
+   <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <label className={labelClass}>Search<input className={field} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find an activity"/></label>
+    <label className={labelClass}>Status<select className={field} value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option>{["draft","published","cancelled","archived"].map(s=><option key={s} value={s}>{s}</option>)}</select></label>
+    <label className={labelClass}>Activity level<select className={field} value={levelFilter} onChange={e=>setLevelFilter(e.target.value)}><option value="">All levels</option>{ACTIVITY_LEVELS.map(l=><option key={l} value={l}>{LEVEL_LABELS[l]}</option>)}</select></label>
+    <label className={labelClass}>Month<select className={field} value={monthFilter} onChange={e=>setMonthFilter(e.target.value)}><option value="">All months</option>{Array.from({length:12},(_,i)=><option key={i} value={String(i+1).padStart(2,"0")}>{new Intl.DateTimeFormat("en-PH",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(2027,i,1)))}</option>)}</select></label>
+    <label className={labelClass}>Parish<select className={field} value={parishFilter} onChange={e=>setParishFilter(e.target.value)}><option value="">All parishes</option>{parishes.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+   </div>
+   <p role="status" className="my-4 text-sm text-[#5F4A4F]">{filtered.length} of {events.length} records</p>
+   <div className="hidden overflow-x-auto lg:block"><table className="w-full text-left text-sm"><caption className="sr-only">Activity records</caption><thead className="border-y border-[#E6DADC] bg-[#FBF9F9]"><tr>{["Activity / organizer","Schedule","Level","Status / visibility","Action"].map(h=><th key={h} scope="col" className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-[#E6DADC]">{filtered.map(e=><tr key={e.id}><td className="max-w-xs break-words px-3 py-3"><p className="font-semibold">{e.title}</p><p className="text-xs text-[#5F4A4F]">{organizerName(e)}</p></td><td className="px-3 py-3">{manilaDate(e.starts_at)}<p className="text-xs text-[#5F4A4F]">{eventTime(e)}</p></td><td className="px-3 py-3">{LEVEL_LABELS[e.activity_level]}</td><td className="px-3 py-3"><span className="font-semibold capitalize">{e.status}</span><p className="text-xs capitalize text-[#5F4A4F]">{e.visibility}</p></td><td className="px-3 py-3"><button type="button" className={button} disabled={busy} aria-label={"Edit "+e.title} onClick={()=>beginEdit(e)}>Edit</button></td></tr>)}</tbody></table></div>
+   <div className="space-y-3 lg:hidden">{filtered.map(e=><article key={e.id} className="border border-[#E6DADC] p-3"><h3 className="break-words font-semibold">{e.title}</h3><p className="mt-1 text-xs text-[#5F4A4F]">{LEVEL_LABELS[e.activity_level]} · {organizerName(e)}</p><p className="mt-2 text-sm">{manilaDate(e.starts_at)} · {eventTime(e)}</p><div className="mt-2 flex items-center justify-between gap-3"><span className="text-sm capitalize">{e.status} · {e.visibility}</span><button type="button" className={button} aria-label={"Edit "+e.title} disabled={busy} onClick={()=>beginEdit(e)}>Edit</button></div></article>)}</div>
+   {filtered.length===0&&<p className="py-5 text-sm text-[#5F4A4F]">No activities match these filters.</p>}
+  </section>}
  </div>;
 }
