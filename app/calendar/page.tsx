@@ -69,7 +69,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   <form method="get" action="/calendar" className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
    <input type="hidden" name="view" value={view}/>
    <label className="grid gap-1 text-sm font-medium">Year<input className={field} name="year" type="number" min="2000" max="2100" defaultValue={year} required/></label>
-   <label className="grid gap-1 text-sm font-medium">Month<select name="month" defaultValue={month} className={field}>{MONTHS.map((m,i)=><option key={m} value={i+1}>{m}</option>)}</select></label>
+   {view==="monthly"?<label className="grid gap-1 text-sm font-medium">Month<select name="month" defaultValue={month} className={field}>{MONTHS.map((m,i)=><option key={m} value={i+1}>{m}</option>)}</select></label>:<input type="hidden" name="month" value={month}/>}
    <label className="grid gap-1 text-sm font-medium">Ministry<select name="ministry" defaultValue={selected} className={field}><option value="">All ministries and office</option>{organizers.map(m=><option key={m}>{m}</option>)}</select></label>
    <label className="grid gap-1 text-sm font-medium">Search<input name="q" type="search" maxLength={150} defaultValue={term} placeholder="Find an activity" className={field}/></label>
    <button type="submit" className={"self-end min-h-11 bg-[#0B5C5A] px-5 py-2 text-white "+focus}>Apply filters</button>
