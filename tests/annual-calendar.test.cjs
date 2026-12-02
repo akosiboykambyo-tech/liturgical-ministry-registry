@@ -1,0 +1,43 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const ts=require("typescript");
+const source=fs.readFileSync(path.join(__dirname,"../lib/annual-calendar.ts"),"utf8");
+const transpiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020},reportDiagnostics:true});
+assert.equal((transpiled.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0);
+const mod={exports:{}};
+new Function("exports","module","require",transpiled.outputText)(mod.exports,mod,require);
+const c=mod.exports;
+test("strict Manila date and leap-year validation",()=>{
+ assert.equal(c.validDate("2027-02-29"),false);
+ assert.equal(c.validDate("2028-02-29"),true);
+ assert.equal(c.validDate("2027-13-01"),false);
+ assert.equal(c.manilaDate("2027-01-01T16:00:00Z"),"2027-01-02");
+ assert.equal(c.nextDay("2028-02-29"),"2028-03-01");
+});
+test("all-day exclusive end includes the last local date only",()=>{
+ const f={...c.initialFields("2027-01-01"),title:"Formation",category:"Formation",end_date:"2027-01-02",all_day:true};
+ const e=c.toEventInput(f);
+ assert.equal(e.ends_at,"2027-01-03T00:00:00+08:00");
+ assert.equal(c.onDay(e,"2027-01-02"),true);
+ assert.equal(c.onDay(e,"2027-01-03"),false);
+});
+test("reject invalid and zero-duration times",()=>{
+ const f={...c.initialFields("2027-01-01"),title:"Meeting",category:"Meeting"};
+ assert.throws(()=>c.toEventInput({...f,end_time:f.start_time}));
+ assert.throws(()=>c.toEventInput({...f,start_time:"24:00"}));
+});
+test("CSV maps active ministries and creates drafts",()=>{
+ const catalog=[{id:"m1",name:"Ministry A",active:true},{id:"m2",name:"Ministry B",active:true}];
+ const headers=["title","category","start_date","all_day","organizer","participating_ministries"];
+ const r=c.csvToInputs([headers,["Training","Formation","2027-01-01","true","Ministry A","Ministry B|Ministry B"]],catalog);
+ assert.equal(r.errors.length,0);assert.equal(r.events[0].organizer_ministry_id,"m1");
+ assert.deepEqual(r.events[0].participating_ministries,["m2"]);assert.equal(r.events[0].status,"draft");
+});
+test("CSV rejects invalid dates, unknown ministries and duplicate headers",()=>{
+ const headers=["title","category","start_date","all_day","organizer"];
+ assert.equal(c.csvToInputs([headers,["A","Meeting","2027-02-29","true","Office"]],[]).errors.length,1);
+ assert.equal(c.csvToInputs([headers,["A","Meeting","2027-01-01","true","Unknown"]],[]).errors.length,1);
+ assert.equal(c.csvToInputs([[...headers,"title"],["A","Meeting","2027-01-01","true","Office","B"]],[]).errors.length,1);
+});
