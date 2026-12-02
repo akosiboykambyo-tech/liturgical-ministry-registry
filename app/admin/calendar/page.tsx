@@ -133,7 +133,7 @@ export default function AdminCalendarPage(){
  if(access!=="granted")return <section className="p-6"><h1 className="text-2xl font-semibold">Annual Calendar</h1><p role="alert" className="mt-3">{access==="denied"?"Calendar editor permission is required. Registry access alone does not grant calendar access.":"Calendar access could not be verified. Try again later."}</p><button className={button+" mt-4"} onClick={()=>void refresh()}>Retry</button></section>;
  return <div className="mx-auto max-w-[1440px] space-y-5 text-[#1E1114]">
   <header className="flex flex-wrap items-end justify-between gap-4">
-   <div><p className="text-xs font-semibold uppercase tracking-wider text-[#890022]">Admin portal / Annual Calendar</p><h1 className={ebGaramond.className+" mt-1 text-4xl font-medium"}>Calendar Management</h1><p className="mt-2 text-sm text-[#5F4A4F]">Manage diocesan, commission, ministry and parish activities. Philippine time.</p></div>
+   <div><p className="text-xs font-semibold uppercase tracking-wider text-[#890022]">Annual Calendar</p><h1 className={ebGaramond.className+" mt-1 text-4xl font-medium"}>Calendar Management</h1><p className="mt-2 text-sm text-[#5F4A4F]">Manage diocesan, commission, ministry and parish activities. Philippine time.</p></div>
    <button type="button" className={primary+" inline-flex items-center gap-2"} onClick={()=>switchWorkspace("editor")} disabled={busy}><Plus className="h-4 w-4" aria-hidden="true"/>New activity</button>
   </header>
   <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
