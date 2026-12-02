@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import Papa from "papaparse";
 import { ebGaramond } from "@/app/fonts";
 import { Plus } from "@/components/phosphor-icons";
+import {CalendarAuditHistory,ConflictTimeline} from "@/components/calendar-admin-review";
 import {useAuth} from "@/lib/auth-context";
 import {getSupabaseBrowserClient} from "@/lib/supabase/client";
 import {ACTIVITY_LEVELS,LEVEL_LABELS,CSV_HEADERS,csvToInputs,editFields,eventTime,initialFields,manilaDate,toEventInput,type AdminEvent,type BatchResult,type EventFields,type EventInput,type Ministry,type Parish,type ActivityLevel} from "@/lib/annual-calendar";
@@ -27,7 +28,7 @@ export default function AdminCalendarPage(){
  const [events,setEvents]=useState<AdminEvent[]>([]);
  const [ministries,setMinistries]=useState<Ministry[]>([]);
  const [parishes,setParishes]=useState<Parish[]>([]);
- const [workspace,setWorkspace]=useState<"records"|"editor"|"csv">("records");
+ const [workspace,setWorkspace]=useState<"records"|"editor"|"csv"|"audit">("records");
  const [search,setSearch]=useState("");
  const [statusFilter,setStatusFilter]=useState("");
  const [levelFilter,setLevelFilter]=useState("");
@@ -124,7 +125,7 @@ export default function AdminCalendarPage(){
  const organizerName=(e:AdminEvent)=>e.activity_level==="parish"?parishes.find(p=>p.id===e.organizer_parish_id)?.name??"Parish":e.activity_level==="diocesan"?e.organizer_body??"Diocese":e.organizer_ministry_id?ministries.find(m=>m.id===e.organizer_ministry_id)?.name??"Ministry":"Commission";
  const filtered=events.filter(e=>(!statusFilter||e.status===statusFilter)&&(!levelFilter||e.activity_level===levelFilter)&&(!monthFilter||(manilaDate(e.starts_at)<=year+"-"+monthFilter+"-"+String(new Date(Date.UTC(year,Number(monthFilter),0)).getUTCDate()).padStart(2,"0")&&manilaDate(Date.parse(e.ends_at)-1)>=year+"-"+monthFilter+"-01"))&&(!parishFilter||e.organizer_parish_id===parishFilter||e.participating_parishes?.includes(parishFilter)||e.participation==="diocese")&&(!search.trim()||[e.title,e.category,organizerName(e),e.venue??""].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
  function switchWorkspace(next:typeof workspace){
-  if(busy)return;
+  if(busy||next===workspace)return;
   if(next!==workspace&&(pending||workspace==="editor"&&form.title.trim())&&!window.confirm("Discard the current unsaved entry or review?"))return;
   setPending(null);setErrors([]);setMessage("");setAck(false);setReason("");if(next==="editor")beginEdit();else {setWorkspace(next);setEditId(null);setForm(initialFields());}
  }
@@ -145,7 +146,7 @@ export default function AdminCalendarPage(){
    </form>
    <a href={"/calendar?year="+year} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-[#0B5C5A] underline underline-offset-4">View public calendar (new tab)</a>
   </div>
-  <nav aria-label="Calendar management workspace" className="flex flex-wrap gap-2">{([["records","Activities"],["editor",editId?"Edit activity":"New activity"],["csv","CSV import"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={workspace===id} className={workspace===id?primary:button} disabled={busy} onClick={()=>switchWorkspace(id)}>{label}</button>)}</nav>
+  <nav aria-label="Calendar management workspace" className="flex flex-wrap gap-2">{([["records","Activities"],["editor",editId?"Edit activity":"New activity"],["csv","CSV import"],["audit","Audit history"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={workspace===id} className={workspace===id?primary:button} disabled={busy} onClick={()=>switchWorkspace(id)}>{label}</button>)}</nav>
   {message&&<p role="status" className="border border-[#CDBFC3] bg-white p-3">{message}</p>}
   {errors.length>0&&<div role="alert" className="border border-[#890022] bg-white p-4"><p className="font-semibold text-[#890022]">Review required</p><ul className="mt-2 list-disc space-y-1 pl-5">{errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
   {workspace==="editor"&&<section className={panel} aria-labelledby="calendar-editor">
@@ -185,12 +186,13 @@ export default function AdminCalendarPage(){
   {pending&&<section className={panel} aria-labelledby="calendar-review">
    <h2 id="calendar-review" className={heading}>Review {pending.isImport?"import":"event"}</h2>
    <p className="mt-2 text-sm">{pending.events.length} {pending.events.length===1?"entry":"entries"} · {pending.result.valid?"Validated":"Corrections required"}. No changes are saved by a preview.</p>
-   <div className="mt-4 space-y-3">{pending.result.rows.map(row=><article key={row.row} className="border border-[#E6DADC] p-3"><h3 className="font-semibold">{row.row}. {pending.events[row.row-1]?.title??"Event"}</h3>{row.error&&<p className="mt-1 text-sm text-[#890022]">{row.error}</p>}{row.conflicts.length===0&&row.valid&&<p className="mt-1 text-sm">No scheduling warnings.</p>}{row.conflicts.map((c,i)=><div className="mt-2 border-l-2 border-[#CDBFC3] pl-3 text-sm" key={c.id+"-"+i}><p className="font-medium">{c.severity==="high"?"High-priority conflict":c.severity==="warning"?"Time overlap":"Same-day activity"}: {c.title}</p><p>{manilaDate(c.starts_at)} · {eventTime({...c,all_day:false})}{c.venue?" · "+c.venue:""}{c.shared_ministry?" · Shared organizer/ministry":""}{c.shared_venue?" · Shared venue":""}{c.shared_parish?" · Shared parish":""}{c.shared_office?" · Shared organizing office":""}{c.diocese_wide?" · Diocese-wide participation":""}</p></div>)}</article>)}</div>
+   <div className="mt-4 space-y-3">{pending.result.rows.map(row=><article key={row.row} className="border border-[#E6DADC] p-3"><h3 className="font-semibold">{row.row}. {pending.events[row.row-1]?.title??"Event"}</h3>{row.error&&<p className="mt-1 text-sm text-[#890022]">{row.error}</p>}{row.conflicts.length===0&&row.valid&&<p className="mt-1 text-sm">No scheduling warnings.</p>}{pending.events[row.row-1]&&row.conflicts.length>0&&<ConflictTimeline event={pending.events[row.row-1]} conflicts={row.conflicts}/>}{row.conflicts.map((c,i)=><div className="mt-2 border-l-2 border-[#CDBFC3] pl-3 text-sm" key={c.id+"-"+i}><p className="font-medium">{c.severity==="high"?"High-priority conflict":c.severity==="warning"?"Time overlap":"Same-day activity"}: {c.title}</p><p>{manilaDate(c.starts_at)} · {eventTime({...c,all_day:false})}{c.venue?" · "+c.venue:""}{c.shared_ministry?" · Shared organizer/ministry":""}{c.shared_venue?" · Shared venue":""}{c.shared_parish?" · Shared parish":""}{c.shared_office?" · Shared organizing office":""}{c.diocese_wide?" · Diocese-wide participation":""}</p></div>)}</article>)}</div>
    {warning&&<label className="mt-4 flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I acknowledge the overlapping activities listed above.</label>}
    {high&&<label className={labelClass+" mt-3"}>Reason for proceeding with high-priority conflicts<textarea className={field} maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)} rows={3}/></label>}
    {!pending.result.valid&&<p className="mt-3 text-sm">Correct the event or CSV file, or run validation again before saving.</p>}
    <div className="mt-4 flex flex-wrap gap-3"><button className={primary} type="button" disabled={busy||!pending.result.valid||(warning&&!ack)||(high&&!reason.trim())} onClick={()=>void commit()}>{pending.isImport?"Save draft events":"Save event"}</button><button className={button} type="button" disabled={busy} onClick={()=>void review(pending.events,pending.isImport)}>Revalidate</button><button className={button} type="button" disabled={busy} onClick={()=>setPending(null)}>Close review</button></div>
   </section>}
+  {workspace==="audit"&&<CalendarAuditHistory events={events} sessionKey={session?.access_token??""}/>}
   {workspace==="records"&&<section className={panel} aria-labelledby="calendar-records">
    <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="calendar-records" className={heading}>Activities in {year}</h2><button type="button" className={button} disabled={busy} onClick={exportCsv}>Export year (includes internal fields)</button></div>
    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
