@@ -2,6 +2,8 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import Papa from "papaparse";
 import { ebGaramond } from "@/app/fonts";
+import {CalendarSearch,DirectoryCombobox} from "@/components/calendar-filter-controls";
+import {MultiSelectCombobox} from "@/components/multi-select-combobox";
 import { Plus } from "@/components/phosphor-icons";
 import {CalendarAuditHistory,ConflictTimeline} from "@/components/calendar-admin-review";
 import {useAuth} from "@/lib/auth-context";
@@ -29,12 +31,14 @@ export default function AdminCalendarPage(){
  const [ministries,setMinistries]=useState<Ministry[]>([]);
  const [parishes,setParishes]=useState<Parish[]>([]);
  const [workspace,setWorkspace]=useState<"records"|"editor"|"csv"|"audit">("records");
+ const [searchInput,setSearchInput]=useState("");
  const [search,setSearch]=useState("");
- const [statusFilter,setStatusFilter]=useState("");
- const [levelFilter,setLevelFilter]=useState("");
+ useEffect(()=>{const t=setTimeout(()=>setSearch(searchInput),300);return()=>clearTimeout(t);},[searchInput]);
+ const [statusFilter,setStatusFilter]=useState<string[]>([]);
+ const [levelFilter,setLevelFilter]=useState<string[]>([]);
  const [monthFilter,setMonthFilter]=useState("");
- const [parishFilter,setParishFilter]=useState("");
- const [parishSearch,setParishSearch]=useState("");
+ const [parishFilter,setParishFilter]=useState<string[]>([]);
+ const [ministryFilter,setMinistryFilter]=useState<string[]>([]);
  const [yearInput,setYearInput]=useState(String(year));
  const [form,setForm]=useState<EventFields>(()=>initialFields());
  const [editId,setEditId]=useState<string|null>(null);
@@ -64,7 +68,7 @@ export default function AdminCalendarPage(){
   setForm(prev=>({...prev,[key]:value}));setPending(null);setAck(false);setReason("");setErrors([]);setMessage("");
  }
  function beginEdit(event?:AdminEvent){
-  setEditId(event?.id??null);setForm(event?editFields(event):initialFields(year===Number(manilaDate(Date.now()).slice(0,4))?manilaDate(Date.now()):year+"-01-01"));setWorkspace("editor");setParishSearch("");setPending(null);setErrors([]);setMessage("");setAck(false);setReason("");
+  setEditId(event?.id??null);setForm(event?editFields(event):initialFields(year===Number(manilaDate(Date.now()).slice(0,4))?manilaDate(Date.now()):year+"-01-01"));setWorkspace("editor");setPending(null);setErrors([]);setMessage("");setAck(false);setReason("");
  }
  async function review(items:EventInput[],isImport:boolean){
   setBusy(true);setErrors([]);setMessage("");setPending(null);setAck(false);setReason("");
@@ -123,7 +127,7 @@ export default function AdminCalendarPage(){
   download("annual-calendar-"+year+".csv",Papa.unparse({fields:[...CSV_HEADERS],data:rows},{escapeFormulae:true}));
  }
  const organizerName=(e:AdminEvent)=>e.activity_level==="parish"?parishes.find(p=>p.id===e.organizer_parish_id)?.name??"Parish":e.activity_level==="diocesan"?e.organizer_body??"Diocese":e.organizer_ministry_id?ministries.find(m=>m.id===e.organizer_ministry_id)?.name??"Ministry":"Commission";
- const filtered=events.filter(e=>(!statusFilter||e.status===statusFilter)&&(!levelFilter||e.activity_level===levelFilter)&&(!monthFilter||(manilaDate(e.starts_at)<=year+"-"+monthFilter+"-"+String(new Date(Date.UTC(year,Number(monthFilter),0)).getUTCDate()).padStart(2,"0")&&manilaDate(Date.parse(e.ends_at)-1)>=year+"-"+monthFilter+"-01"))&&(!parishFilter||e.organizer_parish_id===parishFilter||e.participating_parishes?.includes(parishFilter)||e.participation==="diocese")&&(!search.trim()||[e.title,e.category,organizerName(e),e.venue??""].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
+ const filtered=events.filter(e=>(!statusFilter.length||statusFilter.includes(e.status))&&(!levelFilter.length||levelFilter.includes(e.activity_level))&&(!monthFilter||(manilaDate(e.starts_at)<=year+"-"+monthFilter+"-"+String(new Date(Date.UTC(year,Number(monthFilter),0)).getUTCDate()).padStart(2,"0")&&manilaDate(Date.parse(e.ends_at)-1)>=year+"-"+monthFilter+"-01"))&&(!parishFilter.length||parishFilter.some(p=>e.organizer_parish_id===p||e.participating_parishes?.includes(p))||e.participation==="diocese")&&(!ministryFilter.length||ministryFilter.some(m=>e.organizer_ministry_id===m||e.participating_ministries.includes(m))||e.participation==="diocese")&&(!search.trim()||[e.title,e.category,organizerName(e),e.venue??"",...parishes.filter(p=>e.participating_parishes.includes(p.id)).map(p=>p.name),...ministries.filter(m=>e.participating_ministries.includes(m.id)).map(m=>m.name)].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
  function switchWorkspace(next:typeof workspace){
   if(busy||next===workspace)return;
   if(next!==workspace&&(pending||workspace==="editor"&&form.title.trim())&&!window.confirm("Discard the current unsaved entry or review?"))return;
@@ -160,14 +164,14 @@ export default function AdminCalendarPage(){
     {!form.all_day&&<><label className={labelClass}>Start time<input required type="time" className={field} value={form.start_time} onChange={e=>change("start_time",e.target.value)}/></label><label className={labelClass}>End time<input required type="time" className={field} value={form.end_time} onChange={e=>change("end_time",e.target.value)}/></label></>}
     <label className={labelClass}>Activity level<select className={field} value={form.activity_level} onChange={e=>{setForm(prev=>({...prev,activity_level:e.target.value as ActivityLevel,organizer:"",organizer_parish:"",organizer_body:""}));setPending(null);setAck(false);setReason("");}}>{ACTIVITY_LEVELS.map(l=><option key={l} value={l}>{LEVEL_LABELS[l]}</option>)}</select></label>
     {form.activity_level==="commission"&&<div className={labelClass}>Organizer<p className={field}>Commission on Worship &amp; Liturgy</p></div>}
-    {form.activity_level==="ministry"&&<label className={labelClass}>Organizing ministry<select required className={field} value={form.organizer} onChange={e=>change("organizer",e.target.value)}><option value="">Choose ministry</option>{ministries.filter(m=>m.active||m.id===form.organizer).map(m=><option key={m.id} value={m.id}>{m.name}{!m.active?" (inactive)":""}</option>)}</select></label>}
-    {form.activity_level==="parish"&&<label className={labelClass}>Organizing parish<select required className={field} value={form.organizer_parish} onChange={e=>change("organizer_parish",e.target.value)}><option value="">Choose parish</option>{parishes.filter(p=>p.active||p.id===form.organizer_parish).map(p=><option key={p.id} value={p.id}>{p.name}{!p.active?" (inactive)":""}</option>)}</select></label>}
+    {form.activity_level==="ministry"&&<div className={labelClass}><span>Organizing ministry</span><DirectoryCombobox options={ministries.filter(m=>m.active||m.id===form.organizer)} selected={form.organizer?[form.organizer]:[]} onChange={v=>change("organizer",v[0]??"")} placeholder="Choose ministry" searchPlaceholder="Search ministries..." disabled={busy} single/></div>}
+    {form.activity_level==="parish"&&<div className={labelClass}><span>Organizing parish</span><DirectoryCombobox options={parishes.filter(p=>p.active||p.id===form.organizer_parish)} selected={form.organizer_parish?[form.organizer_parish]:[]} onChange={v=>change("organizer_parish",v[0]??"")} placeholder="Choose parish" searchPlaceholder="Type a parish name..." disabled={busy} single/></div>}
     {(form.activity_level==="diocesan"||form.activity_level==="parish")&&<label className={labelClass}>{form.activity_level==="diocesan"?"Organizing diocesan office":"Parish committee (optional)"}<input required={form.activity_level==="diocesan"} className={field} maxLength={250} value={form.organizer_body} onChange={e=>change("organizer_body",e.target.value)}/></label>}
     <label className={labelClass}>Venue<input className={field} maxLength={250} value={form.venue} onChange={e=>change("venue",e.target.value)}/></label>
     <label className={labelClass}>Participation<select className={field} value={form.participation} onChange={e=>{const value=e.target.value as EventFields["participation"];setForm(prev=>({...prev,participation:value,...(value==="host"?{participating_ministries:[],participating_parishes:[]}:{} )}));setPending(null);setAck(false);setReason("");}}><option value="host">Organizing institution only</option><option value="selected">Selected parishes or ministries</option><option value="diocese">Diocese-wide</option></select></label>
     {form.participation!=="host"&&<>
-     <fieldset className="min-w-0 border border-[#E6DADC] p-3 sm:col-span-2"><legend className="text-sm font-medium">Participating ministries</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{ministries.filter(m=>m.active||form.participating_ministries.includes(m.id)).map(m=><label className="flex min-h-10 items-start gap-2 text-sm" key={m.id}><input type="checkbox" className="mt-1 accent-[#890022]" checked={form.participating_ministries.includes(m.id)} onChange={e=>change("participating_ministries",e.target.checked?[...form.participating_ministries,m.id]:form.participating_ministries.filter(id=>id!==m.id))}/>{m.name}</label>)}</div></fieldset>
-     <fieldset className="min-w-0 border border-[#E6DADC] p-3 sm:col-span-2"><legend className="text-sm font-medium">Participating parishes ({form.participating_parishes.length} selected)</legend><label className={labelClass}>Find parish<input className={field} value={parishSearch} onChange={e=>setParishSearch(e.target.value)} placeholder="Search parish names"/></label><div className="mt-2 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">{parishes.filter(p=>(p.active||form.participating_parishes.includes(p.id))&&(p.name.toLowerCase().includes(parishSearch.toLowerCase())||form.participating_parishes.includes(p.id))).map(p=><label className="flex min-h-10 items-start gap-2 text-sm" key={p.id}><input type="checkbox" className="mt-1 accent-[#890022]" checked={form.participating_parishes.includes(p.id)} onChange={e=>change("participating_parishes",e.target.checked?[...form.participating_parishes,p.id]:form.participating_parishes.filter(id=>id!==p.id))}/>{p.name}</label>)}</div></fieldset>
+     <div className={labelClass+" sm:col-span-2"}><span>Participating ministries</span><DirectoryCombobox options={ministries.filter(m=>m.active||form.participating_ministries.includes(m.id))} selected={form.participating_ministries} onChange={v=>change("participating_ministries",v)} placeholder="Select ministries" searchPlaceholder="Search ministries..." disabled={busy}/></div>
+     <div className={labelClass+" sm:col-span-2"}><span>Participating parishes</span><DirectoryCombobox options={parishes.filter(p=>p.active||form.participating_parishes.includes(p.id))} selected={form.participating_parishes} onChange={v=>change("participating_parishes",v)} placeholder="Select parishes" searchPlaceholder="Type a parish name..." disabled={busy}/></div>
     </>}
     <label className={labelClass}>Visibility<select className={field} value={form.visibility} onChange={e=>change("visibility",e.target.value as EventFields["visibility"])}><option value="public">Public</option><option value="internal">Internal</option></select></label>
     <label className={labelClass}>Status<select className={field} value={form.status} onChange={e=>change("status",e.target.value as EventFields["status"])}>{["draft","published","cancelled","archived"].map(s=><option value={s} key={s}>{s}</option>)}</select></label>
@@ -196,11 +200,13 @@ export default function AdminCalendarPage(){
   {workspace==="records"&&<section className={panel} aria-labelledby="calendar-records">
    <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="calendar-records" className={heading}>Activities in {year}</h2><button type="button" className={button} disabled={busy} onClick={exportCsv}>Export year (includes internal fields)</button></div>
    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-    <label className={labelClass}>Search<input className={field} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find an activity"/></label>
-    <label className={labelClass}>Status<select className={field} value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">All statuses</option>{["draft","published","cancelled","archived"].map(s=><option key={s} value={s}>{s}</option>)}</select></label>
-    <label className={labelClass}>Activity level<select className={field} value={levelFilter} onChange={e=>setLevelFilter(e.target.value)}><option value="">All levels</option>{ACTIVITY_LEVELS.map(l=><option key={l} value={l}>{LEVEL_LABELS[l]}</option>)}</select></label>
+    <div className="sm:col-span-2 lg:col-span-3"><CalendarSearch value={searchInput} onChange={v=>{setSearchInput(v);if(!v)setSearch("");}} placeholder="Search activity, organizer, parish or venue..."/></div>
+    <MultiSelectCombobox options={["Draft","Published","Cancelled","Archived"]} selected={statusFilter.map(s=>s[0].toUpperCase()+s.slice(1))} onChange={v=>setStatusFilter(v.map(s=>s.toLowerCase()))} placeholder="All statuses" searchPlaceholder="Search statuses..."/>
+    <MultiSelectCombobox options={ACTIVITY_LEVELS.map(l=>LEVEL_LABELS[l])} selected={levelFilter.map(l=>LEVEL_LABELS[l as ActivityLevel])} onChange={v=>setLevelFilter(ACTIVITY_LEVELS.filter(l=>v.includes(LEVEL_LABELS[l])))} placeholder="All activity levels" searchPlaceholder="Search activity levels..."/>
     <label className={labelClass}>Month<select className={field} value={monthFilter} onChange={e=>setMonthFilter(e.target.value)}><option value="">All months</option>{Array.from({length:12},(_,i)=><option key={i} value={String(i+1).padStart(2,"0")}>{new Intl.DateTimeFormat("en-PH",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(2027,i,1)))}</option>)}</select></label>
-    <label className={labelClass}>Parish<select className={field} value={parishFilter} onChange={e=>setParishFilter(e.target.value)}><option value="">All parishes</option>{parishes.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+    <DirectoryCombobox options={parishes} selected={parishFilter} onChange={setParishFilter} placeholder="All parishes" searchPlaceholder="Type a parish name..."/>
+    <DirectoryCombobox options={ministries} selected={ministryFilter} onChange={setMinistryFilter} placeholder="All ministries" searchPlaceholder="Search ministries..."/>
+    {(searchInput||statusFilter.length>0||levelFilter.length>0||parishFilter.length>0||ministryFilter.length>0||monthFilter)&&<button type="button" className={button} onClick={()=>{setSearchInput("");setSearch("");setStatusFilter([]);setLevelFilter([]);setParishFilter([]);setMinistryFilter([]);setMonthFilter("");}}>Clear filters</button>}
    </div>
    <p role="status" className="my-4 text-sm text-[#5F4A4F]">{filtered.length} of {events.length} records</p>
    <div className="hidden overflow-x-auto lg:block"><table className="w-full text-left text-sm"><caption className="sr-only">Activity records</caption><thead className="border-y border-[#E6DADC] bg-[#FBF9F9]"><tr>{["Activity / organizer","Schedule","Level","Status / visibility","Action"].map(h=><th key={h} scope="col" className="px-3 py-3 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-[#E6DADC]">{filtered.map(e=><tr key={e.id}><td className="max-w-xs break-words px-3 py-3"><p className="font-semibold">{e.title}</p><p className="text-xs text-[#5F4A4F]">{organizerName(e)}</p></td><td className="px-3 py-3">{manilaDate(e.starts_at)}<p className="text-xs text-[#5F4A4F]">{eventTime(e)}</p></td><td className="px-3 py-3">{LEVEL_LABELS[e.activity_level]}</td><td className="px-3 py-3"><span className="font-semibold capitalize">{e.status}</span><p className="text-xs capitalize text-[#5F4A4F]">{e.visibility}</p></td><td className="px-3 py-3"><button type="button" className={button} disabled={busy} aria-label={"Edit "+e.title} onClick={()=>beginEdit(e)}>Edit</button></td></tr>)}</tbody></table></div>
