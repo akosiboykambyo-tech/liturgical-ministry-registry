@@ -109,7 +109,7 @@ export default function AdminCalendarPage(){
  }
  if(authLoading||access==="loading")return <p role="status" className="p-6">Checking calendar access…</p>;
  if(access!=="granted")return <section className="p-6"><h1 className="text-2xl font-semibold">Annual Calendar</h1><p role="alert" className="mt-3">{access==="denied"?"Calendar editor permission is required. Registry access alone does not grant calendar access.":"Calendar access could not be verified. Try again later."}</p><button className={button+" mt-4"} onClick={()=>void refresh()}>Retry</button></section>;
- return <main className="mx-auto max-w-6xl space-y-7 p-4 sm:p-6 text-[#1E1114]">
+ return <div className="mx-auto max-w-6xl space-y-7 p-4 sm:p-6 text-[#1E1114]">
   <header><h1 className="text-3xl font-semibold">Annual Calendar</h1><p className="mt-2 text-sm text-[#5F4A4F]">Manage office and ministry activities. Times are in Asia/Manila; review scheduling warnings before saving.</p></header>
   <div className="flex flex-wrap items-end gap-3">
    <label className={labelClass}>Calendar year<input className={field+" max-w-[150px]"} type="number" min={2000} max={2100} value={year} onChange={e=>{const y=Number(e.target.value);if(Number.isInteger(y)&&y>=2000&&y<=2100)setYear(y);}}/></label>
@@ -154,5 +154,5 @@ export default function AdminCalendarPage(){
    <div className="mt-4 flex flex-wrap gap-3"><button className={primary} type="button" disabled={busy||!pending.result.valid||(warning&&!ack)||(high&&!reason.trim())} onClick={()=>void commit()}>{pending.isImport?"Save draft events":"Save event"}</button><button className={button} type="button" disabled={busy} onClick={()=>void review(pending.events,pending.isImport)}>Revalidate</button><button className={button} type="button" disabled={busy} onClick={()=>setPending(null)}>Close review</button></div>
   </section>}
   <section className="border border-[#E6DADC] bg-white p-4 sm:p-6" aria-labelledby="calendar-records"><h2 id="calendar-records" className="text-xl font-semibold">Activities in {year}</h2><p className="mt-2 text-sm">{events.length} records</p><div className="mt-4 space-y-3">{events.map(e=><article key={e.id} className="flex flex-wrap items-center justify-between gap-3 border border-[#E6DADC] p-3"><div><h3 className="font-semibold">{e.title}</h3><p className="text-sm text-[#5F4A4F]">{manilaDate(e.starts_at)} · {eventTime(e)} · {e.status} · {e.visibility}</p></div><button type="button" className={button} onClick={()=>{beginEdit(e);document.getElementById("calendar-editor")?.scrollIntoView({block:"start"});}} disabled={busy}>Edit</button></article>)}{events.length===0&&<p className="text-sm">No events recorded for this year.</p>}</div></section>
- </main>;
+ </div>;
 }
