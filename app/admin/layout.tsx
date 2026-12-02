@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  CalendarDots,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -27,6 +28,7 @@ import { ebGaramond, inter } from "@/app/fonts";
 
 const NAV_ITEMS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/calendar", label: "ANNUAL CALENDAR", icon: CalendarDots },
   { href: "/admin/verification", label: "MEMBER MANAGEMENT", icon: ShieldCheck },
   { href: "/admin/members", label: "RECORD MANAGEMENT", icon: Users },
   { href: "/admin/certificates", label: "CERTIFICATE MANAGEMENT", icon: FileBadge },
@@ -91,6 +93,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [freshDisplayName, setFreshDisplayName] = useState<string | null>(null);
   const [registryAccess, setRegistryAccess] = useState<"checking" | "granted" | "unavailable">("checking");
   const [financeEntry, setFinanceEntry] = useState<string | null>(null);
+  const [calendarGrant, setCalendarGrant] = useState<{ token: string } | null>(null);
 
   const isLoginPage = LOGIN_ROUTES.includes(pathname ?? "");
   const desktopExpanded = hoverOpen || focusOpen || pinnedOpen;
@@ -159,6 +162,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     });
     return () => { cancelled = true; };
   }, [user?.id, isLoginPage]);
+
+  useEffect(() => {
+    setCalendarGrant(null);
+    if (loading || isLoginPage || registryAccess !== "granted" || !session?.access_token) return;
+    let cancelled = false;
+    const token = session.access_token;
+    void (async () => {
+      try {
+        const result = await getSupabaseBrowserClient().rpc("calendar_can_edit");
+        if (!cancelled && !result.error && result.data === true) setCalendarGrant({ token });
+      } catch { /* Calendar availability cannot block Registry access. */ }
+    })();
+    return () => { cancelled = true; };
+  }, [loading, isLoginPage, registryAccess, session?.access_token, pathname]);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
@@ -233,7 +250,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const renderNavigation = (expanded: boolean, mobile = false) => (
     <>
       <nav aria-label={mobile ? "Mobile admin navigation" : "Admin navigation"} className="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-2.5 py-5">
-        {NAV_ITEMS.filter(item => item.href !== "/financial-stewardship" || financeEntry).map((item) => {
+        {NAV_ITEMS.filter(item => (item.href !== "/financial-stewardship" || financeEntry) && (item.href !== "/admin/calendar" || (calendarGrant !== null && calendarGrant.token === session?.access_token))).map((item) => {
           const Icon = item.icon;
           const active = isActiveRoute(pathname, item.href);
           return (
