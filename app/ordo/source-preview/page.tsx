@@ -67,7 +67,7 @@ function plainLabel(html: string): string {
 function inspectPost(id: number, html: string): SourceEntry {
   const sections: Section[] = [];
   const colors = new Set<string>();
-  for (const paragraph of html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p\s*>/gi)) {
+  for (const paragraph of Array.from(html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p\s*>/gi))) {
     const inside = paragraph[1].trim();
     // Match a heading only at the beginning of a paragraph; an anchor
     // to the Prayer of the Faithful page must not become another heading.
@@ -82,7 +82,7 @@ function inspectPost(id: number, html: string): SourceEntry {
       // A Bible citation needs digits and a chapter/verse separator.
       // Non-reference subtitles (e.g. the Prayer of the Faithful) stay null.
       const reference = name !== "PANALANGIN NG BAYAN" && candidate.length <= 120 &&
-        /^(?:[1-3]\s*)?[\p{L}][\p{L}\p{M}\d .,:;()\/–—-]*\d[\p{L}\p{M}\d .,:;()\/–—-]*$/u.test(candidate) &&
+        new RegExp("^(?:[1-3]\\s*)?[\\p{L}][\\p{L}\\p{M}\\d .,:;()\\/–—-]*\\d[\\p{L}\\p{M}\\d .,:;()\\/–—-]*$", "u").test(candidate) &&
         /\d\s*[:,.]\s*\d/.test(candidate)
         ? candidate : null;
       sections.push({ name, reference });
@@ -92,7 +92,7 @@ function inspectPost(id: number, html: string): SourceEntry {
     if (color) colors.add(color[1][0].toUpperCase() + color[1].slice(1).toLowerCase());
   }
   return {
-    id, colors: [...colors], sections,
+    id, colors: Array.from(colors), sections,
     hasCoreSections: ["UNANG PAGBASA", "SALMONG TUGUNAN", "MABUTING BALITA"].every(
       (name) => sections.some((section) => section.name === name && section.reference !== null),
     ),
