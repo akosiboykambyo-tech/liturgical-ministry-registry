@@ -71,6 +71,7 @@ export default function AdminCalendarPage(){
   if(!file)return;
   setErrors([]);setPending(null);setMessage("");
   if(file.size>1000000){setErrors(["CSV must be at most 1 MB."]);return;}
+  setBusy(true);
   try{
    const parsed=Papa.parse<string[]>(await file.text(),{skipEmptyLines:"greedy"});
    if(parsed.errors.length){setErrors(parsed.errors.map(e=>"CSV: "+e.message));return;}
@@ -78,7 +79,7 @@ export default function AdminCalendarPage(){
    if(normalized.errors.length){setErrors(normalized.errors);return;}
    await review(normalized.events,true);
   }catch{setErrors(["Unable to read the CSV file."]);}
-  finally{if(fileInput.current)fileInput.current.value="";}
+  finally{setBusy(false);if(fileInput.current)fileInput.current.value="";}
  }
  const conflicts=pending?.result.rows.flatMap(r=>r.conflicts)??[];
  const high=conflicts.some(c=>c.severity==="high"),warning=conflicts.some(c=>c.severity!=="info");
@@ -87,7 +88,7 @@ export default function AdminCalendarPage(){
   setBusy(true);setErrors([]);setMessage("");
   const n=epoch.current;
   try{
-   const items=pending.events.map((event,i)=>({...event,acknowledge:ack,override_reason:pending.result.rows[i]?.conflicts.some(c=>c.severity==="high")?reason.trim():null}));
+   const items=pending.events.map((event,i)=>({...event,acknowledge:ack,reviewed_conflicts:pending.result.rows[i]?.reviewed_conflicts??[],override_reason:pending.result.rows[i]?.conflicts.some(c=>c.severity==="high")?reason.trim():null}));
    const response=await getSupabaseBrowserClient().rpc("calendar_save_batch",{p_events:items,p_preview:false,p_import:pending.isImport});
    if(n!==epoch.current)return;
    if(response.error||!response.data||!Array.isArray(response.data.rows)){setErrors(["Save could not be confirmed. Reload the calendar before retrying."]);return;}
@@ -120,7 +121,7 @@ export default function AdminCalendarPage(){
   {errors.length>0&&<div role="alert" className="border border-[#890022] bg-white p-4"><p className="font-semibold text-[#890022]">Review required</p><ul className="mt-2 list-disc space-y-1 pl-5">{errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
   <section className="border border-[#E6DADC] bg-white p-4 sm:p-6" aria-labelledby="calendar-editor">
    <h2 id="calendar-editor" className="text-xl font-semibold">{editId?"Edit event":"New event"}</h2>
-   <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={submitForm}>
+   <form onSubmit={submitForm}><fieldset disabled={busy} className="mt-4 grid gap-4 sm:grid-cols-2">
     <label className={labelClass}>Title<input required maxLength={250} className={field} value={form.title} onChange={e=>change("title",e.target.value)}/></label>
     <label className={labelClass}>Category<input required maxLength={100} className={field} value={form.category} onChange={e=>change("category",e.target.value)} placeholder="Meeting, formation, celebration…"/></label>
     <label className={labelClass}>Start date<input required className={field} type="date" value={form.start_date} onChange={e=>change("start_date",e.target.value)}/></label>
@@ -135,7 +136,7 @@ export default function AdminCalendarPage(){
     <label className={labelClass+" sm:col-span-2"}>Public description<textarea className={field} rows={3} maxLength={10000} value={form.description} onChange={e=>change("description",e.target.value)}/></label>
     <label className={labelClass+" sm:col-span-2"}>Internal notes (never public)<textarea className={field} rows={3} maxLength={10000} value={form.internal_notes} onChange={e=>change("internal_notes",e.target.value)}/></label>
     <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" className={primary} disabled={busy}>Review schedule</button><button type="button" className={button} disabled={busy} onClick={()=>beginEdit()}>Reset</button></div>
-   </form>
+   </fieldset></form>
   </section>
   <section className="border border-[#E6DADC] bg-white p-4 sm:p-6" aria-labelledby="csv-import">
    <h2 id="csv-import" className="text-xl font-semibold">CSV bulk upload</h2>
