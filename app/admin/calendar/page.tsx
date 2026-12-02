@@ -79,7 +79,7 @@ export default function AdminCalendarPage(){
  }
  async function submitForm(e:FormEvent){
   e.preventDefault();
-  try{await review([{...toEventInput(form),...(editId?{id:editId}:{})}],false);}
+  try{const existing=editId?events.find(e=>e.id===editId):undefined;if(editId&&(!existing||!Number.isSafeInteger(existing.revision)))throw new Error("The event could not be verified. Reload before editing.");await review([{...toEventInput(form),...(existing?{id:existing.id,expected_revision:existing.revision}:{})}],false);}
   catch(error){setErrors([error instanceof Error?error.message:"Invalid event"]);setPending(null);}
  }
  async function handleFile(file?:File){
