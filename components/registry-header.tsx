@@ -102,7 +102,7 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
     <>
       {showNotice && (
         <div className="bg-[#3A0010] text-white">
-          <div className="mx-auto flex min-h-[44px] w-full max-w-[1120px] items-center gap-5 px-4 py-2 sm:px-8 xl:px-0">
+          <div className="mx-auto flex min-h-[44px] w-full max-w-[1120px] items-center gap-5 px-6 py-2 sm:px-8 lg:px-0">
             <div className="min-w-0 flex-1 overflow-hidden">
               <div className="registry-marquee-track flex w-max items-center">
                 {[0, 1, 2, 3].map((copy) => (
@@ -129,7 +129,7 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
       )}
 
       <header className="border-b border-[#E6DADC] bg-[#FBF9F9]">
-        <div className="mx-auto flex min-h-[96px] w-full max-w-[1120px] items-center justify-between gap-3 px-4 py-4 sm:gap-6 sm:px-8 xl:px-0">
+        <div className="mx-auto flex min-h-[96px] w-full max-w-[1120px] items-center justify-between gap-3 px-6 py-4 sm:gap-6 sm:px-8 lg:px-0">
           <Link
             href="/"
             aria-label="Liturgical Ministry Registry home"
@@ -173,7 +173,7 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
         </div>
 
         {menuOpen && (
-          <nav aria-label="Mobile navigation" className="border-t border-[#E6DADC] px-4 py-3 sm:px-8 lg:hidden">
+          <nav aria-label="Mobile navigation" className="border-t border-[#E6DADC] px-6 py-3 sm:px-8 lg:hidden">
             <div className="mx-auto flex max-w-[1120px] flex-col text-[15px] font-medium uppercase tracking-[0.045em]">
               <Link href="/calendar" aria-current={current === "calendar" ? "page" : undefined} className="border-b border-[#E6DADC] py-4 text-[#0B5C5A] transition-colors hover:text-[#084644] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B5C5A] aria-[current=page]:underline aria-[current=page]:underline-offset-4 motion-reduce:transition-none" onClick={() => setMenuOpen(false)}>Annual Calendar</Link>
               <Link href="/how-it-works" className="border-b border-[#E6DADC] py-4 text-[#0B5C5A] transition-colors hover:text-[#084644]" onClick={() => setMenuOpen(false)}>
