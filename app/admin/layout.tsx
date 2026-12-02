@@ -28,7 +28,7 @@ import { ebGaramond, inter } from "@/app/fonts";
 
 const NAV_ITEMS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/calendar", label: "ANNUAL CALENDAR", icon: CalendarDots },
+  { href: "/admin/calendar", label: "CALENDAR", icon: CalendarDots },
   { href: "/admin/verification", label: "MEMBER MANAGEMENT", icon: ShieldCheck },
   { href: "/admin/members", label: "RECORD MANAGEMENT", icon: Users },
   { href: "/admin/certificates", label: "CERTIFICATE MANAGEMENT", icon: FileBadge },
