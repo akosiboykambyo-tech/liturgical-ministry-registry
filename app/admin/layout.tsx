@@ -23,6 +23,7 @@ const NAV_GROUPS = [
     { href: "/admin/renewal-batches", label: "Renewal Batches", icon: CalendarDots },
     { href: "/admin/renewal-reviews", label: "Renewal Review Queue", icon: ShieldCheck },
   ] },
+  { name: "Liturgy", items: [{ href: "/admin/ordo", label: "Ordo Management (Preview)", icon: CalendarDots }] },
   { name: "Documents", items: [{ href: "/admin/certificates", label: "Certificate Templates", icon: FileBadge }] },
   { name: "Governance", items: [
     { href: "/admin/audit", label: "Audit Trail", icon: ScrollText },
