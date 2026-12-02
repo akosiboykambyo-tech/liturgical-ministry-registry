@@ -7,7 +7,7 @@ import { Menu, X } from "@/components/phosphor-icons";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type RegistryHeaderProps = {
-  current?: "home" | "verify";
+  current?: "home" | "verify" | "calendar";
 };
 
 const MARQUEE_SETTING_KEY = "public_marquee";
@@ -129,7 +129,7 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
       )}
 
       <header className="border-b border-[#E6DADC] bg-[#FBF9F9]">
-        <div className="mx-auto flex min-h-[96px] w-full max-w-[1120px] items-center justify-between gap-6 px-6 py-4 sm:px-8 lg:px-0">
+        <div className="mx-auto flex min-h-[96px] w-full max-w-[1120px] items-center justify-between gap-3 px-6 py-4 sm:gap-6 sm:px-8 lg:px-0">
           <Link
             href="/"
             aria-label="Liturgical Ministry Registry home"
@@ -141,11 +141,12 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
               width={460}
               height={120}
               priority
-              className="h-auto w-[300px] max-w-[72vw] sm:w-[390px] lg:w-[430px]"
+              className="h-auto w-[300px] max-w-full sm:w-[390px] lg:w-[430px]"
             />
           </Link>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-8 md:flex">
+          <nav aria-label="Primary navigation" className="hidden shrink-0 items-center gap-6 lg:flex">
+            <Link href="/calendar" aria-current={current === "calendar" ? "page" : undefined} className="border-b-2 border-transparent py-2 text-[15px] font-medium uppercase tracking-[0.045em] transition-colors duration-200 text-[#0B5C5A] hover:border-[#0B5C5A] hover:text-[#084644] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5C5A]/30 aria-[current=page]:border-[#0B5C5A] motion-reduce:transition-none">Annual Calendar</Link>
             <Link
               href="/how-it-works"
               className="border-b-2 border-transparent py-2 text-[15px] font-medium uppercase tracking-[0.045em] transition-colors duration-200 text-[#0B5C5A] hover:border-[#0B5C5A] hover:text-[#084644] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5C5A]/30"
@@ -165,15 +166,16 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((value) => !value)}
-            className="grid h-11 w-11 shrink-0 place-items-center md:hidden"
+            className="grid h-11 w-11 shrink-0 place-items-center text-[#0B5C5A] transition-colors hover:text-[#084644] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B5C5A] motion-reduce:transition-none lg:hidden"
           >
             {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-7 w-7" />}
           </button>
         </div>
 
         {menuOpen && (
-          <nav aria-label="Mobile navigation" className="border-t border-[#E6DADC] px-6 py-3 md:hidden">
+          <nav aria-label="Mobile navigation" className="border-t border-[#E6DADC] px-6 py-3 sm:px-8 lg:hidden">
             <div className="mx-auto flex max-w-[1120px] flex-col text-[15px] font-medium uppercase tracking-[0.045em]">
+              <Link href="/calendar" aria-current={current === "calendar" ? "page" : undefined} className="border-b border-[#E6DADC] py-4 text-[#0B5C5A] transition-colors hover:text-[#084644] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B5C5A] aria-[current=page]:underline aria-[current=page]:underline-offset-4 motion-reduce:transition-none" onClick={() => setMenuOpen(false)}>Annual Calendar</Link>
               <Link href="/how-it-works" className="border-b border-[#E6DADC] py-4 text-[#0B5C5A] transition-colors hover:text-[#084644]" onClick={() => setMenuOpen(false)}>
                 How it works
               </Link>

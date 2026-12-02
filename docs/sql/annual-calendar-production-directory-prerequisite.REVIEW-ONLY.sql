@@ -1,0 +1,4 @@
+-- SUPERSEDED. Do not execute this historical candidate.
+-- Use annual-calendar-production-standalone.REVIEW-ONLY.sql instead.
+-- The standalone migration creates the shared registry_parishes and registry_ministries
+-- directories and installs Calendar atomically, without Finance dependencies.
