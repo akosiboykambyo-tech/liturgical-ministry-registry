@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { unstable_cache } from "next/cache";
 import { ebGaramond } from "@/app/fonts";
 import { RegistryHeader } from "@/components/registry-header";
 import { RegistryFooter } from "@/components/registry-footer";
@@ -99,48 +98,82 @@ function inspectPost(id: number, html: string): SourceEntry {
   };
 }
 
-// Cache only the derived diagnostics, never the full article HTML.
-const inspectDay = unstable_cache(async (date: string): Promise<DayResult> => {
-  const url = new URL("/wp-json/wp/v2/posts", ORIGIN);
-  url.search = new URLSearchParams({
-    after: date + "T00:00:00",
-    before: date + "T23:59:59",
-    per_page: "25",
-    order: "asc",
-    orderby: "date",
-    _fields: "id,date,link,content",
-  }).toString();
-  const response = await fetch(url, {
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) throw new Error("Source unavailable");
-  const payload: unknown = await response.json();
-  if (!Array.isArray(payload)) throw new Error("Unexpected source response");
-  const pathPrefix = "/" + date.replace(/-/g, "/") + "/";
-  const posts: SourceEntry[] = [];
-  let unmatched = 0;
-  for (const item of payload) {
-    if (!item || !Number.isSafeInteger(item.id) || item.id <= 0 ||
-      typeof item.link !== "string" || typeof item.content?.rendered !== "string") {
-      unmatched++;
-      continue;
-    }
-    let link: URL;
-    try { link = new URL(item.link); } catch { unmatched++; continue; }
-    if (link.origin !== ORIGIN || !link.pathname.startsWith(pathPrefix) ||
-      item.content.rendered.length > 500000) {
-      unmatched++;
-      continue;
-    }
-    const entry = inspectPost(item.id, item.content.rendered);
-    if (entry.sections.length > 0) posts.push(entry);
-    else unmatched++;
+// Keep the diagnostic uncached so we can distinguish source failures from
+// cache failures. The page never renders or persists full article HTML.
+type Probe = { label: string; status: string; result: DayResult | null };
+
+async function probe(date: string, direct: boolean): Promise<Probe> {
+  const label = direct ? "Known post ID 6249" : "Date-range query";
+  const url = new URL(direct ? "/wp-json/wp/v2/posts/6249" : "/wp-json/wp/v2/posts", ORIGIN);
+  if (!direct) {
+    url.search = new URLSearchParams({
+      after: date + "T00:00:00",
+      before: date + "T23:59:59",
+      per_page: "25",
+      order: "asc",
+      orderby: "date",
+      _fields: "id,date,link,content",
+    }).toString();
   }
-  return { posts, unmatched, truncated: Number(response.headers.get("X-WP-TotalPages") ?? "1") > 1 || payload.length >= 25 };
-}, ["ordo-source-diagnostics-v1"], { revalidate: 3600 });
+  let stage = "network request";
+  try {
+    const response = await fetch(url.toString(), {
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000),
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      const status = "HTTP " + response.status +
+        (response.status >= 300 && response.status < 400 ? " (redirect returned; not followed)" : "");
+      console.warn("[ordo-source-preview]", label, date, status);
+      return { label, status, result: null };
+    }
+    stage = "JSON decoding";
+    const payload: unknown = await response.json();
+    stage = "response shape";
+    if (direct ? !payload || typeof payload !== "object" || Array.isArray(payload) : !Array.isArray(payload)) {
+      console.warn("[ordo-source-preview]", label, date, "Unexpected JSON structure");
+      return { label, status: "HTTP 200; unexpected JSON structure", result: null };
+    }
+    const items: unknown[] = direct ? [payload] : (payload as unknown[]);
+    stage = "reference extraction";
+    const pathPrefix = "/" + date.replace(/-/g, "/") + "/";
+    const posts: SourceEntry[] = [];
+    let unmatched = 0;
+    for (const raw of items) {
+      if (!raw || typeof raw !== "object") { unmatched++; continue; }
+      const item = raw as { id?: unknown; link?: unknown; content?: { rendered?: unknown } };
+      if (typeof item.id !== "number" || !Number.isSafeInteger(item.id) || item.id <= 0 ||
+        typeof item.link !== "string" || typeof item.content?.rendered !== "string") {
+        unmatched++;
+        continue;
+      }
+      let link: URL;
+      try { link = new URL(item.link); } catch { unmatched++; continue; }
+      if (link.origin !== ORIGIN || !link.pathname.startsWith(pathPrefix) ||
+        item.content.rendered.length > 500000) {
+        unmatched++;
+        continue;
+      }
+      const entry = inspectPost(item.id, item.content.rendered);
+      if (entry.sections.length > 0) posts.push(entry);
+      else unmatched++;
+    }
+    const status = "HTTP " + response.status + "; " + items.length + " returned; " + posts.length + " recognized";
+    console.info("[ordo-source-preview]", label, date, status);
+    return { label, status, result: { posts, unmatched, truncated: !direct && (Number(response.headers.get("X-WP-TotalPages") ?? "1") > 1 || items.length >= 25) } };
+  } catch (error) {
+    const e = error as { name?: unknown; cause?: { code?: unknown } };
+    // Expose only a safe error category and recognized transport codes,
+    // never URLs, headers, response bodies, stack traces or secrets.
+    const name = ["TimeoutError", "AbortError", "TypeError", "SyntaxError"].includes(String(e?.name)) ? String(e.name) : "Error";
+    const code = ["ENOTFOUND", "EAI_AGAIN", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET", "CERT_HAS_EXPIRED", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"].includes(String(e?.cause?.code)) ? " (" + String(e.cause?.code) + ")" : "";
+    const status = stage + " failed: " + name + code;
+    console.warn("[ordo-source-preview]", label, date, status);
+    return { label, status, result: null };
+  }
+}
 
 type Props = { searchParams: Promise<{ date?: string | string[] }> };
 
@@ -150,9 +183,15 @@ export default async function OrdoSourcePreview({ searchParams }: Props) {
   const date = requested ?? defaultDate();
   const valid = validDate(date);
   let result: DayResult | null = null;
-  let failed = false;
-  if (valid) {
-    try { result = await inspectDay(date); } catch { failed = true; }
+  let probes: Probe[] = [];
+  let directFallback = false;
+  if (valid && requested !== undefined) {
+    probes = await Promise.all(date === "2026-12-05" ? [probe(date, false), probe(date, true)] : [probe(date, false)]);
+    result = probes[0].result;
+    if ((!result || result.posts.length === 0) && probes[1]?.result?.posts.length) {
+      result = probes[1].result;
+      directFallback = true;
+    }
   }
 
   return (
@@ -179,7 +218,17 @@ export default async function OrdoSourcePreview({ searchParams }: Props) {
           </form>
           <p className="mt-3 text-sm leading-6 text-[#5F4A4F]">Test window: November 19, 2026–March 28, 2027. Availability is checked per date; gaps are not treated as liturgical absences.</p>
           {!valid && <p role="alert" className="mt-6 border border-[#D2B8BC] bg-white p-4 text-[#890022]">Choose a valid date within the test window.</p>}
-          {failed && <p role="alert" className="mt-6 border border-[#D2B8BC] bg-white p-4">The source could not be checked. Try again later; this does not mean readings are unavailable.</p>}
+          {valid && requested === undefined && <p className="mt-6 text-sm">Choose a date and select Check source to run the diagnostic.</p>}
+          {probes.length > 0 && (
+            <section aria-label="Connection diagnostics" className="mt-6 border border-[#D2B8BC] bg-white p-5">
+              <h2 className="font-semibold">Connection diagnostics</h2>
+              <dl className="mt-3 space-y-3 text-sm">
+                {probes.map((item) => <div key={item.label}><dt className="font-semibold">{item.label}</dt><dd className="mt-1">{item.status}</dd></div>)}
+              </dl>
+              {!result && <p className="mt-3 text-sm">The source could not be checked; this does not establish that readings are unavailable.</p>}
+              {directFallback && <p className="mt-3 text-sm">Showing the known post only. Other entries on this date have not been verified.</p>}
+            </section>
+          )}
           {result && (
             <section aria-labelledby="source-result" className="mt-8">
               <h2 id="source-result" className={ebGaramond.className + " text-[32px]"}>Source results</h2>
@@ -205,7 +254,7 @@ export default async function OrdoSourcePreview({ searchParams }: Props) {
               </div>
             </section>
           )}
-          <p className="mt-10 border-t border-[#E6DADC] pt-5 text-sm leading-6 text-[#5F4A4F]">Design and integration test only. Not for liturgical use. Derived reference diagnostics may be cached for one hour; no Supabase storage or full-text republication has been enabled.</p>
+          <p className="mt-10 border-t border-[#E6DADC] pt-5 text-sm leading-6 text-[#5F4A4F]">Design and integration test only. Not for liturgical use. Diagnostics are uncached during troubleshooting; no Supabase storage or full-text republication has been enabled.</p>
         </main>
         <RegistryFooter />
       </div>
