@@ -67,3 +67,17 @@ test("CSV scoped parish and diocesan entries reuse directory and reject unknown 
  assert.equal(result.events[1].status,"draft");
  assert.equal(c.csvToInputs([headers,["Formation","Meeting","2027-01-02","true","parish","Unknown","","host",""]],[],parishes).errors.length,1);
 });
+
+test("calendar search matches words across activity fields in any order",()=>{
+ const fields=["Diocesan Formation Workshop","San Roque Cathedral Parish","Assembly"];
+ assert.equal(c.matchesCalendarSearch("ROQUE workshop",fields),true);
+ assert.equal(c.matchesCalendarSearch("formation   diocesan",fields),true);
+ assert.equal(c.matchesCalendarSearch("missing workshop",fields),false);
+ assert.equal(c.matchesCalendarSearch("   ",fields),true);
+});
+test("calendar search handles punctuation and Unicode without searching omitted fields",()=>{
+ const fields=["Sto. Niño Formation","COWL-DOK",null,undefined];
+ assert.equal(c.matchesCalendarSearch("niño sto.",fields),true);
+ assert.equal(c.matchesCalendarSearch("COWL-DOK",fields),true);
+ assert.equal(c.matchesCalendarSearch("internal secret",fields),false);
+});
