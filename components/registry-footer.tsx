@@ -8,7 +8,7 @@ export function RegistryFooter({
 }) {
   return (
     <footer className="bg-[#FBF9F9] text-[#1E1114]">
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-7 px-4 py-8 sm:px-8 md:flex-row md:items-start md:justify-between xl:px-0">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-7 px-6 py-8 sm:px-8 md:flex-row md:items-start md:justify-between lg:px-0">
         <div>
           <p className={`${ebGaramond.className} text-[18px] font-semibold not-italic leading-6`}>
             Liturgical Ministry Registry
