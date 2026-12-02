@@ -143,7 +143,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
 
   return <PublicMaintenanceGate><div className="min-h-screen bg-[#FBF9F9] text-[#1E1114]">
     <RegistryHeader current="calendar"/>
-    <main id="calendar-content" className="mx-auto w-full max-w-[1120px] px-4 py-10 sm:px-8 sm:py-12 lg:px-8 xl:px-0">
+    <main id="calendar-content" className="mx-auto w-full max-w-[1120px] px-6 py-10 sm:px-8 sm:py-12 lg:px-0">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#890022]">Diocesan Commission on Worship &amp; Liturgy</p>
       <h1 className={ebGaramond.className+" mt-2 text-[44px] font-medium leading-[0.98] tracking-[-0.025em] sm:text-[56px]"}>Annual Calendar</h1>
       <p className="mt-3 max-w-2xl text-[15px] leading-7 text-[#5F4A4F] sm:text-[16px]">Diocesan, commission, ministry and parish activities throughout the year. All times are in Philippine time.</p>
