@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { createClient } from "@supabase/supabase-js";
+import { PublicCalendarFilters } from "@/components/calendar-filter-controls";
 import { RegistryHeader } from "@/components/registry-header";
 import { RegistryFooter } from "@/components/registry-footer";
 import { PublicMaintenanceGate } from "@/components/public-maintenance-gate";
@@ -121,20 +122,18 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   const {events,error}=await loadEvents(year);
   const organizers=Array.from(new Set(events.flatMap(e=>[...(eventLevel(e)==="ministry"?[e.organizer]:[]),...e.ministries]))).sort((a,b)=>a.localeCompare(b));
   const parishNames=Array.from(new Set(events.flatMap(e=>[...(e.parish?[e.parish]:[]),...(e.parishes??[])]))).sort((a,b)=>a.localeCompare(b));
-  const rawLevel=read("level");
-  const level=ACTIVITY_LEVELS.includes(rawLevel as ActivityLevel)?rawLevel:"";
-  const parish=read("parish").trim().slice(0,250);
-  const parishOptions=parish&&!parishNames.includes(parish)?[...parishNames,parish]:parishNames;
-  // Preserve a selected ministry when navigating to an empty year.
-  const selected=read("ministry").trim().slice(0,250);
-  const options=selected&&!organizers.includes(selected)?[...organizers,selected]:organizers;
+  const readMany=(key:string)=>Array.from(new Set((Array.isArray(query[key])?query[key] as string[]:[read(key)]).map(v=>v.trim().slice(0,250)).filter(Boolean))).slice(0,100);
+  const levels=readMany("level").filter(l=>ACTIVITY_LEVELS.includes(l as ActivityLevel));
+  const parishes=readMany("parish"),ministries=readMany("ministry");
+  const parishOptions=Array.from(new Set([...parishNames,...parishes])).sort((a,b)=>a.localeCompare(b));
+  const options=Array.from(new Set([...organizers,...ministries])).sort((a,b)=>a.localeCompare(b));
   const term=read("q").trim().slice(0,150);
-  const filtered=events.filter(e=>(!level||eventLevel(e)===level)&&(!parish||e.parish===parish||e.parishes?.includes(parish)||e.participation==="diocese")&&(!selected||e.organizer===selected||e.ministries.includes(selected)||e.participation==="diocese")&&(!term||[e.title,e.category,e.organizer,levelLabel(e),e.organizer_body||"",e.venue||"",e.description||"",...e.ministries,...(e.parishes??[])].join(" ").toLowerCase().includes(term.toLowerCase())));
+  const filtered=events.filter(e=>(!levels.length||levels.includes(eventLevel(e)))&&(!parishes.length||parishes.some(p=>e.parish===p||e.parishes?.includes(p))||e.participation==="diocese")&&(!ministries.length||ministries.some(m=>e.organizer===m||e.ministries.includes(m))||e.participation==="diocese")&&(!term||[e.title,e.category,e.organizer,levelLabel(e),e.organizer_body||"",e.venue||"",e.description||"",...e.ministries,...(e.parishes??[])].join(" ").toLowerCase().includes(term.toLowerCase())));
   const inMonth=(m:number)=>{
     const first=year+"-"+pad(m)+"-01",last=year+"-"+pad(m)+"-"+pad(new Date(Date.UTC(year,m,0)).getUTCDate());
     return filtered.filter(e=>manilaDate(e.starts_at)<=last&&endDate(e)>=first);
   };
-  const href:CalendarHref=(next)=>"/calendar?"+new URLSearchParams({year:String(year),month:String(month),view,ministry:selected,level,parish,q:term,...Object.fromEntries(Object.entries(next).map(([k,v])=>[k,String(v)]))});
+  const href:CalendarHref=(next)=>{const p=new URLSearchParams({year:String(year),month:String(month),view,q:term});for(const [key,list] of [["level",levels],["parish",parishes],["ministry",ministries]] as const)for(const v of list)p.append(key,v);for(const [k,v] of Object.entries(next)){p.delete(k);if(String(v))p.set(k,String(v));}return "/calendar?"+p;};
   const shiftMonth=(offset:number)=>{
     const date=new Date(Date.UTC(year,month-1+offset,1)),y=date.getUTCFullYear();
     return y>=2000&&y<=2100?href({year:y,month:date.getUTCMonth()+1}):undefined;
@@ -160,20 +159,12 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
           {["annual","monthly","agenda"].map(v=><Link key={v} href={href({view:v})} aria-current={v===view?"page":undefined} className={(v===view?"bg-[#890022] text-white":"text-[#5F4A4F] hover:bg-[#F3E7EA]")+" inline-flex min-h-11 items-center px-3 text-sm font-medium capitalize sm:px-4 "+focus}>{v}</Link>)}
         </nav>
       </div>
-      <form key={year+"-"+month+"-"+selected+"-"+term+"-"+level+"-"+parish} method="get" action="/calendar" className="mt-4 grid gap-3 border border-[#E6DADC] bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
-        <input type="hidden" name="view" value={view}/>
-        <input type="hidden" name="month" value={month}/>
-        <label className="grid min-w-0 gap-1 text-xs font-medium">Year<input className={field} name="year" type="number" min="2000" max="2100" defaultValue={year} required/></label>
-        <label className="grid min-w-0 gap-1 text-xs font-medium">Activity level<select name="level" defaultValue={level} className={field}><option value="">All activity levels</option>{ACTIVITY_LEVELS.map(l=><option key={l} value={l}>{LEVEL_LABELS[l]}</option>)}</select></label>
-        <label className="grid min-w-0 gap-1 text-xs font-medium">Parish<select name="parish" defaultValue={parish} className={field}><option value="">All parishes</option>{parishOptions.map(p=><option key={p}>{p}</option>)}</select></label>
-        <label className="grid min-w-0 gap-1 text-xs font-medium">Ministry<select name="ministry" defaultValue={selected} className={field}><option value="">All ministries</option>{options.map(m=><option key={m}>{m}</option>)}</select></label>
-        <label className="grid min-w-0 gap-1 text-xs font-medium">Search<input name="q" type="search" maxLength={150} defaultValue={term} placeholder="Find an activity" className={field}/></label>
-        <button type="submit" className={"self-end min-h-11 bg-[#0B5C5A] px-5 py-2 text-sm font-semibold text-white "+focus}>Apply filters</button>
-      </form>
+      <PublicCalendarFilters key={JSON.stringify([year,month,view,levels,parishes,ministries,term])} year={year} month={month} view={view} levels={levels} parishes={parishes} ministries={ministries} term={term} parishOptions={parishOptions} ministryOptions={options}/>
+
       {error?<p role="alert" className={card+" mt-6 p-5"}>The calendar is temporarily unavailable. Please try again later.</p>:<>
         <div className="my-5 flex flex-wrap items-center justify-between gap-2 text-sm text-[#5F4A4F]">
           <p aria-live="polite">{filtered.length} matching {filtered.length===1?"activity":"activities"} in {year}</p>
-          {(selected||term||level||parish)&&<Link href={href({ministry:"",q:"",level:"",parish:""})} className={"text-[#0B5C5A] underline underline-offset-4 "+focus}>Clear filters</Link>}
+          {(ministries.length>0||term||levels.length>0||parishes.length>0)&&<Link href={href({ministry:"",q:"",level:"",parish:""})} className={"text-[#0B5C5A] underline underline-offset-4 "+focus}>Clear filters</Link>}
         </div>
         {view==="annual"&&<>
           <nav aria-label="Jump to month" className="sticky top-0 z-10 mb-5 grid grid-cols-6 gap-px border border-[#E6DADC] bg-[#E6DADC] shadow-[0_8px_16px_-12px_rgba(58,0,16,0.3)] lg:grid-cols-12">
