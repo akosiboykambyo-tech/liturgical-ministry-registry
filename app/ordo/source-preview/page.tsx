@@ -102,8 +102,8 @@ function inspectPost(id: number, html: string): SourceEntry {
 // cache failures. The page never renders or persists full article HTML.
 type Probe = { label: string; status: string; result: DayResult | null };
 
-async function probe(date: string, direct: boolean): Promise<Probe> {
-  const label = direct ? "Known post ID 6249" : "Date-range query";
+async function probe(date: string, direct: boolean, compareUserAgent = false): Promise<Probe> {
+  const label = compareUserAgent ? "Known post ID 6249 — supplied User-Agent" : direct ? "Known post ID 6249 — default User-Agent" : "Date-range query";
   const url = new URL(direct ? "/wp-json/wp/v2/posts/6249" : "/wp-json/wp/v2/posts", ORIGIN);
   if (!direct) {
     url.search = new URLSearchParams({
@@ -121,7 +121,9 @@ async function probe(date: string, direct: boolean): Promise<Probe> {
       cache: "no-store",
       redirect: "manual",
       signal: AbortSignal.timeout(10000),
-      headers: { Accept: "application/json" },
+      headers: compareUserAgent
+        ? { Accept: "application/json", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36" }
+        : { Accept: "application/json" },
     });
     if (!response.ok) {
       const status = "HTTP " + response.status +
@@ -175,7 +177,7 @@ async function probe(date: string, direct: boolean): Promise<Probe> {
   }
 }
 
-type Props = { searchParams: Promise<{ date?: string | string[] }> };
+type Props = { searchParams: Promise<{ date?: string | string[]; compare?: string | string[] }> };
 
 export default async function OrdoSourcePreview({ searchParams }: Props) {
   const query = await searchParams;
@@ -187,6 +189,11 @@ export default async function OrdoSourcePreview({ searchParams }: Props) {
   let directFallback = false;
   if (valid && requested !== undefined) {
     probes = await Promise.all(date === "2026-12-05" ? [probe(date, false), probe(date, true)] : [probe(date, false)]);
+    // Opt-in compatibility check only; do not use this result as an automatic
+    // access workaround or a production content ingestion mechanism.
+    if (date === "2026-12-05" && query.compare === "ua") {
+      probes.push(await probe(date, true, true));
+    }
     result = probes[0].result;
     if ((!result || result.posts.length === 0) && probes[1]?.result?.posts.length) {
       result = probes[1].result;
@@ -219,6 +226,11 @@ export default async function OrdoSourcePreview({ searchParams }: Props) {
           <p className="mt-3 text-sm leading-6 text-[#5F4A4F]">Test window: November 19, 2026–March 28, 2027. Availability is checked per date; gaps are not treated as liturgical absences.</p>
           {!valid && <p role="alert" className="mt-6 border border-[#D2B8BC] bg-white p-4 text-[#890022]">Choose a valid date within the test window.</p>}
           {valid && requested === undefined && <p className="mt-6 text-sm">Choose a date and select Check source to run the diagnostic.</p>}
+          {valid && date === "2026-12-05" && query.compare !== "ua" && (
+            <Link href="/ordo/source-preview?date=2026-12-05&compare=ua" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-[#0B5C5A] underline underline-offset-4">
+              Compare User-Agent headers (known post only)
+            </Link>
+          )}
           {probes.length > 0 && (
             <section aria-label="Connection diagnostics" className="mt-6 border border-[#D2B8BC] bg-white p-5">
               <h2 className="font-semibold">Connection diagnostics</h2>
