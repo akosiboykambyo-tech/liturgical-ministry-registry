@@ -5,17 +5,17 @@ import { PublicCalendarFilters } from "@/components/calendar-filter-controls";
 import { RegistryHeader } from "@/components/registry-header";
 import { RegistryFooter } from "@/components/registry-footer";
 import { PublicMaintenanceGate } from "@/components/public-maintenance-gate";
-import { ChevronLeft, ChevronRight, ExternalLink } from "@/components/phosphor-icons";
+import { ChevronLeft, ChevronRight, ArrowRight } from "@/components/phosphor-icons";
 import { ebGaramond } from "@/app/fonts";
-import { MONTHS, ACTIVITY_LEVELS, LEVEL_LABELS, type ActivityLevel, manilaDate, endDate, eventTime, onDay, type PublicCalendarEvent } from "@/lib/annual-calendar";
+import { PARISHES, MINISTRIES } from "@/lib/constants";
+import { MONTHS, ACTIVITY_LEVELS, LEVEL_LABELS, type ActivityLevel, manilaDate, endDate, eventTime, onDay, matchesCalendarSearch, type PublicCalendarEvent } from "@/lib/annual-calendar";
 
-export const metadata: Metadata = { title: "Annual Calendar", description: "Public schedule of office and liturgical ministry activities." };
+export const metadata: Metadata = { title: "Annual Calendar", description: "Public schedule of diocesan, commission, ministry and parish activities." };
 export const dynamic = "force-dynamic";
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#890022]";
-const field = "min-h-11 min-w-0 w-full rounded-none border border-[#CDBFC3] bg-white px-3 py-2 " + focus;
 // Same surface, border and shadow as the homepage verification member card.
 const card = "border border-[#E6DADC] bg-[#FBF9F9] shadow-[0_12px_24px_-20px_rgba(58,0,16,0.4)]";
-const control = "inline-flex min-h-11 min-w-11 items-center justify-center border border-[#E6DADC] text-[#890022] hover:bg-[#F3E7EA] " + focus;
+const control = "inline-flex min-h-11 min-w-11 items-center justify-center border border-[#E6DADC] bg-white text-[#890022] transition-colors hover:border-[#970E24] hover:bg-[#F3E7EA] motion-reduce:transition-none " + focus;
 const monthLabel = (y: number, m: number) => MONTHS[m - 1] + " " + y;
 const dateLabel = (s: string) => new Intl.DateTimeFormat("en-PH", {timeZone:"UTC",month:"long",day:"numeric",year:"numeric"}).format(new Date(s+"T00:00:00Z"));
 const pad = (n: number) => String(n).padStart(2,"0");
@@ -41,7 +41,7 @@ async function loadEvents(year: number): Promise<{events: PublicCalendarEvent[];
 function NavArrow({href,label,direction}:{href?:string;label:string;direction:"previous"|"next"}) {
   const Icon=direction==="previous"?ChevronLeft:ChevronRight;
   return href?<Link href={href} aria-label={label} className={control}><Icon className="h-4 w-4" aria-hidden="true"/></Link>
-    :<span aria-disabled="true" aria-label={label} className={control+" opacity-40"}><Icon className="h-4 w-4" aria-hidden="true"/></span>;
+    :<span role="link" aria-disabled="true" aria-label={label} className={control+" opacity-40"}><Icon className="h-4 w-4" aria-hidden="true"/></span>;
 }
 
 function DateBlock({event:e,month,year}:{event:PublicCalendarEvent;month:number;year:number}) {
@@ -49,17 +49,17 @@ function DateBlock({event:e,month,year}:{event:PublicCalendarEvent;month:number;
   const start=manilaDate(e.starts_at),end=endDate(e);
   const visibleStart=start<first?first:start,visibleEnd=end>last?last:end;
   const day=visibleStart.slice(8,10),lastDay=visibleEnd.slice(8,10);
-  return <span aria-label={dateLabel(start)+(start!==end?" to "+dateLabel(end):"")} className="inline-flex min-h-10 w-[54px] shrink-0 items-center justify-center bg-[#F3E7EA] px-1.5 py-2 text-center text-sm font-semibold tabular-nums text-[#890022]">
-    {day}{visibleStart!==visibleEnd?"–"+lastDay:""}
+  return <span className="inline-flex min-h-10 w-[54px] shrink-0 items-center justify-center bg-[#F3E7EA] px-1.5 py-2 text-center text-sm font-semibold tabular-nums text-[#890022]">
+    <span aria-hidden="true">{day}{visibleStart!==visibleEnd?"–"+lastDay:""}</span><span className="sr-only">{dateLabel(start)}{start!==end?" to "+dateLabel(end):""}</span>
   </span>;
 }
 
 function MonthCard({year,month,events,href,today}:{year:number;month:number;events:PublicCalendarEvent[];href:CalendarHref;today:string}) {
   const current=today.slice(0,7)===year+"-"+pad(month);
   const link=href({view:"monthly",month});
-  return <section id={monthId(month)} aria-labelledby={monthId(month)+"-title"} className={card+" flex min-w-0 scroll-mt-36 flex-col p-5 sm:scroll-mt-28"}>
+  return <section id={monthId(month)} aria-labelledby={monthId(month)+"-title"} className={card+" flex min-w-0 scroll-mt-44 flex-col p-4 sm:scroll-mt-28 sm:p-5"}>
     <div className="flex items-baseline justify-between gap-2">
-      <h2 id={monthId(month)+"-title"} className={ebGaramond.className+" text-[30px] font-medium leading-none tracking-[-0.02em]"}><Link href={link} className={"hover:text-[#890022] "+focus}>{MONTHS[month-1]}</Link></h2>
+      <h2 id={monthId(month)+"-title"} className={ebGaramond.className+" text-[30px] font-medium leading-none tracking-[-0.02em]"}><Link href={link} className={"text-[#1E1114] transition-colors hover:text-[#084644] hover:underline motion-reduce:transition-none "+focus}>{MONTHS[month-1]}</Link></h2>
       {current&&<span className="text-xs font-medium text-[#890022]">Current month</span>}
     </div>
     <p className="mt-2 border-b border-[#E6DADC] pb-3 text-xs text-[#5F4A4F]">{activityCount(events.length)}</p>
@@ -73,9 +73,9 @@ function MonthCard({year,month,events,href,today}:{year:number;month:number;even
         </div>
       </li>)}
     </ul>:<p className="py-5 text-sm text-[#5F4A4F]">No scheduled activities.</p>}
-    <Link href={link} aria-label={"View "+MONTHS[month-1]+(events.length?" — "+activityCount(events.length):"")} className={"mt-auto flex min-h-11 items-center justify-between gap-2 border-t border-[#E6DADC] pt-3 text-sm font-semibold text-[#0B5C5A] hover:underline "+focus}>
+    <Link href={link} aria-label={"View "+MONTHS[month-1]+(events.length?" — "+activityCount(events.length):"")} className={"mt-auto flex min-h-11 items-center justify-between gap-2 border-t border-[#E6DADC] pt-3 text-sm font-semibold registry-text-link transition-colors motion-reduce:transition-none "+focus}>
       {events.length>3?"View all "+activityCount(events.length):"View month"}
-      <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true"/>
+      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true"/>
     </Link>
   </section>;
 }
@@ -95,17 +95,17 @@ function EventCard({event:e}:{event:PublicCalendarEvent}) {
           <span className="mt-1 block text-xs leading-5 text-[#5F4A4F]">{dateLabel(start)}{end!==start?" – "+dateLabel(end):""} · {eventTime(e)}</span>
           <span className="mt-1 block text-xs leading-5 text-[#5F4A4F]">{e.category} · {levelLabel(e)}{eventLevel(e)!=="commission"?" · "+organizerText(e):""}</span>
         </span>
-        <ChevronRight aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-[#890022] group-open:rotate-90"/>
+        <ChevronRight aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-[#890022] transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none"/>
       </span>
     </summary>
-    <div className="mt-4 space-y-2 border-t border-[#E6DADC] pt-4 text-sm leading-6 text-[#5F4A4F]">
+    <div className="mt-4 space-y-2 break-words border-t border-[#E6DADC] pt-4 text-sm leading-6 text-[#5F4A4F]">
       {e.venue&&<p><strong className="font-medium text-[#1E1114]">Venue:</strong> {e.venue}</p>}
       {e.ministries.length>0&&<p><strong className="font-medium text-[#1E1114]">Participating ministries:</strong> {e.ministries.join(", ")}</p>}
       {e.organizer_body&&eventLevel(e)==="parish"&&<p><strong className="font-medium text-[#1E1114]">Committee:</strong> {e.organizer_body}</p>}
       {e.participation==="diocese"&&<p>Diocese-wide participation</p>}
       {!!e.parishes?.length&&<p><strong className="font-medium text-[#1E1114]">Participating parishes:</strong> {e.parishes.join(", ")}</p>}
       {e.description&&<p className="whitespace-pre-wrap break-words">{e.description}</p>}
-      {!e.venue&&!e.ministries.length&&!e.description&&<p>No additional activity details.</p>}
+      {!e.venue&&!e.ministries.length&&!e.description&&!e.organizer_body&&!e.parishes?.length&&e.participation!=="diocese"&&<p>No additional activity details.</p>}
     </div>
   </details>;
 }
@@ -125,10 +125,10 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   const readMany=(key:string)=>Array.from(new Set((Array.isArray(query[key])?query[key] as string[]:[read(key)]).map(v=>v.trim().slice(0,250)).filter(Boolean))).slice(0,100);
   const levels=readMany("level").filter(l=>ACTIVITY_LEVELS.includes(l as ActivityLevel));
   const parishes=readMany("parish"),ministries=readMany("ministry");
-  const parishOptions=Array.from(new Set([...parishNames,...parishes])).sort((a,b)=>a.localeCompare(b));
-  const options=Array.from(new Set([...organizers,...ministries])).sort((a,b)=>a.localeCompare(b));
+  const parishOptions=Array.from(new Set([...PARISHES,...parishNames,...parishes])).sort((a,b)=>a.localeCompare(b));
+  const options=Array.from(new Set([...MINISTRIES,...organizers,...ministries])).sort((a,b)=>a.localeCompare(b));
   const term=read("q").trim().slice(0,150);
-  const filtered=events.filter(e=>(!levels.length||levels.includes(eventLevel(e)))&&(!parishes.length||parishes.some(p=>e.parish===p||e.parishes?.includes(p))||e.participation==="diocese")&&(!ministries.length||ministries.some(m=>e.organizer===m||e.ministries.includes(m))||e.participation==="diocese")&&(!term||[e.title,e.category,e.organizer,levelLabel(e),e.organizer_body||"",e.venue||"",e.description||"",...e.ministries,...(e.parishes??[])].join(" ").toLowerCase().includes(term.toLowerCase())));
+  const filtered=events.filter(e=>(!levels.length||levels.includes(eventLevel(e)))&&(!parishes.length||parishes.some(p=>e.parish===p||e.parishes?.includes(p))||e.participation==="diocese")&&(!ministries.length||ministries.some(m=>e.organizer===m||e.ministries.includes(m))||e.participation==="diocese")&&matchesCalendarSearch(term,[e.title,e.category,e.organizer,levelLabel(e),e.organizer_body,e.venue,e.description,e.parish,...e.ministries,...(e.parishes??[])]));
   const inMonth=(m:number)=>{
     const first=year+"-"+pad(m)+"-01",last=year+"-"+pad(m)+"-"+pad(new Date(Date.UTC(year,m,0)).getUTCDate());
     return filtered.filter(e=>manilaDate(e.starts_at)<=last&&endDate(e)>=first);
@@ -143,20 +143,20 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
 
   return <PublicMaintenanceGate><div className="min-h-screen bg-[#FBF9F9] text-[#1E1114]">
     <RegistryHeader current="calendar"/>
-    <main className="mx-auto max-w-[1120px] px-4 py-9 sm:px-8 lg:px-8 xl:px-0">
+    <main id="calendar-content" className="mx-auto w-full max-w-[1120px] px-4 py-10 sm:px-8 sm:py-12 lg:px-8 xl:px-0">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#890022]">Diocesan Commission on Worship &amp; Liturgy</p>
-      <h1 className={ebGaramond.className+" mt-2 text-[44px] font-medium leading-none tracking-[-0.025em] sm:text-[56px]"}>Annual Calendar</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#5F4A4F]">Diocesan, commission, ministry and parish activities throughout the year. All times are in Philippine time.</p>
+      <h1 className={ebGaramond.className+" mt-2 text-[44px] font-medium leading-[0.98] tracking-[-0.025em] sm:text-[56px]"}>Annual Calendar</h1>
+      <p className="mt-3 max-w-2xl text-[15px] leading-7 text-[#5F4A4F] sm:text-[16px]">Diocesan, commission, ministry and parish activities throughout the year. All times are in Philippine time.</p>
 
       <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2" aria-label="Calendar year">
           <NavArrow href={year>2000?href({year:year-1}):undefined} label="Previous year" direction="previous"/>
           <span className={ebGaramond.className+" min-w-16 text-center text-3xl font-medium tabular-nums"}>{year}</span>
           <NavArrow href={year<2100?href({year:year+1}):undefined} label="Next year" direction="next"/>
-          <Link href={href({year:currentYear,month:currentMonth})} className={"inline-flex min-h-11 items-center px-2 text-xs font-semibold text-[#890022] underline underline-offset-4 "+focus}>This year</Link>
+          <Link href={href({year:currentYear,month:currentMonth})} className={"inline-flex min-h-11 items-center px-2 text-xs font-semibold registry-text-link underline underline-offset-4 transition-colors motion-reduce:transition-none "+focus}>This year</Link>
         </div>
-        <nav aria-label="Calendar view" className="flex max-w-full border border-[#CDBFC3]">
-          {["annual","monthly","agenda"].map(v=><Link key={v} href={href({view:v})} aria-current={v===view?"page":undefined} className={(v===view?"bg-[#890022] text-white":"text-[#5F4A4F] hover:bg-[#F3E7EA]")+" inline-flex min-h-11 items-center px-3 text-sm font-medium capitalize sm:px-4 "+focus}>{v}</Link>)}
+        <nav aria-label="Calendar view" className="flex w-full max-w-full border border-[#CDBFC3] sm:w-auto">
+          {["annual","monthly","agenda"].map(v=><Link key={v} href={href({view:v})} aria-current={v===view?"page":undefined} className={(v===view?"bg-[#890022] text-white":"text-[#5F4A4F] hover:bg-[#F3E7EA]")+" inline-flex min-h-11 flex-1 items-center justify-center px-3 text-sm font-medium capitalize transition-colors motion-reduce:transition-none sm:flex-none sm:px-4 "+focus}>{v}</Link>)}
         </nav>
       </div>
       <PublicCalendarFilters key={JSON.stringify([year,month,view,levels,parishes,ministries,term])} year={year} month={month} view={view} levels={levels} parishes={parishes} ministries={ministries} term={term} parishOptions={parishOptions} ministryOptions={options}/>
@@ -164,10 +164,10 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
       {error?<p role="alert" className={card+" mt-6 p-5"}>The calendar is temporarily unavailable. Please try again later.</p>:<>
         <div className="my-5 flex flex-wrap items-center justify-between gap-2 text-sm text-[#5F4A4F]">
           <p aria-live="polite">{filtered.length} matching {filtered.length===1?"activity":"activities"} in {year}</p>
-          {(ministries.length>0||term||levels.length>0||parishes.length>0)&&<Link href={href({ministry:"",q:"",level:"",parish:""})} className={"text-[#0B5C5A] underline underline-offset-4 "+focus}>Clear filters</Link>}
+          {(ministries.length>0||term||levels.length>0||parishes.length>0)&&<Link href={href({ministry:"",q:"",level:"",parish:""})} className={"registry-text-link underline underline-offset-4 transition-colors motion-reduce:transition-none "+focus}>Clear filters</Link>}
         </div>
         {view==="annual"&&<>
-          <nav aria-label="Jump to month" className="sticky top-0 z-10 mb-5 grid grid-cols-6 gap-px border border-[#E6DADC] bg-[#E6DADC] shadow-[0_8px_16px_-12px_rgba(58,0,16,0.3)] lg:grid-cols-12">
+          <nav aria-label="Jump to month" className="sticky top-0 z-10 mb-5 grid grid-cols-4 sm:grid-cols-6 gap-px border border-[#E6DADC] bg-[#E6DADC] shadow-[0_8px_16px_-12px_rgba(58,0,16,0.3)] lg:grid-cols-12">
             {MONTHS.map((m,i)=><a key={m} href={"#"+monthId(i+1)} aria-label={"Jump to "+m} className={"flex min-h-11 items-center justify-center bg-[#FBF9F9] px-1 text-xs font-semibold text-[#5F4A4F] hover:bg-[#F3E7EA] hover:text-[#890022] "+focus}>{m.slice(0,3)}</a>)}
           </nav>
           <section aria-label={"Annual overview "+year} className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -175,7 +175,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
           </section>
         </>}
         {view==="monthly"&&<section aria-label={monthLabel(year,month)}>
-          <div className={card+" p-3 sm:p-5"}>
+          <div className={card+" min-w-0 p-2 sm:p-5"}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className={ebGaramond.className+" text-3xl font-medium"}>{monthLabel(year,month)}</h2>
               <div className="flex items-center gap-2">
@@ -183,12 +183,12 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
                 <NavArrow href={shiftMonth(1)} label="Next month" direction="next"/>
               </div>
             </div>
-            <nav aria-label="Choose month" className="mb-4 grid grid-cols-6 gap-1 lg:grid-cols-12">
+            <nav aria-label="Choose month" className="mb-4 grid grid-cols-4 gap-1 sm:grid-cols-6 lg:grid-cols-12">
               {MONTHS.map((m,i)=><Link key={m} href={href({month:i+1})} aria-label={m} aria-current={month===i+1?"date":undefined} className={(month===i+1?"bg-[#890022] text-white":"border border-[#E6DADC] text-[#5F4A4F] hover:bg-[#F3E7EA]")+" flex min-h-11 items-center justify-center text-xs font-semibold "+focus}>{m.slice(0,3)}</Link>)}
             </nav>
             <table className="w-full table-fixed border-separate border-spacing-[2px] text-left">
               <caption className="sr-only">Dates and activities for {monthLabel(year,month)}</caption>
-              <thead><tr>{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><th key={d} scope="col" className="py-2 text-center text-xs font-medium uppercase text-[#5F4A4F]">{d}</th>)}</tr></thead>
+              <thead><tr>{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><th key={d} scope="col" className="py-2 text-center text-[10px] sm:text-xs font-medium uppercase text-[#5F4A4F]">{d}</th>)}</tr></thead>
               <tbody>{Array.from({length:Math.ceil((firstWeekday+days)/7)},(_,row)=><tr key={row}>{Array.from({length:7},(_,col)=>{
                 const day=row*7+col-firstWeekday+1;
                 if(day<1||day>days)return <td key={col} className="p-1"/>;
@@ -196,7 +196,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
                 const list=monthEvents.filter(e=>onDay(e,key));
                 return <td key={col} className={"align-top p-1 sm:p-2 "+(today===key?"border border-[#890022] bg-[#F3E7EA]":"bg-[#F4F0F1]")}>
                   <span aria-current={today===key?"date":undefined} className={"block text-center text-sm font-medium sm:text-left "+(today===key?"text-[#890022]":"text-[#1E1114]")}>{day}</span>
-                  {list.length>0&&<a href={"#date-"+key} aria-label={activityCount(list.length)+" on "+dateLabel(key)} className={"mt-1 block min-h-11 bg-white p-1 text-center text-xs font-medium text-[#890022] sm:text-left "+focus}>
+                  {list.length>0&&<a href={"#date-"+key} aria-label={activityCount(list.length)+" on "+dateLabel(key)} className={"mt-1 block min-h-11 bg-white px-0.5 py-1 text-center text-xs font-medium text-[#890022] hover:bg-[#F3E7EA] sm:text-left "+focus}>
                     <span className="block lg:hidden">{list.length}<span className="sr-only"> activities</span></span>
                     <span className="hidden space-y-1 lg:block" aria-hidden="true">
                       {list.slice(0,2).map(e=><span key={e.id} title={e.title} className={"block truncate border-l-2 px-1 py-1 "+levelStyle[eventLevel(e)]}>{e.status==="cancelled"?"Cancelled: ":""}{e.title}</span>)}
