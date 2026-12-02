@@ -29,7 +29,7 @@ function EventCard({event:e}:{event:PublicCalendarEvent}){
  return <details className="border border-[#E6DADC] bg-white p-4">
   <summary className={"cursor-pointer font-semibold text-[#1E1114] "+focus}>
    {e.title}{e.status==="cancelled"&&<span className="ml-2 text-sm font-medium text-[#890022]">Cancelled</span>}
-   <span className="mt-1 block text-sm font-normal text-[#5F4A4F]">{e.category} · {e.organizer}</span>
+   <span className="mt-1 block text-sm font-normal text-[#5F4A4F]">{dateLabel(start)}{end!==start?" – "+dateLabel(end):""} · {e.category} · {e.organizer}</span>
   </summary>
   <div className="mt-3 space-y-2 text-sm leading-6 text-[#5F4A4F]">
    <p>{dateLabel(start)}{end!==start?" – "+dateLabel(end):""} · {eventTime(e)}</p>
@@ -58,7 +58,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
  const firstWeekday=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate();
  const monthEvents=inMonth(month);
  return <PublicMaintenanceGate><div className="min-h-screen bg-[#FBF9F9] text-[#1E1114]">
- <RegistryHeader/>
+ <RegistryHeader current="calendar"/>
  <main className="mx-auto max-w-[1120px] px-4 py-10 sm:px-8 lg:px-0">
   <p className="text-sm font-semibold uppercase tracking-wider text-[#0B5C5A]">Office and ministries</p>
   <h1 className={ebGaramond.className+" mt-2 text-5xl font-medium leading-tight sm:text-6xl"}>Annual Calendar</h1>
