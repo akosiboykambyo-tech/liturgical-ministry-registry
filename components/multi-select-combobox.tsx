@@ -29,6 +29,9 @@ interface MultiSelectComboboxProps {
   /** Show a short label/abbreviation for each option's badge instead of the full string */
   formatBadge?: (value: string) => string;
   className?: string;
+  disabled?: boolean;
+  ariaLabel?: string;
+  single?: boolean;
 }
 
 export function MultiSelectCombobox({
@@ -40,10 +43,15 @@ export function MultiSelectCombobox({
   emptyText = "No matches found.",
   formatBadge,
   className,
+  disabled = false,
+  ariaLabel,
+  single = false,
 }: MultiSelectComboboxProps) {
   const [open, setOpen] = useState(false);
 
   const toggle = (value: string) => {
+    if (disabled) return;
+    if (single) { onChange([value]); setOpen(false); return; }
     if (selected.includes(value)) {
       onChange(selected.filter((v) => v !== value));
     } else {
@@ -57,16 +65,21 @@ export function MultiSelectCombobox({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <div className="relative min-w-0">
+    <Popover open={open && !disabled} onOpenChange={(next) => { if (!disabled) setOpen(next); }}>
       <PopoverTrigger asChild>
         <Button
+          type="button"
+          disabled={disabled}
           variant="outline"
           role="combobox"
-          aria-expanded={open}
+          aria-label={ariaLabel ?? placeholder}
+          aria-expanded={open && !disabled}
           className={cn(
             "h-auto min-h-[42px] w-full justify-between px-2.5 py-1.5 font-normal hover:bg-background",
             "transition-all duration-150",
             selected.length > 0 && "border-primary/40 ring-1 ring-primary/10",
+            selected.length > 0 && "pr-12",
             className
           )}
         >
@@ -92,21 +105,11 @@ export function MultiSelectCombobox({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {selected.length > 0 && (
-              <button
-                type="button"
-                onClick={clearAll}
-                className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Clear selection"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
             <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
           </div>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[280px] p-0" align="start">
+      <PopoverContent className="w-[min(280px,calc(100vw-2rem))] p-0" align="start">
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList className="max-h-[280px] scrollbar-thin">
@@ -131,7 +134,7 @@ export function MultiSelectCombobox({
                     >
                       {isSelected && <Check className="h-3 w-3" />}
                     </div>
-                    <span className="truncate text-sm">{option}</span>
+                    <span className="min-w-0 break-words text-sm">{option}</span>
                   </CommandItem>
                 );
               })}
@@ -143,6 +146,7 @@ export function MultiSelectCombobox({
                 {selected.length} selected
               </span>
               <button
+                type="button"
                 onClick={() => onChange([])}
                 className="text-xs font-medium text-primary hover:underline"
               >
@@ -153,5 +157,7 @@ export function MultiSelectCombobox({
         </Command>
       </PopoverContent>
     </Popover>
+    {selected.length > 0 && <button type="button" disabled={disabled} onClick={clearAll} aria-label={"Clear "+(ariaLabel ?? placeholder)} className="absolute right-7 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"><X className="h-3.5 w-3.5" aria-hidden="true"/></button>}
+    </div>
   );
 }
