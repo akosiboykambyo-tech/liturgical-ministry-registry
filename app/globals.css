@@ -109,7 +109,7 @@
   html {
     /* Reserve consistent width for classic vertical scrollbars to prevent page shifts. */
     scrollbar-gutter: stable;
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     scroll-padding-top: 1.5rem;
   }
 
@@ -168,16 +168,13 @@
  */
 @media (prefers-reduced-motion: no-preference) {
   .public-page-motion {
-    animation: publicPageEnter 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
-    transform-origin: center top;
-    transition:
-      opacity 140ms ease,
-      transform 180ms cubic-bezier(0.4, 0, 1, 1);
+    animation: publicPageEnter 240ms ease-out;
+    transition: opacity 140ms ease;
   }
 
   html[data-route-pending="true"] .public-page-motion {
-    opacity: 0.94;
-    transform: translateY(3px);
+    animation: none;
+    opacity: 0.96;
   }
 
   .public-page-motion a[href],
@@ -213,12 +210,10 @@
 
   @keyframes publicPageEnter {
     from {
-      opacity: 0;
-      transform: translateY(8px);
+      opacity: 0.98;
     }
     to {
       opacity: 1;
-      transform: translateY(0);
     }
   }
 }
@@ -491,20 +486,17 @@ body.member-certificate-print-mode .member-certificate-print-target ~ * {
    Visible enough to feel polished, still restrained.
    ------------------------------------------------------------ */
 @media (prefers-reduced-motion: no-preference) {
-  .public-page-motion [data-motion-reveal="true"] {
-    opacity: 0;
-    transform: translateY(14px);
-    transition:
-      opacity 620ms cubic-bezier(0.16, 1, 0.3, 1),
-      transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
-    transition-delay: var(--motion-delay, 0ms);
-    will-change: opacity, transform;
+  /* Never hide unread or not-yet-observed content. */
+  .public-page-motion [data-motion-entered="true"] {
+    animation: publicSectionEnter 240ms ease-out;
   }
-
-  .public-page-motion [data-motion-reveal="true"][data-motion-visible="true"] {
-    opacity: 1;
-    transform: translateY(0);
-    will-change: auto;
+  .public-page-motion [data-motion-entered="true"]:focus-within,
+  .public-page-motion:focus-within {
+    animation: none;
+  }
+  @keyframes publicSectionEnter {
+    from { opacity: 0.98; }
+    to { opacity: 1; }
   }
 
   .public-page-motion main a[href]:not([class*="rounded-full"]),
@@ -536,7 +528,6 @@ body.member-certificate-print-mode .member-certificate-print-target ~ * {
     transform: translateY(0) scale(0.985);
   }
 
-  .public-page-motion article,
   .public-page-motion [data-motion-card="true"] {
     transition:
       transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -545,7 +536,6 @@ body.member-certificate-print-mode .member-certificate-print-target ~ * {
       background-color 220ms ease;
   }
 
-  .public-page-motion article:hover,
   .public-page-motion [data-motion-card="true"]:hover {
     transform: translateY(-2px);
   }
@@ -579,18 +569,23 @@ body.member-certificate-print-mode .member-certificate-print-target ~ * {
     transform: translateY(-1px);
   }
 
-  .public-page-motion [role="dialog"] > div {
-    animation: publicDialogIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
+}
 
-  @keyframes publicDialogIn {
-    from {
-      opacity: 0;
-      transform: translateY(10px) scale(0.992);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
+/* The record dialog is portaled outside the route wrapper. */
+@media (prefers-reduced-motion: no-preference) {
+  .public-record-overlay[data-state="open"] { animation: recordOverlayIn 200ms ease-out; }
+  .public-record-overlay[data-state="closed"] { animation: recordOverlayOut 200ms ease-in; }
+  .public-record-dialog[data-state="open"] { animation: recordDialogIn 200ms ease-out; }
+  .public-record-dialog[data-state="closed"] { animation: recordDialogOut 200ms ease-in; }
+  @keyframes recordOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes recordOverlayOut { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes recordDialogIn { from { transform: translateY(12px); } to { transform: none; } }
+  @keyframes recordDialogOut { from { transform: none; } to { transform: translateY(12px); } }
+}
+@media print {
+  .public-page-motion, .public-page-motion [data-motion-entered="true"] {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
   }
 }
