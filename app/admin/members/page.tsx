@@ -10,6 +10,7 @@ import { CenteredAdminLoader } from "@/components/admin-centered-loader";
 import { StatusBadge } from "@/components/status-badge";
 import { MemberDetailDrawer } from "@/components/member-detail-drawer";
 import { BulkCertificateDialog } from "@/components/member-bulk-certificate-dialog";
+import type { BulkCertificateMember } from "@/lib/certificate-batch";
 import { BatchLetterAttachmentDialog } from "@/components/batch-letter-attachment-dialog";
 import {
   MINISTRIES,
@@ -478,6 +479,21 @@ export default function MembersListPage() {
     },
     [supabase]
   );
+
+  // Bulk certificates need only the fields printed or checked for validity.
+  // Keep URL/query size bounded and avoid fetching unrelated notes and documents.
+  const fetchBulkCertificateMembers = useCallback(async (ids: string[]): Promise<BulkCertificateMember[]> => {
+    const rows: BulkCertificateMember[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await supabase.from("members")
+        .select("id,uid,first_name,last_name,parish,ministries,member_ministries(id,member_id,ministry,status,expiration_date)")
+        .in("id", ids.slice(i, i + 100));
+      if (error) throw new Error(error.message);
+      rows.push(...((data ?? []) as unknown as BulkCertificateMember[]));
+    }
+    const order = new Map(ids.map((id, i) => [id, i]));
+    return rows.sort((a,b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  }, [supabase]);
 
   // --- Selection logic ---
   const pageMemberIds = members.map((m) => m.id);
@@ -1239,7 +1255,7 @@ export default function MembersListPage() {
         onOpenChange={setCertificateBatchOpen}
         selectedMemberIds={Array.from(selected)}
         selectedMinistries={filters.ministry}
-        loadMembers={fetchMembersByIds}
+        loadMembers={fetchBulkCertificateMembers}
       />
 
       {/* Printable Report Modal */}

@@ -15,6 +15,7 @@ import {
 import {
   buildBulkCertificatePlan,
   certificatePlanFingerprint,
+  certificateBatchParts,
   MAX_BULK_CERTIFICATES,
   type BulkCertificateMember,
   type BulkCertificatePlan,
@@ -66,9 +67,10 @@ async function loadCertificateDesign(): Promise<CertificateDesignSnapshot> {
   if (layoutResult.error) throw new Error("Unable to load certificate signature layouts: " + layoutResult.error.message);
 
   const templates = templatesResult.data ?? [];
-  const chosen = templates.find((row) => Boolean(row.is_default)) ?? templates[0];
+  const defaults = templates.filter((row) => Boolean(row.is_default));
+  const chosen = defaults.length === 1 ? defaults[0] : null;
   if (!chosen) {
-    throw new Error("No saved Certificate Studio template is available. Set up the default certificate template before bulk printing.");
+    throw new Error("Exactly one saved default certificate template is required. Check Certificate Studio before bulk printing.");
   }
 
   const stored = chosen.value as Partial<CertificateTemplateSettings>;
@@ -86,8 +88,7 @@ async function loadCertificateDesign(): Promise<CertificateDesignSnapshot> {
     layoutResult.data ?? []
   );
 
-  // renderCertificate currently falls back to a default background when its
-  // image fetch fails. Prevent that silent replacement in bulk printing.
+  // Preflight the configured background before displaying the reviewed plan.
   if (settings.template_url) {
     const background = await fetch(settings.template_url);
     if (!background.ok) {
@@ -106,10 +107,9 @@ function designFingerprint(design: CertificateDesignSnapshot) {
   return JSON.stringify([design.key, design.settings, design.signatories]);
 }
 
-function currentDateFilename() {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return "cowl-dok-certificates-" + now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + ".pdf";
+function currentDateFilename(part: number, total: number, runDate: string) {
+  const suffix = total > 1 ? "-part-" + String(part + 1).padStart(3, "0") + "-of-" + String(total).padStart(3, "0") : "";
+  return "cowl-dok-certificates-" + runDate + suffix + ".pdf";
 }
 
 export function BulkCertificateDialog({
@@ -121,6 +121,9 @@ export function BulkCertificateDialog({
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const [completedParts, setCompletedParts] = useState(0);
+  const [invalidated, setInvalidated] = useState(false);
+  const [runDate, setRunDate] = useState("");
 
   // The parent passes freshly allocated arrays each render; use a stable key
   // so that unrelated toolbar changes cannot reset a pending preflight.
@@ -135,6 +138,9 @@ export function BulkCertificateDialog({
       setPreview(null);
       setError("");
       setProgress(0);
+      setCompletedParts(0);
+      setInvalidated(false);
+      setRunDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
       try {
         if (selectedMemberIds.length === 0) throw new Error("Select at least one member before printing.");
         if (selectedMinistries.length === 0) throw new Error("Select a ministry filter to define which certificates to print.");
@@ -169,7 +175,7 @@ export function BulkCertificateDialog({
   }, [open, membersKey, ministriesKey, loadMembers, reload]);
 
   const handleGenerate = async () => {
-    if (!preview || generating || loading) return;
+    if (!preview || generating || loading || invalidated) return;
     setGenerating(true);
     setProgress(0);
     setError("");
@@ -189,21 +195,25 @@ export function BulkCertificateDialog({
       const freshDesignFingerprint = designFingerprint(freshDesign);
 
       if (freshFingerprint !== preview.planFingerprint || freshDesignFingerprint !== preview.designFingerprint) {
+        if (completedParts > 0) {
+          setInvalidated(true);
+          throw new Error("The records or design changed after an earlier part was downloaded. No remaining part will be generated from this stale plan. Close and review a new selection; keep track of files already downloaded.");
+        }
         setPreview({
           plan: freshPlan, planFingerprint: freshFingerprint,
           design: freshDesign, designFingerprint: freshDesignFingerprint,
         });
         throw new Error("The member records or certificate design changed since preview. Review the updated batch, then generate again.");
       }
-      if (freshPlan.eligible.length < 1 || freshPlan.eligible.length > MAX_BULK_CERTIFICATES) {
-        throw new Error("Select 1–" + MAX_BULK_CERTIFICATES + " eligible ministry certificates per PDF.");
-      }
+      const parts = certificateBatchParts(freshPlan.eligible);
+      const part = parts[completedParts];
+      if (!part?.length) throw new Error("No remaining eligible certificates to print.");
 
       // The administrative print path, like the existing member drawer,
       // renders documents without allocating public issuance/reprint counters.
       const { downloadCertificateBatchAsPdf } = await import("@/lib/certificate");
       await downloadCertificateBatchAsPdf(
-        freshPlan.eligible.map(({ member, assignment }) => ({
+        part.map(({ member, assignment }) => ({
           firstName: member.first_name,
           lastName: member.last_name,
           parish: member.parish,
@@ -215,10 +225,10 @@ export function BulkCertificateDialog({
         })),
         freshDesign.settings,
         freshDesign.signatories,
-        currentDateFilename(),
+        currentDateFilename(completedParts, parts.length, runDate),
         (completed) => setProgress(completed)
       );
-      onOpenChange(false);
+      setCompletedParts(current => current + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to generate the certificate PDF.");
     } finally {
@@ -228,7 +238,14 @@ export function BulkCertificateDialog({
 
   const eligible = preview?.plan.eligible ?? [];
   const excluded = preview?.plan.excluded ?? [];
-  const tooMany = eligible.length > MAX_BULK_CERTIFICATES;
+  const parts = certificateBatchParts(eligible);
+  const currentPart = parts[completedParts];
+  const finished = parts.length > 0 && completedParts === parts.length;
+  const obsoleteSlots = preview?.design.settings.elements.filter(element =>
+    element.type === "signatory" && element.visible !== false &&
+    element.signatory_id !== "__dynamic_ministry_signatory__" &&
+    !preview.design.signatories.some(signatory => signatory.id === element.signatory_id && signatory.is_active)
+  ).length ?? 0;
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!generating) onOpenChange(next); }}>
@@ -239,7 +256,7 @@ export function BulkCertificateDialog({
             Print Certificates
           </DialogTitle>
           <DialogDescription className="text-sm leading-6 text-[#5F4A4F]">
-            One print-ready PDF, one page per eligible ministry assignment matching the current ministry filter. No other ministry will be printed.
+            One page per eligible ministry assignment matching the current ministry filter. Large selections are split into print-ready PDFs of up to 100 pages.
           </DialogDescription>
         </DialogHeader>
 
@@ -280,12 +297,18 @@ export function BulkCertificateDialog({
               </div>
             </div>
 
-            {tooMany && (
-              <div role="alert" className="flex items-start gap-2 border-l-[3px] border-[#7A4E00] bg-[#FAF5E9] px-4 py-3 text-sm text-[#7A4E00]">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0"/>
-                To protect print quality and browser memory, each PDF is limited to {MAX_BULK_CERTIFICATES} certificates. Select fewer members or ministries and try again.
+            {obsoleteSlots > 0 && (
+              <div role="note" className="border-l-4 border-[#7A4E00] bg-[#FAF5E9] px-4 py-3 text-sm text-[#7A4E00]">
+                {obsoleteSlots} obsolete, unassigned or inactive signatory slot(s) in the saved design will remain blank, as in existing certificate previews. Review Certificate Studio if you expect those slots to contain signatures. Active ministry signing artwork is still required.
               </div>
             )}
+            {parts.length > 1 && (
+              <div role="status" className="border-l-[3px] border-[#890022] bg-[#F8F1F3] px-4 py-3 text-sm text-[#52212F]">
+                {parts.length} PDFs · up to {MAX_BULK_CERTIFICATES} pages each. Download each numbered part in order; records are rechecked before each file.
+                <p className="mt-1 font-semibold">{completedParts} of {parts.length} parts generated.</p>
+              </div>
+            )}
+            {finished && <p role="status" className="border border-[#C5D9D2] bg-[#F3F9F7] px-4 py-3 text-sm text-[#145C51]">All {parts.length} PDF part(s) generated. Confirm your downloads before closing.</p>}
             <section className="border border-[#E6DADC] bg-white">
               <div className="border-b border-[#E6DADC] px-4 py-3">
                 <h3 className="text-sm font-semibold text-[#1E1114]">Certificates ready to print</h3>
@@ -321,7 +344,7 @@ export function BulkCertificateDialog({
         )}
 
         {error && <p role="alert" className="border-l-4 border-[#B00020] bg-[#FBEFEF] px-4 py-3 text-sm text-[#B00020]">{error}</p>}
-        {generating && <p role="status" className="flex items-center gap-2 text-sm text-[#5F4A4F]"><Loader2 className="h-4 w-4 animate-spin"/>Rendering certificate {progress} of {eligible.length}…</p>}
+        {generating && <p role="status" className="flex items-center gap-2 text-sm text-[#5F4A4F]"><Loader2 className="h-4 w-4 animate-spin"/>Rendering certificate {progress} of {currentPart?.length ?? 0} in part {completedParts + 1} of {parts.length}…</p>}
 
         <p className="text-xs leading-5 text-[#5F4A4F]">
           The PDF uses the saved Certificate Studio design, signatories and paper orientation. This administrative print export does not approve members, alter validity, or allocate public certificate download numbers.
@@ -339,11 +362,11 @@ export function BulkCertificateDialog({
             </button>
           )}
           <button type="button"
-            disabled={loading || generating || !preview || eligible.length === 0 || tooMany}
+            disabled={loading || generating || !preview || !currentPart || invalidated}
             onClick={() => void handleGenerate()}
             className="inline-flex min-h-10 items-center justify-center gap-2 bg-[#890022] px-4 py-2 text-sm font-semibold text-white hover:bg-[#70001B] disabled:cursor-not-allowed disabled:opacity-50">
             {generating ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>}
-            {generating ? "Preparing PDF…" : "Generate Print-Ready PDF"}
+            {generating ? "Preparing PDF…" : parts.length > 1 ? `Generate part ${Math.min(completedParts + 1, parts.length)} of ${parts.length}` : "Generate Print-Ready PDF"}
           </button>
         </DialogFooter>
       </DialogContent>

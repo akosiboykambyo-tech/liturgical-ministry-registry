@@ -1,6 +1,7 @@
 "use client";
 
 import QRCode from "qrcode";
+import { MAX_BULK_CERTIFICATES } from "@/lib/certificate-batch";
 import type { CertificateElement, CertificateTemplateSettings, Signatory } from "@/lib/types";
 import { effectiveSignatureOffset, signatoryLayout, signatureInkBounds, signatureInkPlacement } from "@/lib/signature-layout";
 
@@ -404,7 +405,8 @@ export async function renderCertificate(
   data: CertificateData,
   settings: CertificateTemplateSettings,
   signatories: Signatory[] = [],
-  scale = 1
+  scale = 1,
+  strictArtwork = false
 ): Promise<void> {
   await ensureFontsLoaded(settings);
 
@@ -515,8 +517,8 @@ export async function renderCertificate(
         case "qr": {
           try {
             const qrDataUrl = await QRCode.toDataURL(data.verifyUrl, {
-              width: Math.max(1, Math.round(element.width)),
-              margin: 1,
+              width: Math.max(1, Math.round(element.width * scale)),
+              margin: 4,
               color: {
                 dark: "#0f172a",
                 light: "#ffffff",
@@ -526,7 +528,7 @@ export async function renderCertificate(
             const qrImage = await loadImage(qrDataUrl);
 
             if (!qrImage) {
-              break;
+              throw new Error("Certificate QR code could not be rendered.");
             }
 
             ctx.fillStyle = "#ffffff";
@@ -537,6 +539,7 @@ export async function renderCertificate(
               element.height + 8
             );
 
+            ctx.imageSmoothingEnabled = false;
             ctx.drawImage(
               qrImage,
               -element.width / 2,
@@ -545,7 +548,7 @@ export async function renderCertificate(
               element.height
             );
           } catch {
-            // QR generation failed; leave the element blank.
+            if (strictArtwork) throw new Error("Certificate QR code could not be rendered. Export stopped.");
           }
 
           break;
@@ -555,6 +558,7 @@ export async function renderCertificate(
           if (element.image_url) {
             const image = await loadImage(element.image_url);
 
+            if (!image && strictArtwork) throw new Error("Certificate image could not be loaded. Export stopped.");
             if (image) {
               ctx.drawImage(
                 image,
@@ -573,7 +577,16 @@ export async function renderCertificate(
           const signatory = resolveCertificateSignatory(
             element.signatory_id, signatories, selectedMinistry
           );
-          if (!signatory) break;
+          if (!signatory) {
+            // Existing deleted/unassigned/inactive fixed anchors intentionally render
+            // nothing. The bulk preview explicitly lists these legacy slots.
+            // An intended dynamic ministry slot must resolve exactly once.
+            const anchor = signatories.find(item => item.id === element.signatory_id);
+            const expectsDynamic = element.signatory_id === DYNAMIC_SIGNATORY_SLOT ||
+              (anchor?.is_active && anchor.display_type === "dynamic");
+            if (strictArtwork && expectsDynamic) throw new Error("A visible certificate signatory is missing, inactive, or ambiguous for the selected ministry. Check Certificate Studio.");
+            break;
+          }
 
           const width = Math.max(1, element.width - 16);
           const height = Math.max(1, element.height - 8);
@@ -601,6 +614,7 @@ export async function renderCertificate(
 
           if (signatory.signature_url) {
             const signature = await loadImage(signatory.signature_url);
+            if (!signature && strictArtwork) throw new Error("Certificate signature image could not be loaded. Export stopped.");
             if (signature?.naturalWidth && signature.naturalHeight) {
               const crop = signatureInkBounds(signature);
               const ink = signatureInkPlacement(
@@ -684,8 +698,8 @@ export async function downloadCertificateBatchAsPdf(
   filename: string,
   onProgress?: (completed: number, total: number) => void
 ): Promise<void> {
-  if (certificates.length === 0 || certificates.length > 100) {
-    throw new Error("Select between 1 and 100 eligible ministry certificates per PDF.");
+  if (certificates.length === 0 || certificates.length > MAX_BULK_CERTIFICATES) {
+    throw new Error("Select between 1 and " + MAX_BULK_CERTIFICATES + " eligible ministry certificates per PDF.");
   }
 
   const { jsPDF } = await import("jspdf");
@@ -695,12 +709,23 @@ export async function downloadCertificateBatchAsPdf(
 
   // Sequential rendering reuses a single canvas rather than retaining a canvas
   // per member. A failed render aborts without saving an incomplete PDF.
-  for (let index = 0; index < certificates.length; index++) {
-    await renderCertificate(canvas, certificates[index], settings, signatories, scale);
-    if (index > 0) pdf.addPage(paperSize, orientation);
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.96), "JPEG", x, y, width, height);
-    onProgress?.(index + 1, certificates.length);
-  }
+  try {
+    for (let index = 0; index < certificates.length; index++) {
+      await renderCertificate(canvas, certificates[index], settings, signatories, scale, true);
+      const jpeg = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Certificate image encoding failed.")), "image/jpeg", 0.96);
+      });
+      if (index > 0) pdf.addPage(paperSize, orientation);
+      // Binary JPEG avoids a large base64 string per rendered page.
+      pdf.addImage(new Uint8Array(await jpeg.arrayBuffer()), "JPEG", x, y, width, height, "certificate-" + index);
+      onProgress?.(index + 1, certificates.length);
+      // Yield to the browser so progress can paint between expensive pages.
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+    }
 
-  pdf.save(filename.replace(/\.(png|jpg|jpeg)$/i, ".pdf"));
+    pdf.save(filename.replace(/\.(png|jpg|jpeg)$/i, ".pdf"));
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
