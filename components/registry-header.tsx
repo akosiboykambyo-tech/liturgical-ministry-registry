@@ -47,6 +47,7 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
   });
   const [dismissed, setDismissed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [marqueePaused, setMarqueePaused] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,7 +105,7 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
         <div className="bg-[#3A0010] text-white">
           <div className="mx-auto flex min-h-[44px] w-full max-w-[1120px] items-center gap-5 px-6 py-2 sm:px-8 lg:px-0">
             <div className="min-w-0 flex-1 overflow-hidden">
-              <div className="registry-marquee-track flex w-max items-center">
+              <div className="registry-marquee-track flex w-max items-center" data-paused={marqueePaused}>
                 {[0, 1, 2, 3].map((copy) => (
                   <p
                     key={copy}
@@ -116,6 +117,14 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
                 ))}
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setMarqueePaused(value => !value)}
+              aria-label={marqueePaused ? "Resume announcement" : "Pause announcement"}
+              className="registry-marquee-pause shrink-0 min-h-10 px-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            >
+              {marqueePaused ? "Resume" : "Pause"}
+            </button>
             <button
               type="button"
               onClick={dismissNotice}
@@ -191,6 +200,9 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
           will-change: transform;
         }
 
+        .registry-marquee-track[data-paused="true"] {
+          animation-play-state: paused;
+        }
         @keyframes registry-marquee-scroll {
           to {
             transform: translateX(-25%);
@@ -198,12 +210,18 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
         }
 
         @media (prefers-reduced-motion: reduce) {
+          .registry-marquee-pause { display: none; }
           .registry-marquee-track {
             width: auto;
             animation: none;
             will-change: auto;
           }
 
+          .registry-marquee-track p:not([aria-hidden="true"]) {
+            flex-shrink: 1;
+            white-space: normal;
+            padding-right: 0;
+          }
           .registry-marquee-track p[aria-hidden="true"] {
             display: none;
           }

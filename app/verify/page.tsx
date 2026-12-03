@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -118,12 +118,8 @@ function VerifyPage() {
   const [showAllParishes, setShowAllParishes] = useState(false);
 
   const [detailsMounted, setDetailsMounted] = useState(false);
-  const [detailsVisible, setDetailsVisible] = useState(false);
   const [correctionMode, setCorrectionMode] = useState(false);
-  const [detailContentVisible, setDetailContentVisible] = useState(true);
-
-  const detailsCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const detailContentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const detailOpenerRef = useRef<HTMLElement | null>(null);
   const certRef = useRef<CertificateDesignHandle>(null);
 
   useEffect(() => {
@@ -242,72 +238,16 @@ function VerifyPage() {
     filteredResults[activeResultIndex] ?? filteredResults[0] ?? null;
 
   const switchDetailContent = useCallback((nextCorrectionMode: boolean) => {
-    setDetailContentVisible(false);
-
-    if (detailContentTimerRef.current) {
-      clearTimeout(detailContentTimerRef.current);
-    }
-
-    detailContentTimerRef.current = setTimeout(() => {
-      setCorrectionMode(nextCorrectionMode);
-      requestAnimationFrame(() => setDetailContentVisible(true));
-      detailContentTimerRef.current = null;
-    }, 140);
+    setCorrectionMode(nextCorrectionMode);
   }, []);
 
   const openDetails = useCallback(() => {
+    detailOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setCorrectionMode(false);
-    setDetailContentVisible(true);
-
-    if (detailsCloseTimerRef.current) {
-      clearTimeout(detailsCloseTimerRef.current);
-    }
-
     setDetailsMounted(true);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => setDetailsVisible(true));
-    });
   }, []);
 
-  const closeDetails = useCallback(() => {
-    setDetailsVisible(false);
-
-    if (detailsCloseTimerRef.current) {
-      clearTimeout(detailsCloseTimerRef.current);
-    }
-
-    detailsCloseTimerRef.current = setTimeout(() => {
-      setDetailsMounted(false);
-      setCorrectionMode(false);
-      setDetailContentVisible(true);
-      detailsCloseTimerRef.current = null;
-    }, 200);
-  }, []);
-
-  useEffect(() => {
-    if (!detailsMounted) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeDetails();
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [closeDetails, detailsMounted]);
-
-  useEffect(() => {
-    return () => {
-      if (detailsCloseTimerRef.current) clearTimeout(detailsCloseTimerRef.current);
-      if (detailContentTimerRef.current) clearTimeout(detailContentTimerRef.current);
-    };
-  }, []);
+  const closeDetails = useCallback(() => setDetailsMounted(false), []);
 
   useEffect(() => {
     setDownloadCount(0);
@@ -820,38 +760,27 @@ function VerifyPage() {
 
       {!printParam && <RegistryFooter />}
 
-      {detailsMounted &&
-        activeMember &&
-        recordStatus &&
-        createPortal(
-          <div
-            className={[
-              "fixed inset-0 z-[5000] flex bg-black/60 transition-opacity duration-200 md:items-center md:justify-center md:p-6",
-              detailsVisible ? "opacity-100" : "opacity-0",
-            ].join(" ")}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="record-title"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) closeDetails();
-            }}
-          >
-            <div
-              className={[
-                "mt-auto flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[14px] bg-white transition-transform duration-200 md:mt-0 md:max-w-[760px] md:rounded-[12px]",
-                detailsVisible
-                  ? "translate-y-0"
-                  : "translate-y-5 md:translate-y-3",
-              ].join(" ")}
-            >
+      {activeMember && recordStatus && (
+        <Dialog.Root open={detailsMounted} onOpenChange={setDetailsMounted}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="public-record-overlay fixed inset-0 z-[5000] flex bg-black/60 md:items-center md:justify-center md:p-6">
+              <Dialog.Content
+                className="public-record-dialog mt-auto flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[14px] bg-white md:mt-0 md:max-w-[760px] md:rounded-[12px]"
+                aria-describedby={undefined}
+                aria-modal="true"
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  const opener = detailOpenerRef.current;
+                  if (opener?.isConnected) opener.focus({ preventScroll: true });
+                }}
+              >
               <div className="flex items-start justify-between gap-5 px-6 pb-5 pt-6 sm:px-8 sm:pt-7">
                 <div className="min-w-0">
-                  <h2
-                    id="record-title"
+                  <Dialog.Title
                     className={`${ebGaramond.className} text-[36px] font-medium leading-none tracking-[-0.02em] sm:text-[44px]`}
                   >
                     {activeMember.first_name} {activeMember.last_name}
-                  </h2>
+                  </Dialog.Title>
                   <p className="mt-3 text-[16px] font-semibold leading-6">
                     {activeMember.parish}
                     {searchedByUid && (
@@ -873,14 +802,7 @@ function VerifyPage() {
                 </button>
               </div>
 
-              <div
-                className={[
-                  "overflow-y-auto transition-[opacity,transform] duration-150",
-                  detailContentVisible
-                    ? "translate-y-0 opacity-100"
-                    : "translate-y-2 opacity-0",
-                ].join(" ")}
-              >
+              <div className="overflow-y-auto">
                 {correctionMode ? (
                   <div className="px-5 pb-6 sm:px-8">
                     <NameCorrectionForm
@@ -1024,10 +946,11 @@ function VerifyPage() {
                   </>
                 )}
               </div>
-            </div>
-          </div>,
-          document.body
-        )}
+              </Dialog.Content>
+            </Dialog.Overlay>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
     </div>
   );
 }

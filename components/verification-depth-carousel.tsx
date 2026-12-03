@@ -138,10 +138,16 @@ export function VerificationDepthCarousel({
 
       tweenRef.current?.kill();
 
+      if (!animate || reducedMotionRef.current) {
+        positionRef.current = index;
+        layout(index);
+        if (index !== activeRef.current) notify(index);
+        return;
+      }
       const proxy = { position: positionRef.current };
       tweenRef.current = gsap.to(proxy, {
         position: index,
-        duration: animate && !reducedMotionRef.current ? 0.46 : 0,
+        duration: 0.46,
         ease: "power3.out",
         onUpdate: () => {
           positionRef.current = proxy.position;
@@ -176,10 +182,19 @@ export function VerificationDepthCarousel({
   }, []);
 
   useEffect(() => {
-    reducedMotionRef.current = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-  }, []);
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      reducedMotionRef.current = media.matches;
+      if (media.matches) {
+        tweenRef.current?.kill();
+        positionRef.current = activeRef.current;
+        layout(activeRef.current);
+      }
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [layout]);
 
   useEffect(() => {
     cardRefs.current = cardRefs.current.slice(0, count);

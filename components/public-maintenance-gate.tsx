@@ -99,7 +99,11 @@ export function PublicMaintenanceGate({ children }: { children: ReactNode }) {
   }, []);
 
   if (!setting) {
-    return <div className="min-h-screen bg-[#FBF9F9]" />;
+    return (
+      <div role="status" className="flex min-h-screen items-center justify-center bg-[#FBF9F9] px-6 text-center text-[#5F4A4F]">
+        Checking registry availability…
+      </div>
+    );
   }
 
   if (!setting.enabled) return <>{children}</>;
