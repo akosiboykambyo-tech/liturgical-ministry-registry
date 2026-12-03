@@ -60,6 +60,8 @@ def main():
         changed=compare_catalog(json.loads(args.catalog_result.read_text()),baseline)
     paths=[i["path"] for i in contract["ordered_review_inputs"]]+[contract["inventory"],
         "docs/sql/annual-validity-operational.CANDIDATE.sql",
+        "docs/sql/rc1-consolidated-operational.CANDIDATE.sql",
+        "docs/release/2026-12-03-consolidated-operational-candidate.md",
         "docs/release/2026-12-03-annual-operational-tranche.md",
         "docs/release/rc1-gate5-operational-contract.json",
         "docs/release/rc1-gate5-production-catalog-fingerprint.sql",
@@ -75,9 +77,8 @@ def main():
               "catalog_drift":"not checked against fresh source" if changed is None else changed,
               "migration_paths":migrations,"files":[{"path":k,"sha256":digest(v)} for k,v in content.items()],
               "remaining_evidence":[{"id":b["id"],"evidence":b["evidence"],"status":b["status"]} for b in contract["operational_blockers"]]}
-    # Preserve existing fixture guards. The package intentionally contains no
-    # combined runnable migration, credential data or implied sign-off. The
-    # separately guarded annual candidate is included for review only.
+    # Candidate SQL remains guarded and review-only. No credentials,
+    # backup bytes, activation or implied sign-off are included.
     with zipfile.ZipFile(args.out,"x",compression=zipfile.ZIP_DEFLATED) as z:
         for path,blob in content.items():
             z.writestr(path,blob)
