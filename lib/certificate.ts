@@ -1,7 +1,7 @@
 "use client";
 
 import QRCode from "qrcode";
-import type { CertificateTemplateSettings, Signatory } from "@/lib/types";
+import type { CertificateElement, CertificateTemplateSettings, Signatory } from "@/lib/types";
 import { effectiveSignatureOffset, signatoryLayout, signatureInkBounds, signatureInkPlacement } from "@/lib/signature-layout";
 
 export interface CertificateData {
@@ -49,7 +49,7 @@ export function resolveCertificateSignatory(
 
 
 /** Wait for the stylesheets' actual font faces before measuring or exporting text. */
-async function ensureFontsLoaded(settings: CertificateTemplateSettings): Promise<void> {
+export async function ensureFontsLoaded(settings: CertificateTemplateSettings): Promise<void> {
   if (typeof document === "undefined" || !document.fonts) return;
   for (const font of [
     { url: settings.recipient_font_url, name: settings.recipient_font_name, role: "recipient" },
@@ -258,7 +258,7 @@ function drawAdaptiveMemberName(
   const singleLineFloor = Math.max(minSize, initialSize * 0.72);
   for (let size = initialSize; size >= singleLineFloor; size -= 0.5) {
     ctx.font = fontFor(size);
-    if (ctx.measureText(value).width <= maxWidth) {
+    if (ctx.measureText(value).width <= maxWidth && lineHeightFor(size) <= maxHeight) {
       ctx.textAlign = alignment === "justify" ? "center" : alignment;
       const x = alignment === "left" ? -maxWidth / 2 : alignment === "right" ? maxWidth / 2 : 0;
       ctx.fillText(value, x, 0);
@@ -271,7 +271,7 @@ function drawAdaptiveMemberName(
     ctx.font = fontFor(size);
     const lines = wrapLines(value);
     const maxLines = Math.min(3, Math.floor(maxHeight / lineHeightFor(size)));
-    if (maxLines < 1 || lines.length > maxLines) continue;
+    if (maxLines < 1 || lines.length > maxLines || lines.some(line => ctx.measureText(line).width > maxWidth)) continue;
     const lineHeight = lineHeightFor(size);
     const startY = -((lines.length - 1) * lineHeight) / 2;
     ctx.textAlign = alignment === "justify" ? "center" : alignment;
@@ -282,16 +282,75 @@ function drawAdaptiveMemberName(
     return;
   }
 
-  // Extreme fallback: minimum font size, limited to the available three-line area.
-  ctx.font = fontFor(minSize);
-  const lines = wrapLines(value).slice(0, Math.max(1, Math.min(3, Math.floor(maxHeight / lineHeightFor(minSize)) )));
-  const lineHeight = lineHeightFor(minSize);
-  const startY = -((lines.length - 1) * lineHeight) / 2;
-  ctx.textAlign = alignment === "justify" ? "center" : alignment;
-  for (let index = 0; index < lines.length; index++) {
-    const x = alignment === "left" ? -maxWidth / 2 : alignment === "right" ? maxWidth / 2 : 0;
-    ctx.fillText(lines[index], x, startY + index * lineHeight);
-  }
+  // A certificate must never silently omit part of a recipient's legal name.
+  throw new Error("Recipient name does not fit the template. Increase the name element width or height.");
+
+}
+
+
+/** The draggable designer and export share the identical recipient layout. */
+function drawRecipientName(ctx: CanvasRenderingContext2D, value: string, element: CertificateElement, settings: CertificateTemplateSettings) {
+  const textCase = element.text_case ?? settings.recipient_text_case ?? "normal";
+  drawAdaptiveMemberName(
+    ctx, textCase === "uppercase" ? value.toLocaleUpperCase() : value,
+    element.width, element.height, element.text_align ?? "center",
+    element.font_family || settings.recipient_font_family || settings.font_family || "Georgia, serif",
+    element.font_size ?? settings.recipient_font_size ?? 14,
+    element.font_weight ?? settings.recipient_font_weight ?? "normal",
+    element.font_style ?? "normal", element.color || settings.recipient_font_color || "#0f172a",
+    textCase === "small-caps" ? "small-caps" : "normal"
+  );
+}
+
+export async function renderRecipientNamePreview(canvas: HTMLCanvasElement, value: string, element: CertificateElement, settings: CertificateTemplateSettings) {
+  await ensureFontsLoaded(settings);
+  const scale = 2;
+  canvas.width = Math.max(1, Math.round(element.width * scale));
+  canvas.height = Math.max(1, Math.round(element.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Recipient name preview is unavailable.");
+  ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
+  drawRecipientName(ctx, value, element, settings);
+}
+
+export function getCertificatePageGeometry(settings: CertificateTemplateSettings) {
+  const paperSize = settings.paper_size === "letter" ? "letter" : "a4";
+  const orientation = settings.orientation === "landscape" ? "landscape" : "portrait";
+  const portraitWidth = paperSize === "a4" ? 210 : 215.9;
+  const portraitHeight = paperSize === "a4" ? 297 : 279.4;
+  const pageW = orientation === "portrait" ? portraitWidth : portraitHeight;
+  const pageH = orientation === "portrait" ? portraitHeight : portraitWidth;
+  const canvasW = settings.canvas_width || 600;
+  const canvasH = settings.canvas_height || 850;
+  const ratio = Math.min(pageW / canvasW, pageH / canvasH);
+  const width = canvasW * ratio, height = canvasH * ratio;
+  return { paperSize, orientation, pageW, pageH, width, height,
+    x: (pageW - width) / 2, y: (pageH - height) / 2,
+    scale: ratio / 25.4 * 300 };
+}
+
+/** Use the selected physical page, not a hard-coded Letter portrait sheet. */
+export async function printCertificateCanvas(printWindow: Window, canvas: HTMLCanvasElement, settings: CertificateTemplateSettings, title: string) {
+  const { pageW, pageH } = getCertificatePageGeometry(settings);
+  const doc = printWindow.document;
+  doc.open();
+  doc.write("<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>");
+  doc.close();
+  doc.title = title;
+  const style = doc.createElement("style");
+  style.textContent = `@page { size: ${pageW}mm ${pageH}mm; margin: 0; }
+    html,body { width: ${pageW}mm; height: ${pageH}mm; margin: 0; padding: 0; background: white; overflow: hidden; }
+    body { display: flex; align-items: center; justify-content: center; height: calc(${pageH}mm - 0.5px); }
+    img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }`;
+  doc.head.appendChild(style);
+  const image = doc.createElement("img");
+  image.alt = "Official certificate";
+  image.src = canvas.toDataURL("image/png");
+  doc.body.appendChild(image);
+  await image.decode();
+  printWindow.focus();
+  printWindow.print();
 }
 
 
@@ -435,20 +494,8 @@ export async function renderCertificate(
             ctx.textBaseline = "middle";
             ctx.textAlign = alignment as CanvasTextAlign;
 
-if (element.type === "member_name") {
-              drawAdaptiveMemberName(
-                ctx,
-                textCase === "uppercase" ? value.toLocaleUpperCase() : value,
-                element.width,
-                element.height,
-                alignment,
-                fontFamily,
-                fontSize,
-                fontWeight,
-                fontStyle,
-                element.color || "#0f172a",
-                textCase === "small-caps" ? "small-caps" : "normal"
-              );
+            if (element.type === "member_name") {
+              drawRecipientName(ctx, value, element, settings);
             } else {
               drawWrappedText(
                 ctx,
@@ -583,8 +630,12 @@ if (element.type === "member_name") {
   const templateUrl = settings.template_url;
   if (templateUrl) {
     const image = await loadCertificateImage(templateUrl);
-    if (image) ctx.drawImage(image, 0, 0, canvasW, canvasH);
-    else drawDefaultBackground(ctx, canvasW, canvasH);
+    if (!image) throw new Error("Certificate background could not be loaded. Check storage access.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvasW, canvasH);
+    const ratio = Math.min(canvasW / image.naturalWidth, canvasH / image.naturalHeight);
+    const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
+    ctx.drawImage(image, (canvasW - width) / 2, (canvasH - height) / 2, width, height);
   } else {
     drawDefaultBackground(ctx, canvasW, canvasH);
   }
@@ -609,16 +660,11 @@ export async function downloadCertificateAsPdf(
 ): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const canvas = document.createElement("canvas");
-  const canvasW = settings.canvas_width || 600;
-  const paperSize = settings.paper_size === "letter" ? "letter" : "a4";
-  const orientation = settings.orientation === "landscape" ? "landscape" : "portrait";
-  const pageW = paperSize === "a4" ? (orientation === "portrait" ? 210 : 297) : (orientation === "portrait" ? 215.9 : 279.4);
-  const pageH = paperSize === "a4" ? (orientation === "portrait" ? 297 : 210) : (orientation === "portrait" ? 279.4 : 215.9);
-  const scale = (pageW / 25.4 * 300) / canvasW;
+  const { paperSize, orientation, x, y, width, height, scale } = getCertificatePageGeometry(settings);
   await renderCertificate(canvas, data, settings, signatories, scale);
   const pdf = new jsPDF({ orientation, unit: "mm", format: paperSize, compress: true });
   const imageData = canvas.toDataURL("image/jpeg", 0.96);
-  pdf.addImage(imageData, "JPEG", 0, 0, pageW, pageH);
+  pdf.addImage(imageData, "JPEG", x, y, width, height);
   pdf.save(filename.replace(/\.(png|jpg|jpeg)$/i, ".pdf"));
 }
 
@@ -642,16 +688,7 @@ export async function downloadCertificateBatchAsPdf(
 
   const { jsPDF } = await import("jspdf");
   const canvas = document.createElement("canvas");
-  const canvasW = settings.canvas_width || 600;
-  const paperSize = settings.paper_size === "letter" ? "letter" : "a4";
-  const orientation = settings.orientation === "landscape" ? "landscape" : "portrait";
-  const pageW = paperSize === "a4"
-    ? (orientation === "portrait" ? 210 : 297)
-    : (orientation === "portrait" ? 215.9 : 279.4);
-  const pageH = paperSize === "a4"
-    ? (orientation === "portrait" ? 297 : 210)
-    : (orientation === "portrait" ? 279.4 : 215.9);
-  const scale = (pageW / 25.4 * 300) / canvasW;
+  const { paperSize, orientation, x, y, width, height, scale } = getCertificatePageGeometry(settings);
   const pdf = new jsPDF({ orientation, unit: "mm", format: paperSize, compress: true });
 
   // Sequential rendering reuses a single canvas rather than retaining a canvas
@@ -659,7 +696,7 @@ export async function downloadCertificateBatchAsPdf(
   for (let index = 0; index < certificates.length; index++) {
     await renderCertificate(canvas, certificates[index], settings, signatories, scale);
     if (index > 0) pdf.addPage(paperSize, orientation);
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.96), "JPEG", 0, 0, pageW, pageH);
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.96), "JPEG", x, y, width, height);
     onProgress?.(index + 1, certificates.length);
   }
 

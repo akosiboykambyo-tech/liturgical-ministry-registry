@@ -7,7 +7,7 @@ import {
   AlignLeft,
   AlignRight,
 } from "@/components/phosphor-icons";
-import { DYNAMIC_SIGNATORY_SLOT, resolveCertificateSignatory } from "@/lib/certificate";
+import { DYNAMIC_SIGNATORY_SLOT, resolveCertificateSignatory, renderRecipientNamePreview } from "@/lib/certificate";
 import { FONT_OPTIONS } from "@/lib/constants";
 import { DEFAULT_SIGNATURE_OFFSET, effectiveSignatureOffset } from "@/lib/signature-layout";
 import { SignatoryArtwork } from "@/components/signatory-composition";
@@ -91,6 +91,29 @@ function elementValue(
   }
 }
 
+function RecipientNamePreview({ value, element, settings }: { value: string; element: CertificateElement; settings: CertificateTemplateSettings }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const canvas = document.createElement("canvas");
+    setError(null);
+    void renderRecipientNamePreview(canvas, value, element, settings).then(() => {
+      if (cancelled || !ref.current) return;
+      ref.current.width = canvas.width;
+      ref.current.height = canvas.height;
+      ref.current.getContext("2d")?.drawImage(canvas, 0, 0);
+    }).catch((cause: unknown) => {
+      if (cancelled) return;
+      ref.current?.getContext("2d")?.clearRect(0, 0, ref.current.width, ref.current.height);
+      setError(cause instanceof Error ? cause.message : "Recipient preview failed.");
+    });
+    return () => { cancelled = true; };
+  }, [value, element, settings]);
+  return <><canvas ref={ref} aria-label={value} data-recipient-preview="true" className="pointer-events-none block h-full w-full" />
+    {error && <span role="alert" className="absolute inset-0 overflow-auto bg-white text-xs text-[#890022]">{error}</span>}</>;
+}
+
 export function CertificateEditor({
   settings,
   onChange,
@@ -119,6 +142,7 @@ export function CertificateEditor({
   const activePreviewMinistry = OFFICIAL_MINISTRIES.find(
     (ministry) => ministry === previewMinistry
   ) ?? initialPreviewMinistry;
+  const [previewName, setPreviewName] = useState<string | null>(null);
   const currentPreview = { ...previewMember, ministry: activePreviewMinistry };
 
   const selectedElement = useMemo(
@@ -533,6 +557,14 @@ export function CertificateEditor({
       );
     }
 
+    if (element.type === "member_name") {
+      return <div key={element.id} style={{ ...commonStyle, ...selectionStyle }}
+        onPointerDown={(event) => handlePointerDown(event, element)}
+        onClick={(event) => { event.stopPropagation(); setSelectedId(element.id); }}>
+        <RecipientNamePreview value={previewName ?? elementValue(element, currentPreview)} element={element} settings={settings} />
+      </div>;
+    }
+
     return (
       <div
         key={element.id}
@@ -572,7 +604,7 @@ export function CertificateEditor({
     );
   };
 
-console.log("CERTIFICATE ELEMENTS:", settings.elements);
+
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
@@ -601,7 +633,11 @@ console.log("CERTIFICATE ELEMENTS:", settings.elements);
               <option key={ministry} value={ministry}>{ministry}</option>
             ))}
           </select>
-          <p className="w-full text-[11px] text-muted-foreground">Preview only — does not change saved certificate positions.</p>
+          <label htmlFor="preview-recipient-name" className="text-xs font-medium">Preview recipient name</label>
+          <input id="preview-recipient-name" className="min-h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+            value={previewName ?? `${previewMember.firstName} ${previewMember.lastName}`}
+            onChange={event => setPreviewName(event.target.value)} />
+          <p className="w-full text-[11px] text-muted-foreground">Preview only — does not change saved certificate positions or member records.</p>
         </div>
 
         <div className="mb-3 rounded-md border border-border bg-background p-2">
@@ -686,7 +722,8 @@ console.log("CERTIFICATE ELEMENTS:", settings.elements);
                 backgroundImage: settings.template_url
                   ? `url("${settings.template_url}")`
                   : "linear-gradient(to bottom, #F8F1F3, #F1E8EA)",
-                backgroundSize: "100% 100%",
+                backgroundSize: "contain",
+                backgroundColor: "white",
                 backgroundPosition: "center",
                 backgroundRepeat: "no-repeat",
               }}

@@ -25,6 +25,7 @@ import {
 
 import { ebGaramond } from "@/app/fonts";
 import { CertificateDesign } from "@/components/certificate-design";
+import { getCertificatePageGeometry, printCertificateCanvas } from "@/lib/certificate";
 import { attachSignatureCompositions, SIGNATURE_LAYOUT_KEY_PREFIX } from "@/lib/signature-layout";
 import type { CertificateDesignHandle } from "@/components/certificate-design";
 import { NameCorrectionForm } from "@/components/name-correction-form";
@@ -414,61 +415,13 @@ function VerifyPage() {
         issuanceNumber === 1 ? "" : `-R${issuanceNumber}`;
 
       // Render again with the allocated reprint suffix.
-      const canvas = await certRef.current?.render(suffix);
+      const canvas = await certRef.current?.render(suffix, getCertificatePageGeometry(settings).scale);
 
       if (!canvas) {
         throw new Error("Certificate could not be rendered.");
       }
 
-      const png = canvas.toDataURL("image/png");
-
-      printWindow.document.open();
-      printWindow.document.write(`
-        <!doctype html>
-        <html>
-          <head>
-            <title>Certificate - ${member.uid}</title>
-            <style>
-              @page { size: Letter portrait; margin: 0; }
-              html, body {
-                width: 8.5in;
-                height: 11in;
-                margin: 0;
-                padding: 0;
-                background: white;
-                overflow: hidden;
-              }
-              body {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-              }
-              img {
-                width: 8.5in;
-                height: 11in;
-                object-fit: contain;
-              }
-            </style>
-          </head>
-          <body>
-            <img src="${png}" alt="Official certificate" />
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
-
-      const image = printWindow.document.querySelector("img");
-
-      const print = () => {
-        printWindow.focus();
-        printWindow.print();
-      };
-
-      if (image?.complete) {
-        print();
-      } else if (image) {
-        image.onload = print;
-      }
+      await printCertificateCanvas(printWindow, canvas, settings, `Certificate - ${member.uid}`);
     } catch (error) {
       printWindow.close();
 

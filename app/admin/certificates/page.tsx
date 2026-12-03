@@ -489,6 +489,7 @@ export default function CertificateManagerPage() {
   const suggestedLabel = FONT_OPTIONS.find((font) => font.value === suggestedSecondary)?.label ?? "Inter";
 
   const setTypographyFont = (role: "primary" | "secondary" | "recipient", family: string) => {
+    if (role === "recipient" && settings.recipient_font_url && family === settings.recipient_font_family) return;
     setSettings((current) => {
       const patch = role === "primary" ? { font_family: family }
         : role === "secondary" ? { secondary_font_family: family }
@@ -1061,7 +1062,7 @@ export default function CertificateManagerPage() {
                     <p className="mt-1">
                       Image: {backgroundDimensions?.width} × {backgroundDimensions?.height} px.
                       The background may appear stretched on the certificate and in the PDF.
-                      Replace it with artwork matching the selected paper size and orientation.
+                      Artwork is fitted without stretching; white margins may appear. Replace it with artwork matching the selected paper size and orientation.
                       Your original image will not be cropped or changed automatically.
                     </p>
                   </div>
