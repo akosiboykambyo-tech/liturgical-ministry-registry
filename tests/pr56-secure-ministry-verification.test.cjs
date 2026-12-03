@@ -10,8 +10,9 @@ const actions = read("lib/secure-ministry-verification.ts");
 
 test("secure verification requires an explicit deployment flag", () => {
   assert.match(actions,/NEXT_PUBLIC_SECURE_MINISTRY_VERIFICATION === "enabled"/);
-  assert.match(page,/secureMinistryVerificationEnabled\s*\?\s*<SecureMinistryVerification \/>/);
-  assert.match(page,/<LegacyQuickScanMatrixPage \/>/);
+  assert.match(page,/secureMinistryVerificationEnabled\s*\?\s*<SecureMinistryVerification initialSearch=\{initialSearch\} \/>/);
+  assert.match(page,/Verification is temporarily unavailable/);
+  assert.doesNotMatch(page,/:\s*<LegacyQuickScanMatrixPage/);
 });
 test("secure flow lists pending canonical assignments rather than member-wide status", () => {
   assert.match(secure,/\.from\("member_ministries"\)/);
@@ -26,11 +27,13 @@ test("secure assignment chooser starts with nothing selected", () => {
 });
 test("secure page requires ministry-specific document and exposes record review", () => {
   assert.match(secure,/!assignment\.document_url \|\| !reviewedIds\.has\(assignment\.id\)/);
-  assert.match(secure,/No ministry recommendation letter on file/);
+  assert.match(secure,/Letter required before administrator approval/);
   assert.match(secure,/href=\{\`\/admin\/members\/\$\{active\.member\.id\}\`\}/);
 });
 test("RPC is specific to member and selected ministry IDs with a database-computed date", () => {
-  assert.match(actions,/\.rpc\("registry_verify_ministries_v1", \{/);
+  assert.match(actions,/\.rpc\("registry_verify_ministries_v3", \{/);
+  assert.match(actions,/p_effective_date: effectiveDate/);
+  assert.match(actions,/result.expires_on !== expectedExpiry/);
   assert.match(actions,/p_member_id: memberId/);
   assert.match(actions,/p_membership_ids: membershipIds/);
   assert.match(actions,/p_status: "New"/);
@@ -48,28 +51,34 @@ test("RPC failures fail closed without legacy fallback", () => {
 test("secure screen offers no old bulk approvals or client-side status updates", () => {
   assert.doesNotMatch(secure,/handleMassVerify|handleMassUpload|setOptimisticIds/);
   assert.doesNotMatch(secure,/\.update\(\{\s*status/);
-  assert.match(secure,/Renewals with recommendation letters are handled in the Renewals tab/);
+  assert.match(secure,/Renewals have their own controlled processing workflow/);
 });
 
 test("legacy editing entry points fail closed when secure mode is enabled", () => {
   const verifyActions = read("lib/verify-actions.ts");
   const memberPage = read("app/admin/members/[id]/page.tsx");
   const drawer = read("components/member-detail-drawer.tsx");
-  assert.match(verifyActions, /if \(secureMinistryVerificationEnabled\)/);
-  assert.match(memberPage, /Legacy member editing is locked/);
-  assert.match(drawer, /Direct member and assignment edits are paused/);
-  assert.match(drawer, /Legacy upload also renews the ministry without secure approval/);
-  assert.match(drawer, /Direct document changes are disabled/);
+  assert.match(verifyActions, /Member-wide approval is disabled/);
+  assert.doesNotMatch(verifyActions, /\.from\("members"\)/);
+  assert.match(memberPage, /registryAdminWrite\("save"/);
+  assert.doesNotMatch(memberPage, /const handleUpload =|const handleDeleteDocument =/);
+  assert.match(drawer, /registryAdminWrite\("save"/);
+  assert.match(drawer, /attachRecommendationLetter\(\[selectedMembership.id\]/);
+  assert.match(drawer, /Immutable attachments require a documented correction/);
+  assert.match(drawer, /registryAdminWrite\("detach"/);
 });
 
 test("secure letter attachment uses private immutable Storage then dedicated no-renewal RPC", () => {
-  assert.match(actions,/\.storage\.from\("member-documents"\)/);
-  assert.match(actions,/storage\.upload\(path, file/);
-  assert.match(actions,/upsert: false/);
-  assert.match(actions,/registry_attach_ministry_letter_v1/);
-  assert.match(actions,/p_document_path: path/);
-  assert.doesNotMatch(actions,/storage\.remove\(\[path\]\)/);
-  assert.match(actions,/The uploaded private file was retained/);
+  const attachments=read("lib/registry-letter-attachments.ts");
+  assert.match(actions,/return|await attachRecommendationLetter/);
+  assert.match(actions,/await attachRecommendationLetter\(\[membershipId\], file\)/);
+  assert.match(attachments,/\.from\("member-documents"\)/);
+  assert.match(attachments,/\.upload\(path, file/);
+  assert.match(attachments,/upsert: false/);
+  assert.match(attachments,/registry_attach_ministry_letters_v2/);
+  assert.match(attachments,/p_document_path: path/);
+  assert.doesNotMatch(attachments,/\.remove\(\[path\]\)/);
+  assert.match(attachments,/private upload was retained/);
   assert.match(secure,/No verification or renewal was applied/);
 });
 

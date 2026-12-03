@@ -370,5 +370,50 @@ REVOKE ALL ON FUNCTION public.allocate_certificate_issuance(text,uuid) FROM PUBL
 GRANT EXECUTE ON FUNCTION public.allocate_certificate_issuance(text,uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.process_recommendation_renewal_batch(uuid,text,text,text,date,date,uuid[],text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.process_recommendation_renewal_batch(uuid,text,text,text,date,date,uuid[],text) TO authenticated, service_role;
+CREATE OR REPLACE FUNCTION registry_private.enforce_member_ministry_year_v1()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_check boolean;
+  v_anchor date;
+BEGIN
+  -- Preserve pre-existing exceptions on unrelated metadata updates; validate
+  -- every new row and every actual status/date transition.
+  IF TG_OP = 'INSERT' THEN
+    v_check := true;
+  ELSE
+    v_check := NEW.status IS DISTINCT FROM OLD.status
+      OR NEW.start_date IS DISTINCT FROM OLD.start_date
+      OR NEW.renewal_date IS DISTINCT FROM OLD.renewal_date
+      OR NEW.expiration_date IS DISTINCT FROM OLD.expiration_date;
+  END IF;
+
+  IF NOT v_check OR NEW.status NOT IN ('New','Renewed') THEN
+    RETURN NEW;
+  END IF;
+
+  v_anchor := CASE
+    WHEN NEW.status = 'New' THEN NEW.start_date
+    ELSE NEW.renewal_date
+  END;
+
+  IF v_anchor IS NULL
+    OR v_anchor < DATE '1900-01-01'
+    OR v_anchor > (transaction_timestamp() AT TIME ZONE 'Asia/Manila')::date
+    OR NEW.expiration_date IS NULL
+    OR NEW.expiration_date IS DISTINCT FROM (v_anchor + INTERVAL '1 year')::date
+  THEN
+    RAISE EXCEPTION
+      'Active ministry registration must expire one calendar year after verification or renewal'
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END
+$function$
+;
+REVOKE ALL ON FUNCTION registry_private.enforce_member_ministry_year_v1() FROM PUBLIC, anon, authenticated, service_role;
 NOTIFY pgrst, 'reload schema';
 COMMIT;
