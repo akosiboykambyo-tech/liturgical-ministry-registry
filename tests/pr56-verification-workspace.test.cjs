@@ -13,12 +13,16 @@ const end = importer.indexOf("// RECONCILIATION ACTIONS", begin);
 assert.ok(begin >= 0 && end > begin);
 const registration = importer.slice(begin, end);
 
-test("four tabs share one mounted CSV workspace", () => {
-  for (const name of ["registrations", "renewals", "reviews", "history"]) {
+test("current three views retain one mounted CSV workspace and legacy links", () => {
+  for (const name of ["submissions", "reviews", "history"]) {
     assert.ok(workspace.includes('key: "' + name + '"'));
   }
   assert.match(workspace, /<CsvImportPage\s*\/>/);
   assert.match(workspace, /hidden=\{!showCsv\}/);
+  assert.match(workspace, /requested === "renewals"/);
+  assert.match(workspace, /requested === "registrations"/);
+  assert.match(workspace, /if \(criticalOperation && !fromImport\)/);
+  assert.equal((workspace.match(/<CsvImportPage\s*\/>/g)||[]).length,1);
 });
 test("registration failures restore UI and block uncertain replay", () => {
   assert.match(registration, /catch\s*\(cause\)/);
@@ -28,9 +32,11 @@ test("registration failures restore UI and block uncertain replay", () => {
   assert.match(registration, /Do not retry this CSV/);
 });
 test("batch audit exists before database writes", () => {
-  const idx = registration.indexOf("if (batchError || !batchRecord?.id)");
+  const start = registration.indexOf('("import_begin",');
+  const idx = registration.indexOf("if (!batchRecord.id) throw");
+  assert.ok(start >= 0 && start < idx);
   assert.ok(idx >= 0 && idx < registration.indexOf("importMemberBatch("));
-  assert.match(registration, /finishError/);
+  assert.match(registration, /await registryAdminWrite\("import_finish"/);
   assert.match(registration, /batchResults\.length !== slice\.length/);
 });
 test("import requires explicit acknowledgment of its writes", () => {
@@ -42,7 +48,7 @@ test("duplicate queue is temporary and protected from accidental replacement", (
   assert.match(importer, /beforeunload/);
   assert.match(importer, /only in this browser session/);
   assert.match(registration, /setPendingMerges\(duplicates\)/);
-  assert.match(workspace, /saved duplicate flags/);
+  assert.match(read("app/admin/verification/review-overview.tsx"), /duplicates are still temporary in the active browser session/);
 });
 test("renewal preview and final mutation remain distinct", () => {
   assert.match(importer, /const stageRenewalRoster = async/);
@@ -56,7 +62,10 @@ test("history queries remain separate", () => {
   assert.match(importer, /\.from\("recommendation_renewal_batches"\)/);
 });
 test("member-wide verification remains a separate release gate", () => {
-  assert.match(verify, /\.update\(\{ status: newStatus \}\)/);
+  assert.match(verify, /Member-wide approval is disabled/);
+  assert.match(verify, /status === "New" \|\| status === "Renewed"/);
+  assert.match(verify, /return quickVerifyMember\(memberId, status\)/);
+  assert.doesNotMatch(verify, /\.from\("members"\)|\.update\(/);
 });
 
 test("renewal UI uses shared date-only validity helper and prevents manual overrides", () => {

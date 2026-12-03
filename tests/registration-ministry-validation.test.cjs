@@ -13,7 +13,7 @@ function loadTs(filename) {
   const m = new Module(full, module);
   m.filename = full;
   m.paths = module.paths;
-  m.require = (request) => request === "./constants" ? loadTs("constants.ts") : require(request);
+  m.require = (request) => request === "./constants" ? loadTs("constants.ts") : request === "@/lib/registration-validity" ? loadTs("registration-validity.ts") : require(request);
   m._compile(compiled, full);
   return m.exports;
 }

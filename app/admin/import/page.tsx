@@ -2,6 +2,7 @@
 
 import { normalizeApprovedMinistries } from "@/lib/registration-ministry-validation";
 import { expirationOneYearAfter } from "@/lib/registration-validity";
+import { todayInManila } from "@/lib/registration-validity";
 import { secureMinistryVerificationEnabled } from "@/lib/secure-ministry-verification";
 import { useEffect, useState, useRef, useCallback, useContext } from "react";
 import { CsvImportWorkspaceContext, type CsvImportTab } from "@/lib/verification-workspace-context";
@@ -238,9 +239,9 @@ export default function CsvImportPage() {
   const [renewalProcessing, setRenewalProcessing] = useState(false);
   const [renewalActionError, setRenewalActionError] = useState<string | null>(null);
   const [renewalSelected, setRenewalSelected] = useState<Set<string>>(new Set());
-  const [renewalDate, setRenewalDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [renewalDate, setRenewalDate] = useState(() => todayInManila());
   const [nextRenewalDate, setNextRenewalDate] = useState(() =>
-    getDefaultNextRenewalDate(new Date().toISOString().slice(0, 10))
+    getDefaultNextRenewalDate(todayInManila())
   );
   const [renewalNotes, setRenewalNotes] = useState("");
   const [renewalSuccess, setRenewalSuccess] = useState<{
@@ -653,6 +654,14 @@ export default function CsvImportPage() {
       return;
     }
 
+    if (renewalDate > todayInManila() || renewalDate < "1900-01-01") {
+      setRenewalActionError("Choose a documented renewal date no later than today in Manila.");
+      return;
+    }
+    if (selectedIds.length > 100) {
+      setRenewalActionError("Select no more than 100 ministry assignments per renewal batch.");
+      return;
+    }
     const expectedNextRenewalDate = getDefaultNextRenewalDate(renewalDate);
     if (!expectedNextRenewalDate || nextRenewalDate !== expectedNextRenewalDate) {
       setRenewalActionError(
@@ -712,9 +721,12 @@ export default function CsvImportPage() {
     );
 
     if (renewalError) {
-      await supabase.storage.from("member-documents").remove([storagePath]);
+      // A network/response failure is not proof that the transaction rolled back.
+      // Preserve the private letter; never remove evidence of a possibly committed renewal.
       setRenewalProcessing(false);
-      setRenewalActionError(renewalError.message);
+      setRenewalStaging(null);
+      setRenewalSelected(new Set());
+      setRenewalActionError("Renewal was not confirmed. Check renewal history and the current assignments before retrying. " + renewalError.message);
       return;
     }
 
@@ -1717,6 +1729,8 @@ export default function CsvImportPage() {
                       id="renewal-date"
                       type="date"
                       value={renewalDate}
+                      min="1900-01-01"
+                      max={todayInManila()}
                       disabled={renewalProcessing}
                       onChange={(e) => {
                         setRenewalDate(e.target.value);

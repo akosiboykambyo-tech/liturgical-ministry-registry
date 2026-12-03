@@ -1,0 +1,81 @@
+name: Annual registration validity signed acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/registration-validity.ts"
+      - "lib/verification-public-status.ts"
+      - "lib/constants.ts"
+      - "lib/certificate-batch.ts"
+      - "app/admin/import/**"
+      - "app/api/certificates/**"
+      - "components/member-detail-drawer.tsx"
+      - "docs/sql/annual-validity-enforcement.REVIEW-ONLY.sql"
+      - "tests/qa/**"
+      - "scripts/annual-validity-signed-qa.cjs"
+      - ".github/workflows/annual-validity-qa.yml"
+permissions:
+  contents: read
+jobs:
+  signed-validity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:annual-validity
+      - run: npm run typecheck
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: 2.84.2
+      - name: Start disposable local-only Supabase
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/annual-local"
+          cd "$RUNNER_TEMP/annual-local"
+          supabase init
+          docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 annual-local
+          if ! supabase start --network-id annual-local -x studio,postgres-meta,imgproxy,logflare,vector,edge-runtime,realtime,supavisor > "$RUNNER_TEMP/annual-start.log" 2>&1; then
+            echo 'Local startup failed; raw credential-bearing logs withheld.'
+            exit 1
+          fi
+          supabase status -o env > "$RUNNER_TEMP/annual-env"
+          chmod 600 "$RUNNER_TEMP/annual-env"
+      - name: Load synthetic schema and exact read-only captured routines
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          run_sql() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres "$@"; }
+          test "$(run_sql -Atc "select current_database()||':'||coalesce(to_regclass('public.members')::text,'empty')")" = postgres:empty
+          run_sql -f tests/qa/rc1-live-prodshape-schema.sql
+          run_sql -c "CREATE TABLE registry_private.v2_disposable_fixture(marker text PRIMARY KEY); INSERT INTO registry_private.v2_disposable_fixture VALUES ('synthetic-rc1-v2');"
+          run_sql -f tests/qa/rc1-v2-module-fixture.sql
+          run_sql -f tests/qa/annual-validity-dependent-schema.fixture.sql
+          run_sql -f tests/qa/annual-validity-production-routines.fixture.sql
+          run_sql -f supabase/migrations/202610150001_add_verification_rate_limiting.sql
+          run_sql -c "REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON public.members,public.member_ministries FROM anon,authenticated; NOTIFY pgrst, 'reload schema';"
+      - name: Genuine signed annual validity and actual public route acceptance
+        env:
+          CI: "true"
+        run: VALIDITY_LOCAL_ENV="$RUNNER_TEMP/annual-env" node scripts/annual-validity-signed-qa.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: annual-validity-qa-evidence
+          path: annual-validity-qa-artifacts/
+          if-no-files-found: warn
+      - name: Tear down local stack and ephemeral credentials
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/annual-local" ]; then
+            cd "$RUNNER_TEMP/annual-local"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+          fi
+          rm -f "$RUNNER_TEMP/annual-env" "$RUNNER_TEMP/annual-start.log"
