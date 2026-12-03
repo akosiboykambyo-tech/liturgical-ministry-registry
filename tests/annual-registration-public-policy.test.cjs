@@ -12,6 +12,14 @@ const js = ts.transpileModule(fs.readFileSync(source, "utf8"), {
 const m = new Module(source, module);
 m.filename = source;
 m.paths = module.paths;
+m.require = (name) => {
+  if (name !== "@/lib/registration-validity") return require(name);
+  const helper = path.resolve(__dirname, "../lib/registration-validity.ts");
+  const mod = new Module(helper, module);
+  mod.filename = helper; mod.paths = module.paths;
+  mod._compile(ts.transpileModule(fs.readFileSync(helper,"utf8"), { compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020} }).outputText, helper);
+  return mod.exports;
+};
 m._compile(js, source);
 const policy = m.exports;
 const assignment = (status, expiration_date) => ({ ministry: "Ministry of Lectors and Commentators", status, expiration_date });
@@ -52,3 +60,5 @@ test("Manila date rolls over independently from UTC", () => {
   assert.equal(policy.todayInManila(new Date("2026-11-11T16:00:01Z")), "2026-11-12");
   assert.equal(policy.todayInManila(new Date("2026-11-11T15:59:59Z")), "2026-11-11");
 });
+
+test("unknown status never displays Registered",()=>{const a=assignment("Unexpected", "2099-01-01");assert.equal(policy.isCurrentMembership(a),false);assert.equal(policy.getMembershipPublicStatus(a).kind,"unestablished");});
