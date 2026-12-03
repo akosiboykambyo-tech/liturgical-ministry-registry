@@ -326,7 +326,7 @@ export function getCertificatePageGeometry(settings: CertificateTemplateSettings
   const width = canvasW * ratio, height = canvasH * ratio;
   return { paperSize, orientation, pageW, pageH, width, height,
     x: (pageW - width) / 2, y: (pageH - height) / 2,
-    scale: ratio / 25.4 * 300 };
+    scale: ratio / 25.4 * 300 } as const;
 }
 
 /** Use the selected physical page, not a hard-coded Letter portrait sheet. */

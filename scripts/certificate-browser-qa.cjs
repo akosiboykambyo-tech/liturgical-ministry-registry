@@ -24,6 +24,7 @@ const initial={template_url:null,canvas_width:600,canvas_height:850,paper_size:"
 const rows=new Map([["certificate_template_qa-alpha",{key:"certificate_template_qa-alpha",is_default:true,value:structuredClone(initial)}],["certificate_template_qa-beta",{key:"certificate_template_qa-beta",is_default:false,value:{...structuredClone(initial),recipient_font_size:21,elements:initial.elements.map(e=>({...e,font_size:e.type==="member_name"?21:e.font_size}))}}]]);
 let published=structuredClone(initial), issuance=0, fontAccess="ok", fontRequests=0, uploadRequests=0;
 const results=[];
+const previews=new Map();
 const nameOf = n=>n.replace(/[^a-z0-9]+/gi,"-");
 function checkPdf(file,w,h,tolerance=0.8) {
   const info=execFileSync("pdfinfo",[file],{encoding:"utf8"});
@@ -60,7 +61,7 @@ const paper=[["a4","portrait",210,297],["a4","landscape",297,210],["letter","por
     if(p.startsWith("/storage/v1/object/certificate-templates/")&&method==="POST"){uploadRequests++;return json({Key:p.slice("/storage/v1/object/".length)});}
     if(p==="/rest/v1/signatories")return json([]);
     if(p==="/rest/v1/system_settings"){
-      const key=u.searchParams.get("key");
+      const key=u.searchParams.getAll("key").find(k=>k.startsWith("eq."))??u.searchParams.get("key");
       if(method==="GET"){
         if(key?.startsWith("like.sig_layout"))return json([]);
         if(key==="eq.public_maintenance")return json({value:{enabled:false}});
@@ -105,6 +106,28 @@ const paper=[["a4","portrait",210,297],["a4","landscape",297,210],["letter","por
     return preview.evaluate(c=>{const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let count=0,minX=c.width,minY=c.height,maxX=-1,maxY=-1;for(let i=0;i<d.length;i+=4){if(d[i+3]>128){const k=i/4,x=k%c.width,y=Math.floor(k/c.width);count++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}}return {count,minX,minY,maxX,maxY,w:c.width,h:c.height,data:c.toDataURL()};});
   }
   async function rendered() {for(let i=0;i<40;i++){const a=await ink();if(a.count>30)return a;await page.waitForTimeout(150);}throw Error("Recipient preview did not render");}
+  async function compareRecipientInk(pdfFile, w, h, settings, mode) {
+    const before=previews.get(mode);
+    assert.ok(before,"missing designer evidence "+mode);
+    const png="data:image/png;base64,"+fs.readFileSync(pdfFile.replace(/\.pdf$/,".png")).toString("base64");
+    const e=settings.elements[0];
+    const expected=await page.evaluate(async ({png,before,e,w,h,cw,ch})=>{
+      const image=new Image();image.src=png;await image.decode();
+      const c=document.createElement("canvas");c.width=image.width;c.height=image.height;
+      const ctx=c.getContext("2d");ctx.drawImage(image,0,0);
+      const rgba=ctx.getImageData(0,0,c.width,c.height).data;
+      // The synthetic name is the only blue ink on the certificate.
+      let x0=c.width,y0=c.height,x1=-1,y1=-1,count=0;
+      for(let i=0;i<rgba.length;i+=4){const r=rgba[i],g=rgba[i+1],b=rgba[i+2];if(b>80&&b>r+35&&b>g+30){const k=i/4,x=k%c.width,y=Math.floor(k/c.width);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);count++;}}
+      const ratio=Math.min(w/cw,h/ch),mx=(w-cw*ratio)/2,my=(h-ch*ratio)/2;
+      const actual=[(x0/c.width*w-mx)/ratio-e.x+e.width/2,(y0/c.height*h-my)/ratio-e.y+e.height/2,(x1/c.width*w-mx)/ratio-e.x+e.width/2,(y1/c.height*h-my)/ratio-e.y+e.height/2];
+      const target=[before.minX/before.w*e.width,before.minY/before.h*e.height,before.maxX/before.w*e.width,before.maxY/before.h*e.height];
+      return {actual,target,count};
+    },{png,before,e,w,h,cw:settings.canvas_width,ch:settings.canvas_height});
+    assert.ok(expected.count>100,"blue recipient ink must be present");
+    assert.ok(expected.actual.every((n,i)=>Math.abs(n-expected.target[i])<6),"designer/PDF ink geometry mismatch "+JSON.stringify(expected));
+    return {actual:expected.actual,target:expected.target,pixels:expected.count};
+  }
   async function openRecord(query) {
     await page.goto(base+"/verify?uid="+encodeURIComponent(query));
     await page.getByRole("button",{name:"View record"}).click({timeout:20000});
@@ -127,20 +150,33 @@ const paper=[["a4","portrait",210,297],["a4","landscape",297,210],["letter","por
       await page.getByLabel("Recipient name capitalization").selectOption(mode);
       await page.waitForTimeout(400);
       const a=await rendered();
-      assert.ok(a.minX>=0&&a.minY>=0&&a.maxX<a.w&&a.maxY<a.h);
+      assert.ok(a.minX>0&&a.minY>0&&a.maxX<a.w-1&&a.maxY<a.h-1,"recipient glyphs must fit without clipping");
+      previews.set(mode,a);
       await preview.screenshot({path:path.join(out,"designer-"+mode+".png")});
     }
+    assert.equal(new Set([...previews.values()].map(a=>a.data)).size,3,"case modes must visibly differ");
+    await page.getByLabel("Paper size",{exact:true}).selectOption("letter");
+    await page.getByLabel("Orientation",{exact:true}).selectOption("landscape");
     await page.getByRole("button",{name:"Save Template",exact:true}).click();
     await page.getByText("Template settings saved.").waitFor();
     const saved=rows.get("certificate_template_qa-alpha").value;
     assert.equal(saved.recipient_font_weight,"bold");assert.equal(saved.recipient_font_size,32);assert.equal(saved.recipient_text_case,"small-caps");
+    assert.equal(saved.paper_size,"letter");assert.equal(saved.orientation,"landscape");
+    assert.equal(saved.canvas_width,776);assert.equal(saved.canvas_height,600);
     assert.equal(saved.elements[0].x,300);assert.equal(saved.elements[0].y,200);assert.equal(saved.elements[0].width,260);
     assert.equal(rows.get("certificate_template_qa-beta").value.recipient_font_size,21);
     await admin();
     assert.equal(await page.getByLabel("Recipient name capitalization").inputValue(),"small-caps");
     assert.equal(await page.getByLabel("Recipient font weight").inputValue(),"bold");
     assert.equal(await page.getByLabel("Name size (px)").inputValue(),"32");
+    assert.equal(await page.getByLabel("Paper size",{exact:true}).inputValue(),"letter");
+    assert.equal(await page.getByLabel("Orientation",{exact:true}).inputValue(),"landscape");
     published=structuredClone(saved);
+    await page.getByRole("button",{name:"Edit",exact:true}).last().click();
+    await page.waitForFunction(()=>document.querySelector('input[type=number][min="8"][max="120"]')?.value==="21");
+    assert.equal(await page.getByLabel("Name size (px)").inputValue(),"21");
+    await page.getByRole("button",{name:"Edit",exact:true}).first().click();
+    await page.waitForFunction(()=>document.querySelector('input[type=number][min="8"][max="120"]')?.value==="32");
     await page.screenshot({path:path.join(out,"designer-reopened.png"),fullPage:true});
     return {fontRequests,uploadRequests,storedCoordinates:[saved.elements[0].x,saved.elements[0].y],independentTemplate:true};
   });
@@ -170,6 +206,7 @@ const paper=[["a4","portrait",210,297],["a4","landscape",297,210],["letter","por
       assert.equal(event.suggestedFilename(),"certificate-"+uid+(next===1?"":"-R"+next)+".pdf");
       const filename=path.join(out,paperSize+"-"+orientation+".pdf");await event.saveAs(filename);
       const pdf=checkPdf(filename,w,h);
+      const recipient=await compareRecipientInk(filename,w,h,published,"small-caps");
       const [popup]=await Promise.all([page.waitForEvent("popup"),page.getByRole("button",{name:/Print certificate/}).click()]);
       await popup.waitForFunction(()=>document.documentElement.dataset.qaPrinted==="true",{},{timeout:20000});
       assert.match(await popup.locator("style").textContent(),new RegExp("@page \\{ size: "+w+"mm "+h+"mm"));
@@ -177,7 +214,17 @@ const paper=[["a4","portrait",210,297],["a4","landscape",297,210],["letter","por
       await popup.pdf({path:printPath,preferCSSPageSize:true,printBackground:true});
       const print=checkPdf(printPath,w,h,2);
       await popup.close();assert.equal(issuance,next+1);
-      return {pdf,print,filename:event.suggestedFilename()};
+      return {pdf,print,recipient,filename:event.suggestedFilename()};
+    });
+  }
+  for(const mode of ["normal","uppercase"]){
+    await run("PDF recipient typography "+mode,async()=>{
+      published={...published,recipient_text_case:mode,elements:published.elements.map(e=>e.type==="member_name"?{...e,text_case:mode}:e)};
+      await openRecord(uid);
+      const [event]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:/Download certificate/}).click()]);
+      const filename=path.join(out,"case-"+mode+".pdf");await event.saveAs(filename);
+      checkPdf(filename,279.4,215.9);
+      return await compareRecipientInk(filename,279.4,215.9,published,mode);
     });
   }
   await run("blocked uploaded font does not allocate issuance or export fallback",async()=>{
