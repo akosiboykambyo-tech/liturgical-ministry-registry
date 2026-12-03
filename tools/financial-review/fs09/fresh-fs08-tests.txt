@@ -1,0 +1,116 @@
+waiting for server to start.... done
+server started
+                                                             version                                                             |  current_database   | unix_socket_only 
+---------------------------------------------------------------------------------------------------------------------------------+---------------------+------------------
+ PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit | lmr_fs08_disposable | t
+(1 row)
+
+PASS observer cannot post
+PASS outsider cannot report
+PASS observer cannot cross scope
+PASS direct table read denied
+PASS internal helper execution denied
+PASS cross institution denied
+PASS obligation
+PASS short claim rejected
+PASS exact claim
+PASS collection
+PASS duplicate collection denied
+PASS booklet
+PASS overlapping serial denied
+PASS serial width denied
+PASS unacknowledged stock denied
+PASS custody acknowledgment
+PASS count discrepancy
+PASS held stock denies reservation
+PASS count review
+PASS resolution rejects incorrect stock
+PASS count resolution
+PASS overlapping geometry rejected
+PASS calibration draft
+PASS unapproved calibration denied
+PASS calibration approved
+PASS reserve
+PASS duplicate reservation denied
+PASS receipt
+PASS print without intent denied
+PASS print intent
+PASS uncertain print
+PASS uncertain receipt cannot remit
+PASS independent print recovery
+PASS prepare batch
+PASS duplicate batch allocation denied
+PASS tampered packet denied
+PASS submit
+PASS handover
+PASS unappointed authority denied
+PASS partial acknowledgment document
+PASS partial acknowledgment review
+PASS premature validation document
+PASS premature validation denied
+PASS discrepancy
+PASS COWL response
+PASS remaining acknowledgment document
+PASS remaining acknowledgment
+PASS discrepancy blocks validation
+PASS resolution document
+PASS resolution
+PASS receipt validation
+PASS budget draft
+PASS budget approved
+PASS requisition
+PASS endorsement
+PASS authorization document
+PASS authorization
+PASS release document
+PASS release without receipt denied
+PASS receipt attestation
+PASS actual release
+PASS expense
+PASS overspend denied
+PASS return
+PASS liquidation document
+PASS liquidation
+PASS return ack document
+PASS return acknowledgment
+PASS direct pay document
+PASS direct pay
+PASS closure document
+PASS closure
+{"acknowledged": "500000", "actual": "200000", "budget": "300000", "collected": "500000", "committed": "0", "curia_balance": null, "handed": "500000", "trial": {"1100": "0", "1200": "0", "1300": "0", "1310": "0", "2100": "0", "2300": "0", "3100": "0"}, "validated": "500000"}
+PASS independent report arithmetic
+PASS two-connection revision race
+PASS two-connection identical replay and conflict
+PASS duplicate external reference
+PASS direct journal mutation denied
+PASS balanced wrong accounts rollback at commit
+PASS revoked replay rejected
+PASS period close current day denied
+PASS prior period close
+PASS closed period direct posting rejected
+{"acknowledged": "500000", "actual": "200000", "budget": "300000", "collected": "500000", "committed": "0", "curia_balance": null, "handed": "500000", "trial": {"1100": "0", "1200": "0", "1300": "0", "1310": "0", "2100": "0", "2300": "0", "3100": "0"}, "validated": "500000"}
+PASS post-close report
+PASS five financial contention races with fresh-revision retry and stock holds
+PASS three expenditure contention races with fresh-revision retry
+FINAL REPORT {"acknowledged": "505000", "actual": "270000", "budget": "400000", "collected": "505000", "committed": "0", "curia_balance": null, "handed": "505000", "trial": {"1100": "0", "1200": "0", "1300": "0", "1310": "0", "2100": "0", "2300": "0", "3100": "0"}, "validated": "505000"}
+PASS combined final financial report
+PASS client cannot impersonate owner role
+PASS temporary relation cannot shadow report
+TOTAL SQL CASES PASSED 88
+PASS DENIED A01 unknown command property
+PASS DENIED A02 submission during custody hold
+PASS DENIED A03 validation during custody hold
+PASS DENIED A04 requisition against future-year budget
+PASS DENIED A05 closing request with unresolved funding document
+PASS DENIED A06 reviewer is named external issuer
+PASS DETECTED A07 accepted direct payment document amount changed
+PASS DETECTED A08 validated receipt becomes spoiled
+PASS DETECTED A09 closed-through projection erased
+AUDIT RESULTS [["A01 unknown command property", true], ["A02 submission during custody hold", true], ["A03 validation during custody hold", true], ["A04 requisition against future-year budget", true], ["A05 closing request with unresolved funding document", true], ["A06 reviewer is named external issuer", true], ["A07 accepted direct payment document amount changed", true], ["A08 validated receipt becomes spoiled", true], ["A09 closed-through projection erased", true]]
+AUDIT TOTAL 9 DENIED/DETECTED 9 FAILURES 0
+20|2430000
+t
+20|2430000
+t
+PASS dump/restore journal digest cbe5e2e80af98e549c6817b656692f4ed4d14923656e1008070d086247665f53
+PASS restored report and raw-table denial

@@ -1,0 +1,50 @@
+schema.REVIEW-ONLY.sql: OK
+commands.REVIEW-ONLY.sql: OK
+fixtures.REVIEW-ONLY.sql: OK
+run-disposable.sh: OK
+test.py: OK
+audit.py: OK
+run-audit.sh: OK
+audit-corrected-test-output.txt: OK
+schema.REVIEW-ONLY.sql: OK
+test.py: OK
+run-disposable.sh: OK
+README.md: OK
+ARCHITECTURE.md: OK
+ACCEPTANCE.md: OK
+postgresql-test-output.txt: OK
+inherited-domain-tests.txt: OK
+inherited-manifest-verification.txt: OK
+waiting for server to start.... done
+server started
+                                                             version                                                             |  current_database   | unix_socket_only 
+---------------------------------------------------------------------------------------------------------------------------------+---------------------+------------------
+ PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit | lmr_fs08_disposable | t
+(1 row)
+
+PASS raw FS08 write denied
+PASS raw FS09 write denied
+PASS private bridge helper denied
+PASS untrusted caller denied
+PASS forged assertion denied
+PASS wrong scope denied
+PASS observer cannot post
+PASS self review denied
+PASS stale ledger revision denied
+PASS stale review revision denied
+PASS metadata mismatch rolls back review and ledger
+PASS overauthorization rolls back review and ledger
+PASS atomic signed decision posts actual synthetic direct payment
+PASS exact replay does not duplicate posting
+PASS new key cannot reapply accepted decision
+PASS two independent connections competing for same decision
+PASS session revocation while bridge waits and revoked replay
+PASS remaining reviewer can apply another bound decision
+PASS final normalized ledger reconciles
+PASS final budget reflects exact three applied documents
+PASS legacy grant expires while replay waits on control lock
+PASS raw actor-parameter worker denied
+PASS raw finance table access denied
+PASS bridge audit rows forced RLS
+FS09 BRIDGE TOTAL NAMED CASES PASSED 24
+FINAL ACTUAL|COMMITTED 6000|4000

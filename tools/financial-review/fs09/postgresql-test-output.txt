@@ -1,0 +1,92 @@
+waiting for server to start.... done
+server started
+                                                             version                                                             |  current_database   | unix_socket_only 
+---------------------------------------------------------------------------------------------------------------------------------+---------------------+------------------
+ PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit | lmr_fs09_disposable | t
+(1 row)
+
+PASS signed scoped report succeeds
+PASS wrong scope denied
+PASS other institution denied
+PASS wrong capability denied
+PASS forged signature denied
+PASS wrong issuer denied
+PASS wrong audience denied
+PASS anonymous signed session denied
+PASS anon role denied
+PASS extra JWT-like claim denied
+PASS expired signed assertion denied
+PASS overlong assertion denied
+PASS future issued assertion denied
+PASS session subject mismatch denied
+PASS unknown session denied
+PASS untrusted database caller cannot execute
+PASS gateway cannot read private evidence
+PASS gateway cannot call privileged helper
+PASS gateway cannot assume owner
+PASS all private tables forced RLS
+PASS forced RLS denies accidental raw SELECT grant
+PASS unknown action rejected
+PASS extra property rejected
+PASS wrong boolean type rejected
+PASS exact byte hash persisted
+PASS raw bytes excluded from command log
+PASS nonverified evidence cannot record
+PASS bad digest denied
+PASS verify evidence independently
+PASS same verified evidence cannot verify again
+PASS amount substitution denied
+PASS target substitution denied
+PASS kind substitution denied
+PASS noncanonical centavos denied
+PASS numeric amount denied
+PASS record verified document
+PASS evidence reuse denied
+PASS issuer may not review
+PASS evidence verifier may not decide
+PASS independent acceptance
+PASS accepted cannot cancel
+PASS accepted cannot be decided again
+PASS scope-limited read omits other scopes
+PASS report omits raw bytes and Curia-held balance
+PASS accepted history immutable even owner-role update
+PASS reject pending document
+PASS replacement after rejection
+PASS cancel pending by recorder
+PASS accepted document cannot be replaced
+PASS accepted document correction docket
+PASS prior decision reviewer cannot approve correction
+PASS independent correction review without financial posting
+PASS original amount unchanged after correction review
+PASS issuer not appointed for document kind
+PASS authority rechecked at acceptance
+PASS exact replay unchanged revision
+PASS changed replay rejected
+PASS stale revision rejected
+PASS real custody hold versus validation contention
+PASS real session revocation versus command contention
+PASS real grant revocation versus command contention
+PASS assertion expiry during actual lock wait
+PASS real pending documentary work versus period close
+PASS same-day closing rejected
+PASS Manila midnight boundary deterministic calculation
+PASS digest-only attestation rejected
+PASS verifier cannot attest substituted amount
+PASS verifier cannot attest substituted issuer
+PASS verifier cannot attest substituted reference
+PASS evidence uploader cannot self-verify
+PASS named issuer cannot serve as evidence verifier
+PASS verified binding digest persists
+PASS same bytes under new reference denied
+PASS same reference under new bytes denied
+PASS duplicate signed claim rejected
+PASS noncanonical subject rejected
+PASS disabled principal denied
+PASS expired live session denied
+PASS expired report grant denied
+PASS limited scope cannot revoke unrelated session
+PASS revoked capability rejects exact replay
+PASS institution revision matches immutable command count
+FS09 GROUPS {"concurrency": 10, "evidence": 24, "lifecycle": 15, "security": 33}
+FS09 TOTAL NAMED CASES PASSED 82
+ACTUAL LOCK CONTENTION SCENARIOS 5
