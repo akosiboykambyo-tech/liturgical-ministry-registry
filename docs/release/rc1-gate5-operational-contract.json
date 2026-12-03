@@ -50,6 +50,14 @@
       "purpose": "Dependent privileges; verify integration conflicts before operationalization"
     },
     {
+      "path": "docs/sql/annual-validity-enforcement.REVIEW-ONLY.sql",
+      "purpose": "Inclusive Manila annual validity, exact batch letter and stale-date rejection"
+    },
+    {
+      "path": "docs/sql/rc1-v2-annual-dependency-hardening.REVIEW-ONLY.sql",
+      "purpose": "Restricted annual renewal history privileges and immutable browser evidence paths"
+    },
+    {
       "path": "docs/sql/staff-access-provisioning.REVIEW-ONLY.sql",
       "purpose": "Three-account launch scope and owner-only fixture transfer; not a live grant change"
     }

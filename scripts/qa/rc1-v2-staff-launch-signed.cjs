@@ -228,6 +228,54 @@ async function main(){
  }
  console.log("PASS GATE 3 MODULES: real signed private attachment, no overwrite/delete, v3 backdated verification and renewal, certificate pending denial and service-only issuance, no cross-role history or letter access");
 
+ // Annual validity must hold with the very same transferred Registry/Finance
+ // staff, core write restrictions and signed Storage authorization as above.
+ const boundary=await rpc(a,"registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:{first_name:"AnnualBoundarySynthetic",last_name:"GateFiveProof",parish:"QA parish",ministries:["Mother Butler Guild"],service_year:2026,notes:null}});
+ assert.ok(boundary.ok&&boundary.data.status==="created");
+ const bm=boundary.data.member_id,ba=sql("select id from public.member_ministries where member_id='"+bm+"'");
+ assert.match(ba,/^[a-f0-9-]{36}$/i);
+ const boundaryObject="attachments/"+randomUUID()+".pdf";
+ assert.ifError((await storageFor(a).upload(boundaryObject,bytes,{upsert:false,contentType:"application/pdf"})).error);
+ assert.ok((await rpc(a,"registry_attach_ministry_letters_v2",{p_assignment_ids:[ba],p_document_path:boundaryObject})).ok);
+ const anniversary=sql("select (date '"+today+"'-interval '1 year')::date");
+ const v=await rpc(a,"registry_verify_ministries_v3",{p_member_id:bm,p_membership_ids:[ba],p_status:"New",p_effective_date:anniversary,p_reason:"Synthetic documented annual boundary approval"});
+ assert.ok(v.ok,v.data?.code);assert.equal(v.data.expires_on,today);
+ process.env.VERIFICATION_RATE_LIMIT_SECRET="local-combined-annual-fixture-only";
+ const {POST:issue}=load("app/api/certificates/issue/route.ts");
+ const requestIssue=(uid,id)=>new NextRequest("http://localhost/api/certificates/issue",{method:"POST",headers:{"content-type":"application/json","x-forwarded-for":"127.0.0.1"},body:JSON.stringify({registryId:uid,memberMinistryId:id})});
+ const boundaryIssue=await issue(requestIssue(boundary.data.uid,ba));assert.equal(boundaryIssue.status,200);assert.equal((await boundaryIssue.json()).issuanceNumber,1);
+ assert.equal((await issue(requestIssue(boundary.data.uid,am))).status,422);
+ const batch=randomUUID(),batchPath="batch-renewals/"+batch+"/recommendation-letter.pdf";
+ const args={p_batch_id:batch,p_parish:"QA parish",p_ministry:"Mother Butler Guild",p_document_url:batchPath,p_renewal_date:today,p_next_renewal_date:expiry,p_membership_ids:[ba],p_notes:"Synthetic signed batch renewal"};
+ const historyBefore=sql("select count(*) from public.recommendation_renewal_batches");
+ assert.equal((await rpc(a,"process_recommendation_renewal_batch",args)).data.code,"22023");
+ assert.ifError((await storageFor(a).upload(batchPath,bytes,{upsert:false,contentType:"application/pdf"})).error);
+ const deniedActors=[d,b,c,oldR,oldC,oldU];
+ for(const u of deniedActors){
+  assert.equal((await rpc(u,"process_recommendation_renewal_batch",args)).data.code,"42501");
+  assert.ok((await storageFor(u).download(batchPath)).error);
+ }
+ const wrongDate={...args,p_renewal_date:sql("select date '"+anniversary+"'-1"),p_next_renewal_date:sql("select (date '"+anniversary+"'-1+interval '1 year')::date")};
+ assert.equal((await rpc(a,"process_recommendation_renewal_batch",wrongDate)).data.code,"22023");
+ assert.equal(sql("select count(*) from public.recommendation_renewal_batches"),historyBefore);
+ const renewalResult=await rpc(a,"process_recommendation_renewal_batch",args);assert.ok(renewalResult.ok,renewalResult.data?.code);assert.equal(renewalResult.data,batch);
+ assert.equal(sql("select status||':'||renewal_date::text||':'||expiration_date::text from public.member_ministries where id='"+ba+"'"),"Renewed:"+today+":"+expiry);
+ assert.equal(sql("select count(*) from public.recommendation_renewal_memberships where batch_id='"+batch+"' and member_ministry_id='"+ba+"'"),"1");
+ assert.equal((await rpc(a,"process_recommendation_renewal_batch",args)).data.code,"22023");
+ for(const t of ["recommendation_renewal_batches","recommendation_renewal_memberships"]){
+  const visible=await api("/rest/v1/"+t+"?select=id","GET",undefined,a.token);assert.ok(visible.ok&&visible.data.length>0);
+  for(const u of deniedActors){const r=await api("/rest/v1/"+t+"?select=id","GET",undefined,u.token);assert.ok(r.ok&&r.data.length===0);}
+  for(const token of [a.token,env.SERVICE_ROLE_KEY]){
+   const r=await api("/rest/v1/"+t+"?id=eq."+batch,"DELETE",undefined,token);assert.equal(r.data.code,"42501");
+  }
+ }
+ assert.ok((await storageFor(a).upload(batchPath,Buffer.from("replacement"),{upsert:true,contentType:"application/pdf"})).error);
+ await storageFor(a).remove([batchPath]);
+ const preserved=await storageFor(a).download(batchPath);assert.ifError(preserved.error);assert.equal(digest(Buffer.from(await preserved.data.arrayBuffer())),digest(bytes));
+ const badPath=await storageFor(a).upload("batch-renewals/"+randomUUID()+"/not-a-letter.pdf",bytes,{upsert:false,contentType:"application/pdf"});assert.ok(badPath.error);
+ assert.equal((await issue(requestIssue(boundary.data.uid,ba))).status,200);
+ console.log("PASS INTEGRATED ANNUAL: inclusive boundary via actual issuer, exact signed renewal, former staff denied, history and uploaded bytes preserved");
+
  const browserProof=await require("./rc1-v2-browser-signed.cjs").runBrowserAcceptance({env,sql,roles:{registry:a,cowl:d,curia:b,ordinary:c,formerRegistry:oldR,formerCowl:oldC,formerCuria:oldU}});
  assert.equal(browserProof,true);
  const direct=await api("/rest/v1/v2_launch_staff_appointments","POST",{registry_actor:c.id,cowl_actor:d.id,curia_actor:b.id},a.token);assert.equal(direct.ok,false);

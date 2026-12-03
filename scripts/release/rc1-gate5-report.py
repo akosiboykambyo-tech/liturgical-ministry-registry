@@ -27,7 +27,12 @@ require(set(results) == set(required), "Suite inventory mismatch")
 test_pass = all(results[k]["result"] == "success" for k in required)
 # Hash the exact reviewed inputs, not a fabricated operational migration.
 inputs = contract["ordered_review_inputs"]
-require(len(inputs) == 12 and len({x["path"] for x in inputs}) == 12, "Review input inventory changed")
+require(len(inputs) == 14 and len({x["path"] for x in inputs}) == 14, "Review input inventory changed")
+require([x["path"] for x in inputs][-3:] == [
+    "docs/sql/annual-validity-enforcement.REVIEW-ONLY.sql",
+    "docs/sql/rc1-v2-annual-dependency-hardening.REVIEW-ONLY.sql",
+    "docs/sql/staff-access-provisioning.REVIEW-ONLY.sql",
+], "Annual/staff review input ordering drift")
 inputs = inputs + [{"path": contract["inventory"], "purpose": "Read-only catalog inventory"}]
 manifest = []
 for item in inputs:

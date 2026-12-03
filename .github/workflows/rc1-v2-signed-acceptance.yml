@@ -220,6 +220,15 @@ jobs:
           python3 scripts/qa/rc1-v2-extract-module-rpcs.py "$RUNNER_TEMP/module-rpcs.sql"
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/module-rpcs.sql"
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
+          # Rehearse annual validity on the same hardened, populated staff stack.
+          # Recreate only the dependent history tables and observed policy shapes.
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f tests/qa/annual-validity-dependent-schema.fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f tests/qa/rc1-v2-annual-dependencies.fixture.sql
+          python3 scripts/qa/rc1-v2-extract-annual-renewal.py "$RUNNER_TEMP/annual-renewal-prerequisite.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f "$RUNNER_TEMP/annual-renewal-prerequisite.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f docs/sql/annual-validity-enforcement.REVIEW-ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f docs/sql/rc1-v2-annual-dependency-hardening.REVIEW-ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/migrations/202610150001_add_verification_rate_limiting.sql
           RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" RC1_PLAYWRIGHT_MODULE="$RUNNER_TEMP/rc1-v2-browser-tools/node_modules/playwright" node scripts/qa/rc1-v2-staff-launch-signed.cjs
       - name: Rehearse observed Production policy parity on populated local data
         env:
