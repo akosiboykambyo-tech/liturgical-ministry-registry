@@ -135,7 +135,12 @@ BEGIN
  END IF;
 
  -- Require the existing private object for this exact batch. Upload is not approval.
- IF p_document_url !~ ('^batch-renewals/' || p_batch_id::text || '/recommendation-letter\.(pdf|png|jpg|jpeg|webp)
+ IF p_document_url !~ ('^batch-renewals/' || p_batch_id::text || '/recommendation-letter\.(pdf|png|jpg|jpeg|webp)$')
+    OR NOT EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = 'member-documents' AND name = p_document_url)
+ THEN RAISE EXCEPTION 'Private renewal letter must exist at the exact batch path' USING ERRCODE='22023';
+ END IF;
+
+ v_expires := (p_renewal_date + interval '1 year')::date;
  IF p_next_renewal_date IS DISTINCT FROM v_expires THEN
   RAISE EXCEPTION 'Renewal expires exactly one calendar year after renewal date'
     USING ERRCODE='22023';

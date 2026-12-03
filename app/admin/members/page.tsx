@@ -934,10 +934,7 @@ export default function MembersListPage() {
                 {members.map((m) => {
                   const checked = selected.has(m.id);
                   const memberships = m.member_ministries ?? [];
-                  const today = new Date();
-                  today.setHours(0, 0, 0, 0);
-                  const in30Days = new Date(today);
-                  in30Days.setDate(in30Days.getDate() + 30);
+                  const now = new Date();
 
                   const needsVerification = memberships.some(
                     (membership) => membership.status === "Pending Verification"
@@ -958,9 +955,8 @@ export default function MembersListPage() {
                       : `Ministry recommendation letter missing: ${missingLetterMinistries.join(", ")}`
                     : null;
                   const registrationExpiringSoon = memberships.some((membership) => {
-                    if (!membership.expiration_date) return false;
-                    const expirationDate = new Date(`${membership.expiration_date}T00:00:00`);
-                    return expirationDate >= today && expirationDate <= in30Days;
+                    return (membership.status === "New" || membership.status === "Renewed") &&
+                      getExpirationStatus(membership.expiration_date, now) === "expiring_soon";
                   });
                   return (
                     <tr
