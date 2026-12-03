@@ -31,7 +31,7 @@ if not 170000 <= server_version_num < 180000:
 print(f"Recovery preflight: PostgreSQL server_version_num={server_version_num}",flush=True)
 target="lmr_gate4_restore"
 assert query("postgres","SELECT count(*) FROM pg_database WHERE datname='"+target+"'")=="0"
-tables=["public.members","public.member_ministries","public.audit_logs","public.duplicate_flags","public.import_batches","public.fs_staff_grants","public.certificate_downloads","registry_private.registration_administrators","registry_private.identity_review_cases","registry_private.identity_review_events","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users","auth.identities","storage.buckets","storage.objects"]
+tables=["public.members","public.member_ministries","public.audit_logs","public.duplicate_flags","public.import_batches","public.fs_staff_grants","public.certificate_downloads","public.recommendation_renewal_batches","public.recommendation_renewal_memberships","public.public_reports","public.name_correction_requests","public.system_settings","public.signatories","public.scanned_duplicates","public.renewal_review_items","registry_private.registration_administrators","registry_private.identity_review_cases","registry_private.identity_review_events","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users","auth.identities","storage.buckets","storage.objects"]
 def snapshot(database):
     # Digest row contents in a deterministic order. Never print values or hashes.
     result={}

@@ -229,6 +229,20 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f docs/sql/annual-validity-enforcement.REVIEW-ONLY.sql
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f docs/sql/rc1-v2-annual-dependency-hardening.REVIEW-ONLY.sql
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f supabase/migrations/202610150001_add_verification_rate_limiting.sql
+          # Apply the reviewed dependency tranche on the same disposable stack.
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -f tests/qa/rc1-v2-public-dependencies.fixture.sql
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          s=Path('docs/sql/rc1-v2-dependent-privilege-hardening.REVIEW-ONLY.sql').read_text()
+          assert s.count("'lmr_v2_disposable'")==1
+          (Path(os.environ['RUNNER_TEMP'])/'dependent-local.sql').write_text(s.replace("'lmr_v2_disposable'","'postgres'",1))
+          PY
+          container="$(docker ps --filter name=supabase_db_ --format '{{.Names}}')"
+          [[ "$container" =~ ^supabase_db_[A-Za-z0-9_-]+$ ]]
+          test "$(docker exec -i "$container" psql -X -At -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d postgres -c "select marker from registry_private.v2_disposable_fixture")" = synthetic-rc1-v2
+          docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d postgres < "$RUNNER_TEMP/dependent-local.sql"
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "NOTIFY pgrst, 'reload schema';"
           RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-v2-env" RC1_PLAYWRIGHT_MODULE="$RUNNER_TEMP/rc1-v2-browser-tools/node_modules/playwright" node scripts/qa/rc1-v2-staff-launch-signed.cjs
       - name: Rehearse observed Production policy parity on populated local data
         env:

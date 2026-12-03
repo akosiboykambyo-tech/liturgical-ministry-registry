@@ -284,6 +284,62 @@ async function main(){
  if(previousNodeEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previousNodeEnv;
  console.log("PASS INTEGRATED ANNUAL: inclusive boundary via actual issuer, exact signed renewal, former staff denied, history and uploaded bytes preserved");
 
+ // Actual public handlers, local REST only; deliberately disable email notifications.
+ const originalFetch=global.fetch,previousResend=process.env.RESEND_API_KEY,previousFrom=process.env.RESEND_FROM_EMAIL;
+ delete process.env.RESEND_API_KEY;delete process.env.RESEND_FROM_EMAIL;
+ global.fetch=(input,init)=>{
+  const target=new URL(typeof input==="string"||input instanceof URL?input:input.url);
+  if(target.origin!==new URL(env.API_URL).origin)throw Error("Unexpected nonlocal public dependency QA request");
+  return originalFetch(input,init);
+ };
+ try{
+  const {POST:report}=load("app/api/report/route.ts"),{POST:correction}=load("app/api/name-correction/route.ts"),{GET:design}=load("app/api/verify/certificate-design/route.ts");
+  const post=(url,body)=>new NextRequest("http://localhost"+url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+  const reportData={reportKind:"authenticity",subject:"Synthetic QA",details:"Synthetic public report, never production.",reporterName:"Synthetic QA",reporterEmail:"qa@example.invalid",memberId:bm,registryId:boundary.data.uid};
+  const correctionData={memberId:bm,registryId:boundary.data.uid,correctedName:"Synthetic Proposed Name",requesterEmail:"qa@example.invalid",supportingDetails:"Synthetic request, not an approval."};
+  const beforeMember=sql("select to_jsonb(m)::text from public.members m where id='"+bm+"'");
+  const beforeAssignments=sql("select jsonb_agg(to_jsonb(mm) order by id)::text from public.member_ministries mm where member_id='"+bm+"'");
+  const r=await report(post("/api/report",reportData));assert.equal(r.status,200);const rr=await r.json();assert.equal(rr.ok,true);assert.match(rr.reference,/^LMR-\d{4}-[A-F0-9]{8}$/);assert.ok(!JSON.stringify(rr).includes("qa@example.invalid"));
+  const c=await correction(post("/api/name-correction",correctionData));assert.equal(c.status,200);const cr=await c.json();assert.equal(cr.ok,true);assert.equal(cr.emailSent,false);
+  assert.equal(sql("select count(*) from public.public_reports where member_id='"+bm+"' and status='pending'"),"1");
+  assert.equal(sql("select count(*) from public.name_correction_requests where member_id='"+bm+"' and status='pending' and email_status='not_configured'"),"1");
+  const count=sql("select concat((select count(*) from public.public_reports),':',(select count(*) from public.name_correction_requests))");
+  assert.equal((await correction(post("/api/name-correction",{...correctionData,registryId:created.data.uid}))).status,404);
+  assert.equal((await correction(post("/api/name-correction",{...correctionData,requesterEmail:"invalid"}))).status,400);
+  assert.equal((await report(post("/api/report",{...reportData,reportKind:"invalid"}))).status,400);
+  assert.equal((await report(post("/api/report",{...reportData,website:"bot"}))).status,200);
+  assert.equal((await correction(post("/api/name-correction",{...correctionData,website:"bot"}))).status,200);
+  assert.equal(sql("select concat((select count(*) from public.public_reports),':',(select count(*) from public.name_correction_requests))"),count);
+  assert.equal(sql("select to_jsonb(m)::text from public.members m where id='"+bm+"'"),beforeMember);
+  assert.equal(sql("select jsonb_agg(to_jsonb(mm) order by id)::text from public.member_ministries mm where member_id='"+bm+"'"),beforeAssignments);
+  for(const t of ["public_reports","name_correction_requests"]){
+   for(const u of [null,a,...deniedActors]){
+    const result=await api("/rest/v1/"+t+"?select=id","GET",undefined,u?.token||env.ANON_KEY);assert.equal(result.ok,false);assert.equal(result.data.code,"42501");
+   }
+   assert.equal((await api("/rest/v1/"+t+"?member_id=eq."+bm,"DELETE",undefined,env.SERVICE_ROLE_KEY)).data.code,"42501");
+  }
+  const publicDesign=await design();assert.equal(publicDesign.status,200);const pub=await publicDesign.json();
+  assert.equal(pub.template.paper_size,"letter");assert.equal(pub.template.orientation,"landscape");
+  assert.ok(!JSON.stringify(pub).includes("DO-NOT-PUBLISH-SYNTHETIC"));assert.equal(pub.template.elements[0].text,"QA ONLY");
+  for(const u of [null,...deniedActors]){
+   const settings=await api("/rest/v1/system_settings?select=key","GET",undefined,u?.token||env.ANON_KEY);assert.ok(settings.ok);assert.deepEqual(settings.data.map(x=>x.key).sort(),["public_maintenance","public_marquee"]);
+  }
+  const allSettings=await api("/rest/v1/system_settings?select=key","GET",undefined,a.token);assert.ok(allSettings.data.some(x=>x.key==="private_qa_only"));
+  const signedInsert=(table,data,token)=>fetch(env.API_URL+"/rest/v1/"+table,{method:"POST",headers:{apikey:env.ANON_KEY,authorization:"Bearer "+token,"content-type":"application/json",prefer:"return=representation"},body:JSON.stringify(data)});
+  assert.equal((await signedInsert("signatories",{name:"Synthetic Authorized Signatory",title:"QA only"},a.token)).status,201);
+  for(const u of deniedActors){
+   assert.equal((await signedInsert("signatories",{name:"Denied synthetic signatory"},u.token)).status,403);
+   assert.equal((await signedInsert("system_settings",{key:"denied_qa",value:{}},u.token)).status,403);
+  }
+  const published=await api("/rest/v1/signatories?select=name","GET",undefined,env.ANON_KEY);assert.ok(published.data.some(x=>x.name==="Synthetic Authorized Signatory"));
+  assert.equal(sql("select count(*) from public.signatories where name='Denied synthetic signatory'"),"0");
+  assert.equal(sql("select count(*) from public.system_settings where key='denied_qa'"),"0");
+  console.log("PASS INTEGRATED PUBLIC DEPENDENCIES: real report/correction persistence, no approval or remote email, service-only ledgers, settings allowlist and sanitized design, signed signatory isolation");
+ } finally {
+  global.fetch=originalFetch;
+  if(previousResend===undefined)delete process.env.RESEND_API_KEY;else process.env.RESEND_API_KEY=previousResend;
+  if(previousFrom===undefined)delete process.env.RESEND_FROM_EMAIL;else process.env.RESEND_FROM_EMAIL=previousFrom;
+ }
  const browserProof=await require("./rc1-v2-browser-signed.cjs").runBrowserAcceptance({env,sql,roles:{registry:a,cowl:d,curia:b,ordinary:c,formerRegistry:oldR,formerCowl:oldC,formerCuria:oldU}});
  assert.equal(browserProof,true);
  const direct=await api("/rest/v1/v2_launch_staff_appointments","POST",{registry_actor:c.id,cowl_actor:d.id,curia_actor:b.id},a.token);assert.equal(direct.ok,false);
