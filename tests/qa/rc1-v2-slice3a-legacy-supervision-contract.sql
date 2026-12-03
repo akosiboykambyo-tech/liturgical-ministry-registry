@@ -1,0 +1,73 @@
+-- Synthetic only; after Slice 3A contract.
+\set ON_ERROR_STOP on
+DO $test$
+DECLARE a uuid; b uuid; c uuid:=gen_random_uuid(); m uuid; flag uuid; ca uuid; e uuid; k uuid; v integer;
+ x jsonb; y jsonb; orig jsonb; before_flag jsonb; before_m bigint; before_mm bigint; before_a bigint;
+ p jsonb:='{"first_name":"LegacyGovernance","last_name":"FixtureOnly","parish":"Synthetic QA parish","service_year":2026,"ministries":["Mother Butler Guild"]}';
+ reason text:='Historical submitter unknown; retain original evidence for supervised investigation.';
+BEGIN
+ SELECT user_id INTO a FROM registry_private.registration_administrators WHERE active ORDER BY user_id LIMIT 1;
+ SELECT user_id INTO b FROM registry_private.identity_reviewer_grants WHERE active AND revoked_at IS NULL AND user_id<>a ORDER BY user_id LIMIT 1;
+ IF b IS NULL THEN RAISE EXCEPTION 'Independent reviewer fixture required'; END IF;
+ INSERT INTO auth.users(id) VALUES(c);
+ INSERT INTO registry_private.registration_administrators(user_id,active) VALUES(c,true);
+ INSERT INTO registry_private.identity_reviewer_grants(user_id,granted_by) VALUES(c,a);
+ INSERT INTO registry_private.v2_legacy_supervisor_grants(user_id,granted_by) VALUES(c,a),(b,a);
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ x:=public.registry_submit_registration_v2(gen_random_uuid(),p);
+ IF x->>'status'<>'created' THEN RAISE EXCEPTION 'Synthetic seed failed'; END IF;
+ m:=(x->>'member_id')::uuid;
+ INSERT INTO public.duplicate_flags(existing_member_id,incoming_data,resolved) VALUES(m,p,false) RETURNING id INTO flag;
+ SELECT to_jsonb(f) INTO orig FROM public.duplicate_flags f WHERE id=flag;
+ x:=public.registry_adopt_legacy_duplicate_v2(gen_random_uuid(),flag);
+ IF x->>'status'<>'review_required' THEN RAISE EXCEPTION 'Adoption failed: %',x; END IF;
+ ca:=(x->>'case_id')::uuid; v:=(x->>'version')::integer;
+ SELECT count(*) INTO before_m FROM public.members;
+ SELECT count(*) INTO before_mm FROM public.member_ministries;
+ SELECT count(*) INTO before_a FROM public.audit_logs;
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ BEGIN PERFORM public.registry_escalate_legacy_case_v2(gen_random_uuid(),ca,v,reason); RAISE EXCEPTION 'Adopter self escalation'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ k:=gen_random_uuid();
+ x:=public.registry_escalate_legacy_case_v2(k,ca,v,reason);
+ IF x->>'status'<>'awaiting_supervisor' THEN RAISE EXCEPTION 'Escalation failed %',x; END IF;
+ e:=(x->>'escalation_id')::uuid;
+ IF public.registry_escalate_legacy_case_v2(k,ca,v,reason)<>x THEN RAISE EXCEPTION 'Replay changed'; END IF;
+ IF public.registry_get_legacy_escalation_v2(e)->>'provenance'<>'unknown_submitter' THEN RAISE EXCEPTION 'Provenance hidden'; END IF;
+ BEGIN PERFORM public.registry_supervise_legacy_case_v2(gen_random_uuid(),e,reason); RAISE EXCEPTION 'Self supervision accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ k:=gen_random_uuid();
+ x:=public.registry_supervise_legacy_case_v2(k,e,reason);
+ IF x->>'status'<>'supervised_hold' OR public.registry_supervise_legacy_case_v2(k,e,reason)<>x THEN RAISE EXCEPTION 'Supervised hold/replay failed'; END IF;
+ IF (SELECT to_jsonb(f) FROM public.duplicate_flags f WHERE id=flag)<>orig THEN RAISE EXCEPTION 'Original flag changed'; END IF;
+ IF (SELECT status FROM registry_private.identity_review_cases WHERE id=ca)<>'pending' THEN RAISE EXCEPTION 'Legacy case closed'; END IF;
+ RAISE NOTICE 'PASS LEGACY GOVERNANCE: adopter/reviewer/supervisor independence, durable hold and idempotency';
+ -- Source changes after first review. Must be stale, and re-escalation available.
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ x:=public.registry_escalate_legacy_case_v2(gen_random_uuid(),ca,v,reason); e:=(x->>'escalation_id')::uuid;
+ UPDATE public.duplicate_flags SET incoming_data=incoming_data||'{"qa_source_change":true}'::jsonb WHERE id=flag;
+ SELECT to_jsonb(f) INTO before_flag FROM public.duplicate_flags f WHERE id=flag;
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ x:=public.registry_supervise_legacy_case_v2(gen_random_uuid(),e,reason);
+ IF x->>'status'<>'stale' THEN RAISE EXCEPTION 'Changed source not stale'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ x:=public.registry_escalate_legacy_case_v2(gen_random_uuid(),ca,v,reason); e:=(x->>'escalation_id')::uuid;
+ IF public.registry_get_legacy_escalation_v2(e)->>'provenance'<>'changed_source' THEN RAISE EXCEPTION 'Conflict not exposed'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ x:=public.registry_supervise_legacy_case_v2(gen_random_uuid(),e,reason);
+ IF x->>'status'<>'supervised_hold' THEN RAISE EXCEPTION 'Conflict hold failed'; END IF;
+ IF (SELECT to_jsonb(f) FROM public.duplicate_flags f WHERE id=flag)<>before_flag THEN RAISE EXCEPTION 'Source changed through supervision'; END IF;
+ IF (SELECT count(*) FROM public.members)<>before_m OR (SELECT count(*) FROM public.member_ministries)<>before_mm OR (SELECT count(*) FROM public.audit_logs)<>before_a THEN RAISE EXCEPTION 'Business data changed through supervision'; END IF;
+ IF (SELECT count(*) FROM registry_private.v2_legacy_escalation_events WHERE escalation_id=e)<>2 THEN RAISE EXCEPTION 'Escalation history incomplete'; END IF;
+ BEGIN DELETE FROM registry_private.v2_legacy_escalation_events WHERE escalation_id=e; RAISE EXCEPTION 'Event deleted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RAISE NOTICE 'PASS LEGACY GOVERNANCE: source change stales supervision; re-escalation preserves original case and records';
+ -- Explicit capability revocation and direct role denial.
+ UPDATE registry_private.v2_legacy_supervisor_grants SET active=false,revoked_at=now() WHERE user_id=c;
+ PERFORM set_config('request.jwt.claim.sub',c::text,true);
+ BEGIN PERFORM public.registry_supervise_legacy_case_v2(gen_random_uuid(),e,reason); RAISE EXCEPTION 'Revoked supervisor accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SET LOCAL ROLE authenticated;
+ BEGIN INSERT INTO registry_private.v2_legacy_supervisor_grants(user_id,granted_by) VALUES(c,a); RAISE EXCEPTION 'Direct grant accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ IF has_function_privilege('anon','public.registry_escalate_legacy_case_v2(uuid,uuid,integer,text)','EXECUTE') THEN RAISE EXCEPTION 'Anon RPC execute allowed'; END IF;
+ RAISE NOTICE 'PASS LEGACY GOVERNANCE: revoked supervisor, anonymous entrypoint and direct provisioning denied';
+END $test$;

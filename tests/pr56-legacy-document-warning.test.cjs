@@ -7,7 +7,7 @@ const source=fs.readFileSync(path.join(__dirname,"../app/admin/members/page.tsx"
 
 test("member list distinguishes an unlinked legacy document from absent ministry evidence",()=>{
  assert.match(source,/const missingLetterMinistries = memberships/);
- assert.match(source,/\.filter\(\(membership\) => !membership\.document_url\)/);
+ assert.match(source,/\.filter\(\(membership\) =>\s*!membership\.document_url\s*&&\s*\(membership\.status === "Inactive" \|\| membership\.status === "Renewed"\)\s*\)/);
  assert.match(source,/\.map\(\(membership\) => shortMinistry\(membership\.ministry\)\)/);
  assert.match(source,/const letterWarning = needsLetter/);
  assert.match(source,/m\.document_url/);

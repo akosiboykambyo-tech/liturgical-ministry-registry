@@ -30,6 +30,7 @@ export function buildBulkCertificatePlan(
   if (ministryFilter.length === 0) return { eligible: [], excluded: [] };
 
   const requested = new Set(ministryFilter);
+  const now = new Date(); // One civil-date snapshot per reviewed plan.
   const seen = new Set<string>();
   const eligible: BulkCertificateEntry[] = [];
   const excluded: BulkCertificateExclusion[] = [];
@@ -55,7 +56,7 @@ export function buildBulkCertificatePlan(
       if (seen.has(key)) continue;
       seen.add(key);
 
-      const expiration = getExpirationStatus(assignment.expiration_date);
+      const expiration = getExpirationStatus(assignment.expiration_date, now);
       let reason: string | null = null;
 
       if (!member.uid?.trim() || member.uid.trim() === "PENDING") {

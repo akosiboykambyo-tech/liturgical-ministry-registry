@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { registryAdminWrite } from "@/lib/registry-admin-writes";
+import { registryV2Enabled, submitRegistryIdentityCorrection, type IdentityRequest } from "@/lib/registry-v2-client";
 import { secureMinistryVerificationEnabled } from "@/lib/secure-ministry-verification";
 import { CenteredAdminLoader } from "@/components/admin-centered-loader";
 import { StatusBadge } from "@/components/status-badge";
@@ -20,6 +21,7 @@ import {
   getExpirationStatus,
 } from "@/lib/constants";
 import type { Member, MemberMinistry } from "@/lib/types";
+import { todayInManila } from "@/lib/registration-validity";
 import {
   Loader2,
   Search,
@@ -281,16 +283,14 @@ export default function MembersListPage() {
     }
 
     if (dashboardAttention === "expiring") {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const future = new Date(today);
-      future.setDate(future.getDate() + 30);
+      const today = todayInManila();
+      const future = new Date(Date.parse(today + "T00:00:00Z") + 30 * 86400000).toISOString().slice(0, 10);
 
       query = query
-        .not("matched_memberships.document_url", "is", null)
+        .in("matched_memberships.status", ["New", "Renewed"])
         .not("matched_memberships.expiration_date", "is", null)
-        .gte("matched_memberships.expiration_date", today.toISOString().slice(0, 10))
-        .lte("matched_memberships.expiration_date", future.toISOString().slice(0, 10));
+        .gte("matched_memberships.expiration_date", today)
+        .lte("matched_memberships.expiration_date", future);
     }
 
     // Apply status filter to the per-ministry relationship.
@@ -405,21 +405,19 @@ export default function MembersListPage() {
       }
 
       if (dashboardAttention === "expiring") {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const future = new Date(today);
-        future.setDate(future.getDate() + 30);
+        const today = todayInManila();
+        const future = new Date(Date.parse(today + "T00:00:00Z") + 30 * 86400000).toISOString().slice(0, 10);
 
         query = query
-          .not("matched_memberships.document_url", "is", null)
+          .in("matched_memberships.status", ["New", "Renewed"])
           .not("matched_memberships.expiration_date", "is", null)
           .gte(
             "matched_memberships.expiration_date",
-            today.toISOString().slice(0, 10)
+            today
           )
           .lte(
             "matched_memberships.expiration_date",
-            future.toISOString().slice(0, 10)
+            future
           );
       }
 
@@ -656,6 +654,7 @@ export default function MembersListPage() {
     setEditParish(m.parish);
   };
 
+  const correctionRequest = useRef<IdentityRequest|null>(null);
   const handleSaveEdit = async () => {
     if (!editTarget) return;
     const first = editFirst.trim();
@@ -671,6 +670,12 @@ export default function MembersListPage() {
     }
     setSavingEdit(true);
     try {
+      if(registryV2Enabled) {
+        const message=await submitRegistryIdentityCorrection(editTarget,{first_name:first,last_name:last,parish},correctionRequest);
+        toast({title:"Identity review",description:message});
+        correctionRequest.current=null;setEditTarget(null);loadMembers();
+        return;
+      }
       await registryAdminWrite("save", {
         member_id: editTarget.id, first_name: first, last_name: last, parish,
       });
@@ -691,6 +696,7 @@ export default function MembersListPage() {
   // --- Delete a record created by user error ---
   const handleDelete = async () => {
     if (!deleteTarget) return;
+    if(registryV2Enabled){toast({title:"Record preserved",description:"Deletion is blocked in Registry v2. Use supervised reconciliation.",variant:"destructive"});return;}
     setDeleting(true);
     // Fail closed when a record carries letters, approved ministries, certificates,
     // other dependent history, or Storage objects. Never delete evidence first.
@@ -934,10 +940,7 @@ export default function MembersListPage() {
                 {members.map((m) => {
                   const checked = selected.has(m.id);
                   const memberships = m.member_ministries ?? [];
-                  const today = new Date();
-                  today.setHours(0, 0, 0, 0);
-                  const in30Days = new Date(today);
-                  in30Days.setDate(in30Days.getDate() + 30);
+                  const now = new Date();
 
                   const needsVerification = memberships.some(
                     (membership) => membership.status === "Pending Verification"
@@ -958,9 +961,8 @@ export default function MembersListPage() {
                       : `Ministry recommendation letter missing: ${missingLetterMinistries.join(", ")}`
                     : null;
                   const registrationExpiringSoon = memberships.some((membership) => {
-                    if (!membership.expiration_date) return false;
-                    const expirationDate = new Date(`${membership.expiration_date}T00:00:00`);
-                    return expirationDate >= today && expirationDate <= in30Days;
+                    return (membership.status === "New" || membership.status === "Renewed") &&
+                      getExpirationStatus(membership.expiration_date, now) === "expiring_soon";
                   });
                   return (
                     <tr

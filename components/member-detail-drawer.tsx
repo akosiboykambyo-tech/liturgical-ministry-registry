@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { registryAdminWrite } from "@/lib/registry-admin-writes";
+import { registryV2Enabled, submitRegistryIdentityCorrection, type IdentityRequest } from "@/lib/registry-v2-client";
 import { secureMinistryVerificationEnabled } from "@/lib/secure-ministry-verification";
 import { attachRecommendationLetter } from "@/lib/registry-letter-attachments";
 import {
@@ -341,6 +342,7 @@ export function MemberDetailDrawer({
     );
   };
 
+  const correctionRequest = useRef<IdentityRequest|null>(null);
   const handleSave = async () => {
     if (!member) return;
 
@@ -355,6 +357,16 @@ export function MemberDetailDrawer({
     setSaving(true);
     setError(null);
     try {
+      if(registryV2Enabled && (firstName!==member.first_name || lastName!==member.last_name)) {
+        if(notes.trim()!==(member.notes??"").trim() || JSON.stringify([...editMinistries].sort())!==JSON.stringify([...(member.ministries??[])].sort())) {
+          throw new Error("Save identity corrections separately from notes or ministry changes. No changes were made.");
+        }
+        const message=await submitRegistryIdentityCorrection(member,{first_name:firstName,last_name:lastName,parish:member.parish},correctionRequest);
+        correctionRequest.current=null;
+        setSuccess(message);setEditingName(false);
+        toast({title:"Identity review",description:message});void load();onUpdated?.();
+        return;
+      }
       await registryAdminWrite("save", {
         member_id: member.id,
         first_name: firstName,
@@ -567,6 +579,13 @@ export function MemberDetailDrawer({
     setPrintingCertificate(true);
     try {
       const sourceCanvas = await ensureFullCertificate();
+      // A long-open drawer or completed render must not authorize a stale assignment.
+      const { data: fresh, error: validityError } = await supabase.from("member_ministries")
+        .select("id,member_id,ministry,status,expiration_date")
+        .eq("id", selectedMembership!.id).eq("member_id", member.id).maybeSingle();
+      if (validityError || !fresh || fresh.ministry !== selectedMembership!.ministry || !isCurrentMembership(fresh)) {
+        throw new Error("Registration is no longer eligible, or could not be verified. Reopen the record before printing.");
+      }
       const printContainer = document.createElement("div");
       printContainer.className = "member-certificate-direct-print";
       printContainer.setAttribute("aria-hidden", "true");
@@ -596,9 +615,9 @@ export function MemberDetailDrawer({
           setCertificatePreviewError("The browser could not open the print dialog.");
         }
       });
-    } catch {
+    } catch (cause) {
       setPrintingCertificate(false);
-      setCertificatePreviewError("Print-ready certificate could not be rendered.");
+      setCertificatePreviewError(cause instanceof Error ? cause.message : "Print-ready certificate could not be rendered.");
     }
   };
 

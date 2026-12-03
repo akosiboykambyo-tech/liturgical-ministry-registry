@@ -25,9 +25,12 @@ async function authorizedReviewer() {
   const supabase = getSupabaseBrowserClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) throw new Error("Sign in to access the renewal review queue.");
-  const role = auth.user.app_metadata?.registry_role;
-  if (role !== "admin" && role !== "renewal_reviewer")
-    throw new Error("Renewal review access has not been provisioned for this account. A securely assigned reviewer role is required.");
+  // Verify the live Registry grant instead of trusting cached JWT role metadata.
+  // The corresponding database policies must independently enforce the same grant.
+  if (auth.user.is_anonymous) throw new Error("A verified Registry account is required.");
+  const access = await supabase.rpc("registration_is_admin");
+  if (access.error || access.data !== true)
+    throw new Error("Current Registry authorization could not be verified. Renewal review remains restricted.");
   return auth.user;
 }
 

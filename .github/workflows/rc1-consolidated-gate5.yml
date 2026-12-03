@@ -1,0 +1,50 @@
+name: RC1 consolidated Gate 5 acceptance
+on:
+  pull_request:
+    branches: [main, integration/rc1-security-consolidation-20261123]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    uses: ./.github/workflows/pr56-verification-qa.yml
+  signed:
+    uses: ./.github/workflows/rc1-v2-signed-acceptance.yml
+  sql:
+    uses: ./.github/workflows/rc1-v2-disposable-sql.yml
+  dependencies:
+    uses: ./.github/workflows/rc1-v2-dependent-privileges.yml
+  migration:
+    uses: ./.github/workflows/rc1-v2-populated-migration.yml
+  recovery:
+    uses: ./.github/workflows/rc1-local-recovery.yml
+  consolidated-decision:
+    name: Consolidated acceptance and operational HOLD report
+    needs: [offline, signed, sql, dependencies, migration, recovery]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Generate exact-head decision and review-input checksums
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          SUITE_RESULTS: ${{ toJSON(needs) }}
+        run: python3 -B scripts/release/rc1-gate5-report.py
+      - name: Verify catalog comparator and assemble consolidated review package
+        if: success()
+        run: |
+          set -euo pipefail
+          python3 -B scripts/release/rc1-test-operational-review.py
+          python3 -B scripts/release/rc1-build-operational-review.py --out "$RUNNER_TEMP/rc1-gate5-operational-review.zip"
+      - name: Retain checksum-bound review package
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc1-gate5-operational-review
+          path: ${{ runner.temp }}/rc1-gate5-operational-review.zip
+          if-no-files-found: error
+          retention-days: 7
