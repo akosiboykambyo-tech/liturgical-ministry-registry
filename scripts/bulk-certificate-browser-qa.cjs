@@ -40,6 +40,7 @@ let data=[], designs=[], signatories=[], blockedAsset=null, assetReads=0, forbid
 async function run(browser,name,fn){
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true,serviceWorkers:"block"});
  const page=await context.newPage();
+ page.setDefaultTimeout(15000);
  await context.addInitScript(s=>{if(location.origin==="http://127.0.0.1:3000"&&!localStorage.getItem("sb-ci-auth-token"))localStorage.setItem("sb-ci-auth-token",JSON.stringify(s));},session);
  const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-expose-headers":"content-range","content-type":"application/json"};
  await context.route("**/*",async route=>{
@@ -96,7 +97,8 @@ function reset(rows,geometry={}){
 }
 async function selectAll(page,ministries=[A]){
  await page.goto(base+"/admin/members");
- await page.getByRole("combobox",{name:"All Ministries"}).click();
+ await page.getByRole("heading",{name:"Member Records",exact:true}).waitFor();
+ await page.getByRole("combobox",{name:"All Ministries",exact:true}).click();
  for(const m of ministries)await page.getByRole("option",{name:m,exact:true}).click();
  await page.keyboard.press("Escape");
  await page.getByRole("checkbox",{name:"Select all on page"}).check();
@@ -110,7 +112,10 @@ async function selectAll(page,ministries=[A]){
 }
 async function download(page,dialog,button,filename){
  const start=performance.now();
- const [event]=await Promise.all([page.waitForEvent("download",{timeout:180000}),dialog.getByRole("button",{name:button,exact:true}).click()]);
+ const downloadEvent=page.waitForEvent("download",{timeout:180000});
+ await dialog.getByRole("button",{name:button,exact:true}).click();
+ const exportError=dialog.getByRole("alert").waitFor({state:"visible",timeout:180000}).then(async()=>{throw Error("Export error: "+await dialog.getByRole("alert").first().innerText());});
+ const event=await Promise.race([downloadEvent,exportError]);
  const file=path.join(out,filename);
  await event.saveAs(file);
  return {file,filename:event.suggestedFilename(),seconds:Number(((performance.now()-start)/1000).toFixed(2)),bytes:fs.statSync(file).size};

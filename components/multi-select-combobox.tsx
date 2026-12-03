@@ -62,6 +62,7 @@ export function MultiSelectCombobox({
         <Button
           variant="outline"
           role="combobox"
+          aria-label={placeholder}
           aria-expanded={open}
           className={cn(
             "h-auto min-h-[42px] w-full justify-between px-2.5 py-1.5 font-normal hover:bg-background",
