@@ -242,7 +242,14 @@ async function main(){
  assert.ok(v.ok,v.data?.code);assert.equal(v.data.expires_on,today);
  process.env.VERIFICATION_RATE_LIMIT_SECRET="local-combined-annual-fixture-only";
  const {POST:issue}=load("app/api/certificates/issue/route.ts");
- const requestIssue=(uid,id)=>new NextRequest("http://localhost/api/certificates/issue",{method:"POST",headers:{"content-type":"application/json","x-forwarded-for":"127.0.0.1"},body:JSON.stringify({registryId:uid,memberMinistryId:id})});
+ // This direct handler invocation is not behind Vercel's trusted IP proxy.
+ // Verify the production no-IP fail-closed path before using the existing
+ // development-only fallback in the verified disposable stack.
+ const previousNodeEnv=process.env.NODE_ENV;
+ const requestIssue=(uid,id)=>new NextRequest("http://localhost/api/certificates/issue",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({registryId:uid,memberMinistryId:id})});
+ process.env.NODE_ENV="production";
+ assert.equal((await issue(requestIssue(boundary.data.uid,ba))).status,503);
+ process.env.NODE_ENV="development";
  const boundaryIssue=await issue(requestIssue(boundary.data.uid,ba));assert.equal(boundaryIssue.status,200);assert.equal((await boundaryIssue.json()).issuanceNumber,1);
  assert.equal((await issue(requestIssue(boundary.data.uid,am))).status,422);
  const batch=randomUUID(),batchPath="batch-renewals/"+batch+"/recommendation-letter.pdf";
@@ -274,6 +281,7 @@ async function main(){
  const preserved=await storageFor(a).download(batchPath);assert.ifError(preserved.error);assert.equal(digest(Buffer.from(await preserved.data.arrayBuffer())),digest(bytes));
  const badPath=await storageFor(a).upload("batch-renewals/"+randomUUID()+"/not-a-letter.pdf",bytes,{upsert:false,contentType:"application/pdf"});assert.ok(badPath.error);
  assert.equal((await issue(requestIssue(boundary.data.uid,ba))).status,200);
+ if(previousNodeEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previousNodeEnv;
  console.log("PASS INTEGRATED ANNUAL: inclusive boundary via actual issuer, exact signed renewal, former staff denied, history and uploaded bytes preserved");
 
  const browserProof=await require("./rc1-v2-browser-signed.cjs").runBrowserAcceptance({env,sql,roles:{registry:a,cowl:d,curia:b,ordinary:c,formerRegistry:oldR,formerCowl:oldC,formerCuria:oldU}});
