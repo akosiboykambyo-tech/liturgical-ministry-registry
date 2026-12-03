@@ -45,6 +45,10 @@ async function main(){
  sql("INSERT INTO public.members(id,first_name,last_name,parish,ministries,service_year,notes) SELECT gen_random_uuid(),'Legacy'||g,'Atomic'||g,'Synthetic Parish',ARRAY['Mother Butler Guild'],2026,'Synthetic legacy record' FROM generate_series(1,100) g;");
  sql("INSERT INTO public.member_ministries(member_id,ministry,status,start_date,expiration_date) SELECT id,'Mother Butler Guild','New',(now() at time zone 'Asia/Manila')::date,((now() at time zone 'Asia/Manila')::date+interval '1 year')::date FROM public.members;");
  sql("SELECT registry_private.registry_sync_member_mirror_v1(id) FROM public.members;");
+ // Populate before migration, not by bypassing the migrated identity trigger.
+ sql(fs.readFileSync(path.join(root,"tests/qa/rc1-atomic-25k-pre-v2-seed.sql"),"utf8"));
+ assert.equal(sql("select count(*) from public.members"),"25000");
+ assert.equal(sql("select count(*) from public.member_ministries"),"25000");
  sql("INSERT INTO public.duplicate_flags(id,existing_member_id,incoming_data,resolved) SELECT gen_random_uuid(),id,jsonb_build_object('first_name',first_name,'last_name',last_name,'parish',parish,'service_year',2026,'ministries',to_jsonb(ministries)),false FROM public.members WHERE first_name='Legacy1';");
  sql("INSERT INTO public.import_batches(file_hash,file_name,row_count,unique_inserted,duplicates_routed,status,completed_at) VALUES(repeat('a',64),'atomic-legacy.csv',100,99,1,'completed',now());");
  const selected=JSON.parse(sql("SELECT jsonb_build_object('member',m.id,'uid',m.uid,'assignment',mm.id) FROM public.members m JOIN public.member_ministries mm ON mm.member_id=m.id WHERE m.first_name='Legacy1';"));
@@ -52,7 +56,7 @@ async function main(){
  sql("UPDATE public.member_ministries SET document_url="+esc(letter)+",document_uploaded_at=now() WHERE id="+esc(selected.assignment));
  sql("INSERT INTO public.certificate_downloads(member_id,member_ministry_id,ministry,download_count) VALUES("+esc(selected.member)+","+esc(selected.assignment)+",'Mother Butler Guild',1)");
  const before=snapshot(),beforeCatalog=catalog();
- assert.match(before["public.members"],/^100:/);assert.match(before["public.member_ministries"],/^100:/);
+ assert.match(before["public.members"],/^25000:/);assert.match(before["public.member_ministries"],/^25000:/);
  assert.match(before["storage.objects"],/^1:/);
  deny(candidate,options("0".repeat(64)),/target mismatch/);
  deny(candidate,options(target,""),/missing review reference/);
@@ -73,14 +77,14 @@ async function main(){
  log("Production guard rejects wrong target, missing reference and representative fixture; injected late DDL failure rolls back every tranche",{tables:tables.length,sourceCatalogSections:beforeCatalog.catalog_fingerprints.length});
  const applied=psql(local,options());assert.equal(applied.status,0,applied.stderr);
  assert.deepEqual(snapshot(),before);
- assert.equal(sql("select count(*)=100 and bool_and(identity_revision=1) from public.members"),"t");
+ assert.equal(sql("select count(*)=25000 and bool_and(identity_revision=1) from public.members"),"t");
  assert.equal(sql("select to_regclass('public.unique_member_registry_idx') is null and to_regclass('public.uq_members_name_parish_ministries') is null and to_regclass('public.v2_members_exact_names_idx') is not null"),"t");
  assert.equal(sql("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='registry_private' and p.proname like '%fixture%'"),"0");
  assert.equal(sql("select count(*) from registry_private.v2_launch_staff_appointments"),"0");
  assert.equal(sql("select count(*) from registry_private.v2_release_state where phase='prepared'"),"1");
  const afterCatalog=catalog();deny(local,options(),/Local source catalog drift/);assert.deepEqual(catalog(),afterCatalog);assert.deepEqual(snapshot(),before);
  const retained=await registry.client.storage.from("member-documents").download(letter);assert.ifError(retained.error);assert.equal(await retained.data.text(),"%PDF-1.4\nsynthetic pre-migration proof");
- log("Atomic 14-tranche apply preserved every existing row and uploaded bytes; no fixture issuers, staff reassignment or activation; replay denied",{legacyMembers:100,legacyAssignments:100,tableFingerprints:tables.length});
+ log("Atomic 14-tranche apply preserved every existing row and uploaded bytes; no fixture issuers, staff reassignment or activation; replay denied",{legacyMembers:25000,legacyAssignments:25000,tableFingerprints:tables.length});
  let status;
  for(let n=0;n<30;n++){const r=await service.rpc("registry_release_status_v1");if(!r.error){status=r.data;break;}await new Promise(r=>setTimeout(r,250));}
  assert.equal(status?.compatible,true);assert.equal(status.target_fingerprint,target);assert.equal(status.phase,"prepared");assert.equal(status.activated,false);
@@ -124,6 +128,9 @@ async function main(){
  assert.equal(manifest.row_count,1);
  assert.equal((await registry.client.rpc("registry_issue_application_csv_manifest_v2",{p_actor:registry.id,p_file_name:"atomic.csv",p_bytes_hex:raw.toString("hex"),p_rows:[data]})).error?.code,"42501");
  const badWrite=await service.from("members").update({notes:"denied"}).eq("id",selected.member);assert.ok(badWrite.error);
+ // The complete production-ordered DDL is now active in the isolated stack.
+ // Measure the fresh catalog and staff fence at every real signed call.
+ await require("./rc1-migrated-volume-qa.cjs").run({root,env,sql,registry,ordinary,service,selected,rpc,log});
  // Change a single effective function grant. Both readiness and the direct
  // signed mutation path must fail until the exact catalog is restored.
  sql("GRANT EXECUTE ON FUNCTION public.registry_release_status_v1() TO authenticated;");
@@ -138,4 +145,4 @@ async function main(){
  deny(activate(),options(),/not prepared or already activated/);
  log("Genuine signed v2 creation, duplicate routing, certificate counter and service-only manifest; schema drift and freeze deny direct RPC; no reactivation",{newRecord:true,duplicateReview:true,certificateReprint:true,manifestIssued:true,serviceDirectWriteDenied:true,driftDenied:true,freezeDenied:true});
 }
-main().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(()=>{fs.mkdirSync("rc1-atomic-evidence",{recursive:true});fs.writeFileSync("rc1-atomic-evidence/results.json",JSON.stringify({candidateSha256:createHash("sha256").update(candidate).digest("hex"),results},null,2));if(results.length!==5)process.exitCode=1;});
+main().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(()=>{fs.mkdirSync("rc1-atomic-evidence",{recursive:true});fs.writeFileSync("rc1-atomic-evidence/results.json",JSON.stringify({candidateSha256:createHash("sha256").update(candidate).digest("hex"),results},null,2));if(results.length!==7)process.exitCode=1;});
