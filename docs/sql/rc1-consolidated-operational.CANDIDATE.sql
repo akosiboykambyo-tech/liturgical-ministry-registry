@@ -243,6 +243,7 @@ LANGUAGE plpgsql VOLATILE SET search_path='' AS $$
 DECLARE a uuid:=auth.uid();
 BEGIN
  IF a IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+ PERFORM registry_private.v2_assert_release_active();
  PERFORM 1 FROM registry_private.registration_administrators
  WHERE user_id=a AND active AND revoked_at IS NULL FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Registry access required' USING ERRCODE='42501'; END IF;
@@ -2765,6 +2766,7 @@ CREATE FUNCTION registry_private.v2_issue_application_csv_manifest(p_owner uuid,
 LANGUAGE plpgsql VOLATILE SET search_path='' SET lock_timeout='3s' AS $$
 DECLARE h text; n integer; b uuid; m uuid; existing registry_private.v2_csv_manifests%ROWTYPE; fname text:=btrim(p_file_name);
 BEGIN
+ PERFORM registry_private.v2_assert_release_active();
  IF p_owner IS NULL OR fname IS NULL OR length(fname) NOT BETWEEN 1 AND 240
  OR p_bytes IS NULL OR octet_length(p_bytes) NOT BETWEEN 1 AND 2097152
  OR p_rows IS NULL OR jsonb_typeof(p_rows)<>'array'
@@ -3547,6 +3549,7 @@ CREATE FUNCTION public.staff_access_launch_roster_v1() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor uuid:=auth.uid(); a registry_private.v2_launch_staff_appointments%ROWTYPE; o jsonb;
 BEGIN
+ IF NOT registry_private.v2_release_ready() THEN RAISE EXCEPTION 'Restricted release not active' USING ERRCODE='42501'; END IF;
  SELECT * INTO a FROM registry_private.v2_launch_staff_appointments WHERE singleton;
  IF NOT FOUND OR actor IS NULL OR actor<>a.registry_actor OR NOT EXISTS(
    SELECT 1 FROM registry_private.registration_administrators WHERE user_id=actor AND active AND revoked_at IS NULL)
@@ -3697,15 +3700,26 @@ BEGIN
  THEN RAISE EXCEPTION 'Operational DDL cannot assign staff or independent grants'; END IF;
 END $new_acl$;
 
--- A prepared database is not activated. The status RPC exposes no member,
--- grant identifiers, recovery details or secrets. No activation mutation RPC.
+-- Prepared databases deny all new v2 operations. Owner-only activation
+-- and freeze are separate, explicitly authorized transactions. No API mutation RPC.
 CREATE TABLE registry_private.v2_release_state(
  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
  contract_version text NOT NULL CHECK(contract_version='rc1-restricted-v1'),
  target_fingerprint text NOT NULL CHECK(target_fingerprint ~ '^[0-9a-f]{64}$'),
  catalog_fingerprint text NOT NULL CHECK(catalog_fingerprint ~ '^[0-9a-f]{64}$'),
- phase text NOT NULL CHECK(phase='prepared'),
- prepared_at timestamptz NOT NULL DEFAULT clock_timestamp()
+ phase text NOT NULL CHECK(phase IN ('prepared','active','frozen')),
+ prepared_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ activated_at timestamptz,
+ artifact_sha256 text CHECK(artifact_sha256 ~ '^[0-9a-f]{64}$'),
+ application_sha text CHECK(application_sha ~ '^[0-9a-f]{40}$'),
+ review_reference text,
+ recovery_reference text,
+ change_reference text,
+ frozen_at timestamptz,
+ freeze_reference text,
+ CHECK((phase='prepared' AND activated_at IS NULL AND artifact_sha256 IS NULL AND application_sha IS NULL AND review_reference IS NULL AND recovery_reference IS NULL AND change_reference IS NULL)
+    OR (phase IN ('active','frozen') AND activated_at IS NOT NULL AND artifact_sha256 IS NOT NULL AND application_sha IS NOT NULL AND review_reference IS NOT NULL AND recovery_reference IS NOT NULL AND change_reference IS NOT NULL)),
+ CHECK((phase='frozen')=(frozen_at IS NOT NULL AND freeze_reference IS NOT NULL))
 );
 ALTER TABLE registry_private.v2_release_state ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON registry_private.v2_release_state FROM PUBLIC,anon,authenticated,service_role;
@@ -3742,29 +3756,130 @@ WITH rels AS (
  UNION ALL
  SELECT 'role_rights',r.ns||'.'||r.name||':'||a.rolname,jsonb_build_array(has_table_privilege(a.oid,r.oid,'SELECT'),has_table_privilege(a.oid,r.oid,'INSERT'),has_table_privilege(a.oid,r.oid,'UPDATE'),has_table_privilege(a.oid,r.oid,'DELETE'),has_table_privilege(a.oid,r.oid,'TRUNCATE'),has_table_privilege(a.oid,r.oid,'TRIGGER'),has_table_privilege(a.oid,r.oid,'REFERENCES'),has_table_privilege(a.oid,r.oid,'MAINTAIN'),has_any_column_privilege(a.oid,r.oid,'INSERT'),has_any_column_privilege(a.oid,r.oid,'UPDATE'))
  FROM rels r CROSS JOIN pg_roles a WHERE r.relkind IN ('r','p','v','m') AND a.rolname IN ('anon','authenticated','service_role')
+ UNION ALL
+ SELECT 'routine_rights',n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||r.rolname,
+ jsonb_build_array(has_function_privilege(r.oid,p.oid,'EXECUTE'))
+ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN pg_roles r
+ WHERE n.nspname IN ('public','registry_private') AND p.prokind='f' AND r.rolname IN ('anon','authenticated','service_role')
+ UNION ALL
+ SELECT 'schema_rights',n.nspname||':'||r.rolname,jsonb_build_array(has_schema_privilege(r.oid,n.oid,'USAGE'),has_schema_privilege(r.oid,n.oid,'CREATE'))
+ FROM pg_namespace n CROSS JOIN pg_roles r WHERE n.nspname IN ('public','registry_private','storage','auth') AND r.rolname IN ('anon','authenticated','service_role')
+ UNION ALL
+ SELECT 'api_roles',a.rolname||':'||b.rolname,jsonb_build_array(a.rolsuper,a.rolbypassrls,a.rolcreaterole,a.rolcreatedb,pg_has_role(a.oid,b.oid,'MEMBER'))
+ FROM pg_roles a CROSS JOIN pg_roles b WHERE a.rolname IN ('anon','authenticated','service_role') AND b.rolname IN ('anon','authenticated','service_role','postgres')
 ), digest AS (
  SELECT section,count(*)::int AS objects,encode(sha256(convert_to(jsonb_agg(jsonb_build_array(name,value) ORDER BY name COLLATE "C")::text,'UTF8')),'hex') AS sha256 FROM catalog GROUP BY section
 )
 SELECT encode(sha256(convert_to(jsonb_build_object('version',current_setting('server_version_num'),'catalog_fingerprints',jsonb_agg(to_jsonb(digest) ORDER BY section))::text,'UTF8')),'hex') FROM digest
 $catalog$;
 REVOKE ALL ON FUNCTION registry_private.v2_release_catalog_fingerprint() FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION registry_private.v2_release_staff_matches() RETURNS boolean
+LANGUAGE plpgsql STABLE SET search_path='' AS $staff$
+DECLARE a registry_private.v2_launch_staff_appointments%ROWTYPE; checks jsonb;
+BEGIN
+ SELECT * INTO a FROM registry_private.v2_launch_staff_appointments WHERE singleton;
+ IF NOT FOUND THEN RETURN false; END IF;
+ checks:=registry_private.v2_launch_binding_preflight(a.registry_actor,a.cowl_actor,a.curia_actor);
+ RETURN NOT EXISTS(SELECT 1 FROM jsonb_each(checks) x WHERE x.value IS DISTINCT FROM 'true'::jsonb);
+END $staff$;
+CREATE FUNCTION registry_private.v2_release_ready() RETURNS boolean
+LANGUAGE plpgsql STABLE SET search_path='' AS $ready$
+DECLARE s registry_private.v2_release_state%ROWTYPE; target text;
+BEGIN
+ SELECT * INTO s FROM registry_private.v2_release_state WHERE singleton;
+ IF NOT FOUND OR s.phase<>'active' THEN RETURN false; END IF;
+ SELECT encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex')
+ INTO target FROM pg_catalog.pg_control_system();
+ RETURN s.target_fingerprint=target AND s.catalog_fingerprint=registry_private.v2_release_catalog_fingerprint()
+ AND registry_private.v2_release_staff_matches();
+END $ready$;
+CREATE FUNCTION registry_private.v2_assert_release_active() RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path='' AS $gate$
+BEGIN
+ PERFORM 1 FROM registry_private.v2_release_state WHERE singleton AND phase='active' FOR SHARE;
+ IF NOT FOUND OR NOT registry_private.v2_release_ready() THEN
+  RAISE EXCEPTION 'Restricted release inactive or incompatible' USING ERRCODE='42501';
+ END IF;
+END $gate$;
+-- An owner must supply separately approved exact artifact/app, recovery,
+-- review and institutional change-window references. These inputs are
+-- anti-misdirection and traceability checks, not independent certification.
+CREATE FUNCTION registry_private.v2_activate_release(
+ p_catalog text,p_artifact text,p_application text,p_review text,p_recovery text,p_change text
+) RETURNS text LANGUAGE plpgsql VOLATILE SET search_path='' SET lock_timeout='3s' AS $activate$
+DECLARE s registry_private.v2_release_state%ROWTYPE; target text;
+BEGIN
+ IF current_user<>'postgres' THEN RAISE EXCEPTION 'Owner-only activation' USING ERRCODE='42501'; END IF;
+ SELECT * INTO s FROM registry_private.v2_release_state WHERE singleton FOR UPDATE;
+ IF NOT FOUND OR s.phase<>'prepared' THEN RAISE EXCEPTION 'Release not prepared or already activated' USING ERRCODE='42501'; END IF;
+ SELECT encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex')
+ INTO target FROM pg_catalog.pg_control_system();
+ IF target IS DISTINCT FROM s.target_fingerprint OR current_setting('lmr.release_target_fingerprint',true) IS DISTINCT FROM target
+ THEN RAISE EXCEPTION 'Activation target mismatch' USING ERRCODE='42501'; END IF;
+ IF p_catalog IS DISTINCT FROM s.catalog_fingerprint OR p_catalog IS DISTINCT FROM registry_private.v2_release_catalog_fingerprint()
+ THEN RAISE EXCEPTION 'Activation catalog mismatch' USING ERRCODE='42501'; END IF;
+ IF coalesce(p_artifact,'') !~ '^[0-9a-f]{64}$' OR coalesce(p_application,'') !~ '^[0-9a-f]{40}$'
+ OR length(btrim(coalesce(p_review,''))) NOT BETWEEN 12 AND 160
+ OR length(btrim(coalesce(p_recovery,''))) NOT BETWEEN 12 AND 160
+ OR length(btrim(coalesce(p_change,''))) NOT BETWEEN 12 AND 160
+ OR current_setting('lmr.release_review_reference',true) IS DISTINCT FROM p_review
+ OR p_review=p_recovery OR p_review=p_change OR p_recovery=p_change
+ THEN RAISE EXCEPTION 'Exact artifact, application, independent review, recovery and change references required' USING ERRCODE='42501'; END IF;
+ LOCK TABLE registry_private.v2_launch_staff_appointments,registry_private.registration_administrators,
+ public.fs_staff_grants,registry_private.identity_reviewer_grants,registry_private.v2_evidence_custodian_grants,
+ registry_private.v2_legacy_supervisor_grants,registry_private.v2_batch_supervisor_grants IN SHARE ROW EXCLUSIVE MODE;
+ PERFORM 1 FROM auth.users u JOIN registry_private.v2_launch_staff_appointments a
+ ON u.id IN(a.registry_actor,a.cowl_actor,a.curia_actor) ORDER BY u.id FOR SHARE OF u;
+ IF NOT registry_private.v2_release_staff_matches() THEN RAISE EXCEPTION 'Approved staff binding mismatch' USING ERRCODE='42501'; END IF;
+ UPDATE registry_private.v2_release_state SET phase='active',activated_at=clock_timestamp(),artifact_sha256=p_artifact,
+ application_sha=p_application,review_reference=p_review,recovery_reference=p_recovery,change_reference=p_change WHERE singleton;
+ RETURN 'active';
+END $activate$;
+CREATE FUNCTION registry_private.v2_freeze_release(p_reference text) RETURNS text
+LANGUAGE plpgsql VOLATILE SET search_path='' SET lock_timeout='3s' AS $freeze$
+BEGIN
+ IF current_user<>'postgres' OR length(btrim(coalesce(p_reference,''))) NOT BETWEEN 12 AND 160
+ OR current_setting('lmr.release_target_fingerprint',true) IS DISTINCT FROM
+  (SELECT encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex') FROM pg_catalog.pg_control_system())
+ THEN RAISE EXCEPTION 'Owner, correct target and freeze reference required' USING ERRCODE='42501'; END IF;
+ UPDATE registry_private.v2_release_state SET phase='frozen',frozen_at=clock_timestamp(),freeze_reference=p_reference
+ WHERE singleton AND phase='active';
+ IF NOT FOUND THEN RAISE EXCEPTION 'Active release required' USING ERRCODE='42501'; END IF;
+ RETURN 'frozen';
+END $freeze$;
+REVOKE ALL ON FUNCTION registry_private.v2_release_staff_matches(),registry_private.v2_release_ready(),
+ registry_private.v2_assert_release_active(),registry_private.v2_activate_release(text,text,text,text,text,text),
+ registry_private.v2_freeze_release(text) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION public.registry_release_status_v1() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $status$
-DECLARE s registry_private.v2_release_state%ROWTYPE; target text; observed text;
+DECLARE s registry_private.v2_release_state%ROWTYPE; target text; observed text; compatible boolean;
 BEGIN
  SELECT * INTO s FROM registry_private.v2_release_state WHERE singleton;
  IF NOT FOUND THEN RETURN jsonb_build_object('compatible',false,'activated',false); END IF;
  SELECT encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex')
  INTO target FROM pg_catalog.pg_control_system();
  observed:=registry_private.v2_release_catalog_fingerprint();
+ compatible:=target=s.target_fingerprint AND observed=s.catalog_fingerprint;
  RETURN jsonb_build_object('contract_version',s.contract_version,
   'target_fingerprint',target,'catalog_fingerprint',observed,'phase',s.phase,
-  'compatible',target=s.target_fingerprint AND observed=s.catalog_fingerprint,
-  'activated',false);
+  'artifact_sha256',s.artifact_sha256,'application_sha',s.application_sha,
+  'compatible',compatible,'activated',s.phase='active' AND compatible AND registry_private.v2_release_staff_matches());
 END $status$;
 REVOKE ALL ON FUNCTION public.registry_release_status_v1() FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.registry_release_status_v1() TO service_role;
-DO $status_acl$ BEGIN
+DO $status_acl$
+DECLARE r text; f text;
+BEGIN
+ FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+  IF has_any_column_privilege(r,'registry_private.v2_release_state','SELECT,INSERT,UPDATE,REFERENCES')
+   OR has_table_privilege(r,'registry_private.v2_release_state','DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+  THEN RAISE EXCEPTION 'Unexpected private release-state access'; END IF;
+  FOREACH f IN ARRAY ARRAY['registry_private.v2_release_catalog_fingerprint()','registry_private.v2_release_staff_matches()',
+   'registry_private.v2_release_ready()','registry_private.v2_assert_release_active()',
+   'registry_private.v2_activate_release(text,text,text,text,text,text)','registry_private.v2_freeze_release(text)'] LOOP
+   IF has_function_privilege(r,f,'EXECUTE') THEN RAISE EXCEPTION 'Unexpected release control execute: % %',r,f; END IF;
+  END LOOP;
+ END LOOP;
  IF has_function_privilege('anon','public.registry_release_status_v1()','EXECUTE')
  OR has_function_privilege('authenticated','public.registry_release_status_v1()','EXECUTE')
  OR NOT has_function_privilege('service_role','public.registry_release_status_v1()','EXECUTE')

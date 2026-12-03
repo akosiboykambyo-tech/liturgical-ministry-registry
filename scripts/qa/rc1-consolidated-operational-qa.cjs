@@ -1,6 +1,6 @@
 // Exact assembled DDL rehearsal on a fresh, populated local Supabase stack.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-const {spawnSync}=require("node:child_process"),{randomUUID,createHash}=require("node:crypto");
+const {spawnSync,execFileSync}=require("node:child_process"),{randomUUID,createHash}=require("node:crypto");
 const {createClient}=require("@supabase/supabase-js");
 const root=path.resolve(__dirname,"../..");
 const env=Object.fromEntries(fs.readFileSync(process.env.RC1_LOCAL_ENV,"utf8").split(/\r?\n/).filter(s=>/^[A-Z_]+=/.test(s)).map(s=>{const i=s.indexOf("=");return[s.slice(0,i),s.slice(i+1).replace(/^["']|["']$/g,"")]}));
@@ -66,7 +66,7 @@ async function main(){
  const localGuard="DO $production_catalog$\nBEGIN\n IF current_database()<>'postgres' OR NOT EXISTS(SELECT 1 FROM registry_private.v2_disposable_fixture WHERE marker='synthetic-rc1-v2') THEN RAISE EXCEPTION 'Disposable exact-catalog rehearsal required'; END IF;\n IF (SELECT to_jsonb(c) FROM pg_temp.rc1_source_catalog c) IS DISTINCT FROM "+esc(JSON.stringify(beforeCatalog))+"::jsonb THEN RAISE EXCEPTION 'Local source catalog drift'; END IF;\nEND $production_catalog$;";
  const local=candidate.replace(g,()=>localGuard);
  assert.match(local,/\nCOMMIT;\s*$/);
- const failed=local.replace(/\nCOMMIT;\s*$/,"\nDO $$ BEGIN RAISE EXCEPTION 'Synthetic intentional transaction abort'; END $$;\nCOMMIT;\n");
+ const failed=local.replace(/\nCOMMIT;\s*$/,()=>"\nDO $qa_abort$ BEGIN RAISE EXCEPTION 'Synthetic intentional transaction abort'; END $qa_abort$;\nCOMMIT;\n");
  deny(failed,options(),/Synthetic intentional transaction abort/);
  assert.deepEqual(snapshot(),before);assert.deepEqual(catalog(),beforeCatalog);
  assert.equal(sql("select to_regclass('registry_private.identity_review_cases') is null"),"t");
@@ -94,22 +94,48 @@ async function main(){
  const binding=psql("select registry_private.v2_bind_launch_staff("+[registry.id,cowl.id,curia.id,"Synthetic approved existing accounts"].map(esc).join(",")+");",options());
  assert.equal(binding.status,0,binding.stderr);assert.equal(JSON.parse(binding.stdout).status,"bound");
  assert.equal(sql("select md5(jsonb_agg(to_jsonb(x) order by id)::text) from public.fs_staff_grants x"),grantBefore);
+ const data={first_name:"AtomicNew",last_name:"Fixture",parish:"Synthetic Parish",ministries:["Mother Butler Guild"],service_year:2026,notes:null};
+ // Prepared is a database fence, not just a hidden UI. Even signed Registry
+ // and service credentials cannot use new v2 mutation/roster paths yet.
+ assert.equal((await registry.client.rpc("staff_access_launch_roster_v1")).error?.code,"42501");
+ assert.equal((await registry.client.rpc("registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data})).error?.code,"42501");
+ const raw=Buffer.from("Synthetic atomic CSV bytes");
+ const manifestArgs={p_actor:registry.id,p_file_name:"atomic.csv",p_bytes_hex:raw.toString("hex"),p_rows:[{...data,first_name:"AtomicCsv",row_number:1}]};
+ assert.equal((await service.rpc("registry_issue_application_csv_manifest_v2",manifestArgs)).error?.code,"42501");
+ assert.equal((await rpc(service,"registry_release_status_v1")).activated,false);
+ const artifact=createHash("sha256").update(candidate).digest("hex"),appSha=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+ const ref="synthetic-atomic-review-only",recovery="synthetic-local-recovery-only",change="synthetic-local-change-window";
+ const activate=(cat=status.catalog_fingerprint,rev=ref)=>"select registry_private.v2_activate_release("+[cat,artifact,appSha,rev,recovery,change].map(esc).join(",")+");";
+ deny(activate("0".repeat(64)),options(),/Activation catalog mismatch/);
+ deny(activate(status.catalog_fingerprint,""),options(),/references required/);
+ assert.equal((await rpc(service,"registry_release_status_v1")).activated,false);
+ const active=psql(activate(),options());assert.equal(active.status,0,active.stderr);assert.equal(active.stdout.trim(),"active");
+ const ready=await rpc(service,"registry_release_status_v1");assert.equal(ready.activated,true);assert.equal(ready.application_sha,appSha);assert.equal(ready.artifact_sha256,artifact);
  const roster=await rpc(registry.client,"staff_access_launch_roster_v1");assert.equal(roster.users.length,3);assert.equal(roster.mutationsEnabled,false);
  for(const u of [cowl,curia,ordinary])assert.equal((await u.client.rpc("staff_access_launch_roster_v1")).error?.code,"42501");
- assert.equal((await rpc(service,"registry_release_status_v1")).activated,false);
- log("Existing three-account binding matches exact grants; ordinary and finance sessions denied; no transfer or grants changed",{boundAccounts:3});
- const data={first_name:"AtomicNew",last_name:"Fixture",parish:"Synthetic Parish",ministries:["Mother Butler Guild"],service_year:2026,notes:null};
+ log("Existing three-account binding preserves grants; prepared DB denies v2 paths; exact synthetic activation succeeds only with matching catalog and references",{boundAccounts:3,preparedDenied:true,wrongCatalogDenied:true,activatedLocalOnly:true});
  const result=await rpc(registry.client,"registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data});assert.equal(result.status,"created");
  const duplicate=await rpc(registry.client,"registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data});assert.equal(duplicate.status,"review_required");
  assert.equal((await ordinary.client.rpc("registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data})).error?.code,"42501");
  const issued=await rpc(service,"allocate_certificate_issuance",{p_registry_id:selected.uid,p_member_ministry_id:selected.assignment});
  assert.equal(issued[0].issuance_number,2);
  assert.equal((await registry.client.rpc("allocate_certificate_issuance",{p_registry_id:selected.uid,p_member_ministry_id:selected.assignment})).error?.code,"42501");
- const raw=Buffer.from("Synthetic atomic CSV bytes");
- const manifest=await rpc(service,"registry_issue_application_csv_manifest_v2",{p_actor:registry.id,p_file_name:"atomic.csv",p_bytes_hex:raw.toString("hex"),p_rows:[{...data,first_name:"AtomicCsv",row_number:1}]});
+ const manifest=await rpc(service,"registry_issue_application_csv_manifest_v2",manifestArgs);
  assert.equal(manifest.row_count,1);
  assert.equal((await registry.client.rpc("registry_issue_application_csv_manifest_v2",{p_actor:registry.id,p_file_name:"atomic.csv",p_bytes_hex:raw.toString("hex"),p_rows:[data]})).error?.code,"42501");
  const badWrite=await service.from("members").update({notes:"denied"}).eq("id",selected.member);assert.ok(badWrite.error);
- log("Genuine signed v2 creation, duplicate routing, existing certificate counter and service-only application manifest exercised",{newRecord:true,duplicateReview:true,certificateReprint:true,manifestIssued:true,serviceDirectWriteDenied:true});
+ // Change a single effective function grant. Both readiness and the direct
+ // signed mutation path must fail until the exact catalog is restored.
+ sql("GRANT EXECUTE ON FUNCTION public.registry_release_status_v1() TO authenticated;");
+ assert.equal((await rpc(service,"registry_release_status_v1")).activated,false);
+ assert.equal((await registry.client.rpc("registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data})).error?.code,"42501");
+ sql("REVOKE EXECUTE ON FUNCTION public.registry_release_status_v1() FROM authenticated;");
+ assert.equal((await rpc(service,"registry_release_status_v1")).activated,true);
+ const freeze=psql("select registry_private.v2_freeze_release('Synthetic emergency freeze reference');",options());
+ assert.equal(freeze.status,0,freeze.stderr);assert.equal(freeze.stdout.trim(),"frozen");
+ assert.equal((await rpc(service,"registry_release_status_v1")).activated,false);
+ assert.equal((await registry.client.rpc("registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data})).error?.code,"42501");
+ deny(activate(),options(),/not prepared or already activated/);
+ log("Genuine signed v2 creation, duplicate routing, certificate counter and service-only manifest; schema drift and freeze deny direct RPC; no reactivation",{newRecord:true,duplicateReview:true,certificateReprint:true,manifestIssued:true,serviceDirectWriteDenied:true,driftDenied:true,freezeDenied:true});
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(()=>{fs.mkdirSync("rc1-atomic-evidence",{recursive:true});fs.writeFileSync("rc1-atomic-evidence/results.json",JSON.stringify({candidateSha256:createHash("sha256").update(candidate).digest("hex"),results},null,2));if(results.length!==5)process.exitCode=1;});
