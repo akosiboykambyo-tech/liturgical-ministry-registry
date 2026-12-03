@@ -1,0 +1,67 @@
+schema.REVIEW-ONLY.sql: OK
+commands.REVIEW-ONLY.sql: OK
+fixtures.REVIEW-ONLY.sql: OK
+run-disposable.sh: OK
+test.py: OK
+audit.py: OK
+run-audit.sh: OK
+audit-corrected-test-output.txt: OK
+schema.REVIEW-ONLY.sql: OK
+test.py: OK
+run-disposable.sh: OK
+README.md: OK
+ARCHITECTURE.md: OK
+ACCEPTANCE.md: OK
+postgresql-test-output.txt: OK
+inherited-domain-tests.txt: OK
+inherited-manifest-verification.txt: OK
+waiting for server to start.... done
+server started
+                                                             version                                                             |  current_database   | unix_socket_only 
+---------------------------------------------------------------------------------------------------------------------------------+---------------------+------------------
+ PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit | lmr_fs08_disposable | t
+(1 row)
+
+PASS incorrect remittance packet denied at signed evidence intake
+PASS document recorder cannot accept own acknowledgment
+PASS signed acknowledgment commits both stores
+PASS premature validation rolls back both stores
+PASS remaining acknowledgment
+PASS open discrepancy denies validation
+PASS signed discrepancy resolution
+PASS signed receipt validation
+PASS remittance balances correct
+PASS signed requisition authorization
+PASS release before receipt confirmation denied atomically
+PASS signed release receipt attestation
+PASS confirmed receipt cannot be rejected
+PASS signed release accepted after attestation
+PASS signed liquidation
+PASS signed return acknowledgment
+PASS signed direct payment
+PASS exact documentary replay
+PASS documentary replay cannot change reason
+PASS rejection retains both documentary records
+PASS recorder cancellation retains both documentary records
+PASS terminal rejection cannot be accepted
+PASS closure excludes terminal rejected/cancelled records
+PASS final approved budget exact actual and commitment
+PASS all nine kinds exercised with accepted disposition
+PASS old direct-pay bridge inaccessible in combined documentary fixture
+PASS private document helper inaccessible
+PASS authoritative ledger reconciles
+PASS integrated documentary linkage reconciles
+PASS revoked document verifier blocks accepted replay
+PASS privileged documentary reviewer substitution detected
+PASS two independent reviewers race on one documentary decision
+PASS document action revocation during observed lock wait
+PASS legacy review permission expiry during observed lock wait
+PASS authenticated stock flag
+PASS authenticated full inventory count
+PASS independent inventory review
+PASS inventory hold resolved against actual serial status
+PASS independent authenticated print recovery
+PASS authenticated calibration retirement
+PASS final combined authoritative reconciliation
+FS09C DOCUMENT NAMED CASES PASSED 41
+FS09C DOCUMENT FINAL REPORT {"ledger_revision": 172, "report": {"acknowledged": "10000", "actual": "15000", "budget": "40000", "collected": "10500", "committed": "19000", "curia_balance": null, "handed": "10000", "trial": {"1100": "500", "1200": "0", "1300": "10000", "1310": "0", "2100": "-500", "2300": "-10000", "3100": "0"}, "validated": "10000"}, "review_only": true}
