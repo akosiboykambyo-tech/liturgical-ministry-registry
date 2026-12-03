@@ -54,6 +54,37 @@ def read_policies(database):
     rows=json.loads(query(database,"SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY schemaname,tablename,policyname),'[]'::jsonb) FROM pg_policies p WHERE schemaname IN ('public','registry_private','auth','storage')",restore_role))
     return rows,canonical_policies(rows)
 
+# Probe real RLS with local SQL role/claim context. This does not claim a
+# restored GoTrue server or a fresh signed session in the restored database.
+# The preceding signed API/browser checks exercise genuine tokens on source.
+def settings_access_matrix(database):
+    expected_public=["public_maintenance","public_marquee"]
+    expected_admin=["certificate_template_qa","private_qa_only",*expected_public]
+    assert query(database,"SELECT count(*) FROM public.system_settings",restore_role)=="4","Unexpected settings fixture inventory"
+    def literal(value):
+        return "'"+value.replace("'","''")+"'"
+    def probe(role,claims):
+        assert role in ("anon","authenticated")
+        payload=json.dumps(claims,separators=(",",":"))
+        statements=("BEGIN; SET LOCAL ROLE "+role+"; SET LOCAL row_security=on;"
+                    +" SET LOCAL request.jwt.claims="+literal(payload)+";"
+                    +" SET LOCAL request.jwt.claim.sub="+literal(claims.get("sub",""))+";"
+                    +" SET LOCAL request.jwt.claim.role="+literal(role)+";"
+                    +" SELECT jsonb_build_object('role',current_user,'rls',row_security_active('public.system_settings'::regclass),'keys',coalesce(jsonb_agg(key ORDER BY key),'[]'::jsonb)) FROM public.system_settings; ROLLBACK;")
+        raw=subprocess.check_output(prefix+["psql","-X","-qAt","-v","ON_ERROR_STOP=1","-U",restore_role,"-d",database,"-c",statements],text=True).strip()
+        result=json.loads(raw)
+        assert result["role"]==role and result["rls"] is True,"RLS probe must not run with owner/bypass privileges"
+        return result["keys"]
+    matrix={"anonymous":probe("anon",{"role":"anon"})}
+    assert matrix["anonymous"]==expected_public,"Anonymous visibility differs from the public allowlist"
+    for actor in ["registry","ordinary","cowl","curia","former-registry","former-cowl","former-curia"]:
+        email="v2-launch-"+actor+"@local.invalid"
+        uid=query(database,"SELECT id::text FROM auth.users WHERE email="+literal(email),restore_role)
+        assert re.fullmatch(r"[0-9a-f-]{36}",uid),"Expected one synthetic staff identity"
+        matrix[actor]=probe("authenticated",{"role":"authenticated","sub":uid,"email":email})
+        assert matrix[actor]==(expected_admin if actor=="registry" else expected_public),"Unexpected settings visibility: "+actor
+    return matrix
+
 def snapshot(database):
     # Digest row contents in a deterministic order. Never print values or hashes.
     result={}
@@ -118,6 +149,7 @@ assert query("postgres", "SELECT count(*)>0 FROM aclexplode(acldefault('r',(SELE
 assert query("postgres", "SELECT count(*)>=0 FROM (SELECT pg_get_userbyid(d.defaclrole)::text||':'||coalesce(n.nspname::text,'GLOBAL')||':'||d.defaclobjtype::text AS acl_key FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace) keys",restore_role)=="t"
 assert query("postgres", "SELECT has_table_privilege('postgres','public.members','MAINTAIN') IS NOT NULL",restore_role)=="t"
 source_policy_rows,_=read_policies("postgres")
+source_settings_access=settings_access_matrix("postgres")
 before=snapshot("postgres")
 for table in ["public.members","public.member_ministries","public.audit_logs","public.fs_staff_grants","registry_private.identity_review_cases","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users"]:
     assert int(before[table].split(":")[0])>0,table+" must be populated"
@@ -170,6 +202,15 @@ with tempfile.TemporaryDirectory(prefix="lmr-gate4-") as work:
             subprocess.run(prefix+["rm","-f",main_remote,acl_remote],check=True)
         restored_policy_rows,_=read_policies(target)
         after=snapshot(target)
+        assert settings_access_matrix(target)==source_settings_access,"Restored public/private settings visibility differs"
+        print("PASS RESTORE SETTINGS ACCESS: anonymous, active Registry, ordinary, Finance and former staff match explicit expected allowlists on both databases",flush=True)
+        # Safe to show ONLY the known synthetic fixture expression on mismatch.
+        policy_key=json.dumps(["public","system_settings","rc1_prod_public_site_settings_select"],separators=(",",":"))
+        source_policy=before["policies"].get(policy_key)
+        restored_policy=after["policies"].get(policy_key)
+        if source_policy!=restored_policy:
+            print("RESTORE SETTINGS POLICY SOURCE QUAL:",source_policy.get("qual") if source_policy else "<missing>",flush=True)
+            print("RESTORE SETTINGS POLICY DESTINATION QUAL:",restored_policy.get("qual") if restored_policy else "<missing>",flush=True)
         if before["policies"]==after["policies"] and source_policy_rows!=restored_policy_rows:
             print("RESTORE POLICY REPRESENTATION: TO-role ordering differs; all policy identities, role memberships and other fields match",flush=True)
         if after!=before:
@@ -188,6 +229,6 @@ with tempfile.TemporaryDirectory(prefix="lmr-gate4-") as work:
                 else: print("RESTORE FINGERPRINT DIFFERENCE:",k,flush=True)
             raise AssertionError("Restored schema, privileges or data differ from source")
         assert snapshot("postgres")==before,"source changed during rehearsal"
-        print(json.dumps({"status":"PASS GATE 4 POPULATED DATABASE RESTORE","tables_verified":len(tables),"policies_verified":len(before["policies"]),"archive_bytes":archive.stat().st_size,"dump_seconds":round(dump_seconds,2),"restore_and_verify_seconds":round(time.monotonic()-restore_start,2),"scope":"synthetic, same-cluster separate database; no live recovery point"}))
+        print(json.dumps({"status":"PASS GATE 4 POPULATED DATABASE RESTORE","tables_verified":len(tables),"policies_verified":len(before["policies"]),"settings_role_probes":len(source_settings_access)*2,"archive_bytes":archive.stat().st_size,"dump_seconds":round(dump_seconds,2),"restore_and_verify_seconds":round(time.monotonic()-restore_start,2),"scope":"synthetic, same-cluster separate database; no live recovery point"}))
     finally:
         query("postgres","DROP DATABASE "+target+" WITH (FORCE)",restore_role)
