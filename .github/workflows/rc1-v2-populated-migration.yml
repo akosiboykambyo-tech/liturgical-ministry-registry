@@ -22,3 +22,84 @@ jobs:
           sudo -u postgres createdb lmr_v2_disposable
           trap 'sudo -u postgres dropdb lmr_v2_disposable' EXIT
           python3 -B scripts/qa/rc1-v2-populated-migration.py
+
+  atomic-consolidated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        with:
+          version: 2.84.2
+      - name: Start dedicated local pre-v2 stack
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/rc1-atomic"
+          cd "$RUNNER_TEMP/rc1-atomic"
+          supabase init
+          docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 rc1-atomic-local
+          if ! supabase start --network-id rc1-atomic-local -x studio,postgres-meta,imgproxy,logflare,vector,edge-runtime,realtime,supavisor > "$RUNNER_TEMP/rc1-atomic-start.log" 2>&1; then
+            echo 'Disposable stack startup failed; no credential-bearing logs printed.'
+            exit 1
+          fi
+          supabase status -o env > "$RUNNER_TEMP/rc1-atomic-env"
+          chmod 600 "$RUNNER_TEMP/rc1-atomic-env"
+      - name: Reconstruct representative pre-v2 dependencies before any v2 DDL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          run_sql() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54322 -U postgres -d postgres "$@"; }
+          test "$(run_sql -Atc "select current_database()||':'||coalesce(to_regclass('public.members')::text,'empty')")" = postgres:empty
+          run_sql -f tests/qa/rc1-live-prodshape-schema.sql
+          python3 scripts/qa/rc1-extract-production-rpc.py "$RUNNER_TEMP/atomic-legacy.sql"
+          run_sql -f "$RUNNER_TEMP/atomic-legacy.sql"
+          run_sql -c "CREATE TABLE registry_private.v2_disposable_fixture(marker text PRIMARY KEY); INSERT INTO registry_private.v2_disposable_fixture VALUES ('synthetic-rc1-v2');"
+          run_sql -f tests/qa/rc1-v2-module-fixture.sql
+          run_sql -f tests/qa/annual-validity-dependent-schema.fixture.sql
+          run_sql -f tests/qa/annual-validity-production-routines.fixture.sql
+          run_sql -c "REVOKE ALL ON FUNCTION registry_private.enforce_member_ministry_year_v1() FROM PUBLIC,anon,authenticated,service_role;"
+          run_sql -f supabase/migrations/202610150001_add_verification_rate_limiting.sql
+          run_sql -f supabase/migrations/20261110010332_finance_role_grants_readonly_foundation.sql
+          run_sql -f supabase/migrations/20261110031102_finance_readonly_workspace_roles_production.sql
+          # Only the two SYNTHETIC pre-v2 fixture copies change their v2-exists
+          # prerequisite to v2-absent. Their disposable markers stay mandatory.
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          for n in ("annual","public"):
+              p=Path("tests/qa/rc1-v2-"+n+"-dependencies.fixture.sql")
+              s=p.read_text()
+              anchor="to_regprocedure('public.registry_submit_registration_v2(uuid,jsonb)') IS NULL"
+              assert s.count(anchor)==1 and 'synthetic-rc1-v2' in s
+              (Path(os.environ["RUNNER_TEMP"])/("atomic-"+n+".sql")).write_text(s.replace(anchor,anchor.replace("IS NULL","IS NOT NULL"),1))
+          PY
+          run_sql -f "$RUNNER_TEMP/atomic-annual.sql"
+          run_sql -f "$RUNNER_TEMP/atomic-public.sql"
+          run_sql -f tests/qa/rc1-v2-prod-policy-drift-fixture.sql
+          run_sql -c "GRANT ALL ON public.members,public.member_ministries,public.duplicate_flags,public.import_batches,public.audit_logs TO authenticated,service_role; GRANT ALL ON public.duplicate_flags,public.import_batches TO anon; GRANT UPDATE(notes) ON public.members TO authenticated; NOTIFY pgrst,'reload schema';"
+      - name: Run atomic DDL, rollback, existing-row and signed restricted-path rehearsal
+        env:
+          CI: 'true'
+        run: RC1_LOCAL_ENV="$RUNNER_TEMP/rc1-atomic-env" node scripts/qa/rc1-consolidated-operational-qa.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rc1-atomic-operational-evidence
+          path: rc1-atomic-evidence/
+          if-no-files-found: warn
+      - name: Tear down local stack
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/rc1-atomic" ]; then
+            cd "$RUNNER_TEMP/rc1-atomic"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+          fi
+          rm -f "$RUNNER_TEMP/rc1-atomic-env" "$RUNNER_TEMP/rc1-atomic-start.log"

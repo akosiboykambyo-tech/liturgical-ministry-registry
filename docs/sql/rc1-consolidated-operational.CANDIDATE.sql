@@ -3658,10 +3658,10 @@ BEGIN
    THEN RAISE EXCEPTION 'Unexpected private relation grant: % %',t.name,r; END IF;
   END LOOP;
  END LOOP;
- FOR p IN SELECT n.nspname,p.oid,p.oid::regprocedure AS sig,p.proname FROM pg_proc p
- JOIN pg_namespace n ON n.oid=p.pronamespace
+ FOR p IN SELECT n.nspname,f.oid,f.oid::regprocedure AS sig,f.proname FROM pg_proc f
+ JOIN pg_namespace n ON n.oid=f.pronamespace
  WHERE n.nspname IN ('registry_private','public')
- AND NOT EXISTS(SELECT 1 FROM pg_temp.rc1_preexisting_routines b WHERE b.oid=p.oid)
+ AND NOT EXISTS(SELECT 1 FROM pg_temp.rc1_preexisting_routines b WHERE b.oid=f.oid)
  LOOP
   EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,anon,authenticated,service_role',p.sig);
   IF p.nspname='public' THEN
@@ -3686,8 +3686,8 @@ BEGIN
    THEN RAISE EXCEPTION 'Unexpected core mutation grant: % %',t.name,r; END IF;
   END LOOP;
  END LOOP;
- IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-  WHERE n.nspname='registry_private' AND p.proname LIKE '%fixture%')
+ IF EXISTS(SELECT 1 FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace
+  WHERE n.nspname='registry_private' AND f.proname LIKE '%fixture%')
  THEN RAISE EXCEPTION 'Fixture-only routine forbidden in operational candidate'; END IF;
  IF EXISTS(SELECT 1 FROM registry_private.identity_reviewer_grants)
  OR EXISTS(SELECT 1 FROM registry_private.v2_evidence_custodian_grants)
