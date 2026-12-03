@@ -32,12 +32,34 @@ print(f"Recovery preflight: PostgreSQL server_version_num={server_version_num}",
 target="lmr_gate4_restore"
 assert query("postgres","SELECT count(*) FROM pg_database WHERE datname='"+target+"'")=="0"
 tables=["public.members","public.member_ministries","public.audit_logs","public.duplicate_flags","public.import_batches","public.fs_staff_grants","public.certificate_downloads","public.recommendation_renewal_batches","public.recommendation_renewal_memberships","public.public_reports","public.name_correction_requests","public.system_settings","public.signatories","public.scanned_duplicates","public.renewal_review_items","registry_private.registration_administrators","registry_private.identity_review_cases","registry_private.identity_review_events","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users","auth.identities","storage.buckets","storage.objects"]
+def canonical_policies(rows):
+    # TO-role order does not change a PostgreSQL policy's authorization.
+    # Preserve every other catalog field verbatim, including both expressions,
+    # command and permissive/restrictive mode. Never discard a role or policy.
+    policies={}
+    for row in rows:
+        key=json.dumps([row["schemaname"],row["tablename"],row["policyname"]],separators=(",",":"))
+        assert key not in policies,"Duplicate policy catalog identity"
+        policies[key]={**row,"roles":sorted(row["roles"])}
+    return policies
+
+# Guard against a comparison that accidentally accepts changed authorization.
+_policy={"schemaname":"public","tablename":"synthetic","policyname":"qa_policy","roles":["authenticated","anon"],"cmd":"SELECT","permissive":"PERMISSIVE","qual":"true","with_check":None}
+assert canonical_policies([_policy])==canonical_policies([{**_policy,"roles":["anon","authenticated"]}])
+for _change in [{"roles":["authenticated"]},{"roles":["authenticated","anon","service_role"]},{"qual":"false"},{"with_check":"true"},{"cmd":"ALL"},{"permissive":"RESTRICTIVE"},{"policyname":"different"}]:
+    assert canonical_policies([_policy])!=canonical_policies([{**_policy,**_change}]),"Authorization change must fail comparison"
+assert canonical_policies([_policy])!=canonical_policies([]),"Missing policy must fail comparison"
+
+def read_policies(database):
+    rows=json.loads(query(database,"SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY schemaname,tablename,policyname),'[]'::jsonb) FROM pg_policies p WHERE schemaname IN ('public','registry_private','auth','storage')",restore_role))
+    return rows,canonical_policies(rows)
+
 def snapshot(database):
     # Digest row contents in a deterministic order. Never print values or hashes.
     result={}
     for table in tables:
         result[table]=query(database,"SELECT count(*)::text || ':' || md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM "+table+" t")
-    result["policies"]=query(database,"SELECT md5(coalesce(string_agg(to_jsonb(p)::text,',' ORDER BY schemaname,tablename,policyname),'')) FROM pg_policies p WHERE schemaname IN ('public','registry_private')")
+    _,result["policies"]=read_policies(database)
     # ACL arrays are unordered; NULL means the built-in default. Expand every
     # ACL into sorted grants (including grantor and grant option), retaining
     # ownership, RLS flags, column grants, defaults and effective API rights.
@@ -95,9 +117,12 @@ assert query("postgres", "SELECT count(*)>0 FROM aclexplode(acldefault('r',(SELE
 # Verify the catalog key expression against the actual PostgreSQL types.
 assert query("postgres", "SELECT count(*)>=0 FROM (SELECT pg_get_userbyid(d.defaclrole)::text||':'||coalesce(n.nspname::text,'GLOBAL')||':'||d.defaclobjtype::text AS acl_key FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace) keys",restore_role)=="t"
 assert query("postgres", "SELECT has_table_privilege('postgres','public.members','MAINTAIN') IS NOT NULL",restore_role)=="t"
+source_policy_rows,_=read_policies("postgres")
 before=snapshot("postgres")
 for table in ["public.members","public.member_ministries","public.audit_logs","public.fs_staff_grants","registry_private.identity_review_cases","registry_private.v2_launch_staff_appointments","registry_private.v2_launch_transfer_events","auth.users"]:
     assert int(before[table].split(":")[0])>0,table+" must be populated"
+for table in ["public.certificate_downloads","public.recommendation_renewal_batches","public.recommendation_renewal_memberships","public.public_reports","public.name_correction_requests","public.system_settings","public.signatories","storage.objects"]:
+    assert int(before[table].split(":")[0])>0,table+" must be populated by the expanded signed rehearsal"
 started=time.monotonic()
 with tempfile.TemporaryDirectory(prefix="lmr-gate4-") as work:
     archive=pathlib.Path(work)/"synthetic.dump"
@@ -143,7 +168,10 @@ with tempfile.TemporaryDirectory(prefix="lmr-gate4-") as work:
             assert json.loads(query(target,graphql_meta_sql,restore_role))==graphql_source,"GraphQL wrapper definition/ownership/ACL/extension differs"
         finally:
             subprocess.run(prefix+["rm","-f",main_remote,acl_remote],check=True)
+        restored_policy_rows,_=read_policies(target)
         after=snapshot(target)
+        if before["policies"]==after["policies"] and source_policy_rows!=restored_policy_rows:
+            print("RESTORE POLICY REPRESENTATION: TO-role ordering differs; all policy identities, role memberships and other fields match",flush=True)
         if after!=before:
             for k in before:
                 if after.get(k)==before[k]: continue
@@ -160,6 +188,6 @@ with tempfile.TemporaryDirectory(prefix="lmr-gate4-") as work:
                 else: print("RESTORE FINGERPRINT DIFFERENCE:",k,flush=True)
             raise AssertionError("Restored schema, privileges or data differ from source")
         assert snapshot("postgres")==before,"source changed during rehearsal"
-        print(json.dumps({"status":"PASS GATE 4 POPULATED DATABASE RESTORE","tables_verified":len(tables),"archive_bytes":archive.stat().st_size,"dump_seconds":round(dump_seconds,2),"restore_and_verify_seconds":round(time.monotonic()-restore_start,2),"scope":"synthetic, same-cluster separate database; no live recovery point"}))
+        print(json.dumps({"status":"PASS GATE 4 POPULATED DATABASE RESTORE","tables_verified":len(tables),"policies_verified":len(before["policies"]),"archive_bytes":archive.stat().st_size,"dump_seconds":round(dump_seconds,2),"restore_and_verify_seconds":round(time.monotonic()-restore_start,2),"scope":"synthetic, same-cluster separate database; no live recovery point"}))
     finally:
         query("postgres","DROP DATABASE "+target+" WITH (FORCE)",restore_role)
