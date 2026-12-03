@@ -1,0 +1,4 @@
+06587b418e8d6a4c16e6a5fc35959826aab0298fe8f211db37ba53c5e21b663f  operations.REVIEW-ONLY.sql
+15da9c0122b4ee3aeaba72fefe4103e3f8ded3f8b787d595604db3e89607f01b  test-operations.py
+2d1c5b25e4e6d74cba9a1fb865be2185c1bb02e6cc6078d6892e9b4a2122ecd3  run-operations.sh
+003ee28ba45f4f47771ee98dc930a6b21964b563078048ebe4d8484c59a06563  operations-test-output.txt

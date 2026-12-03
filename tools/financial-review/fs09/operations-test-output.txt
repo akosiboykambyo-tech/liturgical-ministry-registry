@@ -1,0 +1,72 @@
+schema.REVIEW-ONLY.sql: OK
+commands.REVIEW-ONLY.sql: OK
+fixtures.REVIEW-ONLY.sql: OK
+run-disposable.sh: OK
+test.py: OK
+audit.py: OK
+run-audit.sh: OK
+audit-corrected-test-output.txt: OK
+schema.REVIEW-ONLY.sql: OK
+test.py: OK
+run-disposable.sh: OK
+README.md: OK
+ARCHITECTURE.md: OK
+ACCEPTANCE.md: OK
+postgresql-test-output.txt: OK
+inherited-domain-tests.txt: OK
+inherited-manifest-verification.txt: OK
+waiting for server to start.... done
+server started
+                                                             version                                                             |  current_database   | unix_socket_only 
+---------------------------------------------------------------------------------------------------------------------------------+---------------------+------------------
+ PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit | lmr_fs08_disposable | t
+(1 row)
+
+PASS forged operational assertion denied
+PASS exact evidence payload binding
+PASS unknown scope denied
+PASS self verification denied
+PASS documentary command not on operational allowlist
+PASS period close not on operational allowlist
+PASS authenticated obligation committed
+PASS exact replay uses original ledger revision
+PASS proof cannot be consumed twice
+PASS authenticated claim
+PASS authenticated collection
+PASS authenticated booklet registration
+PASS authenticated custody acknowledgment
+PASS authenticated calibration
+PASS independent calibration approval
+PASS receipt reservation
+PASS receipt issuance
+PASS receipt print intent
+PASS receipt confirmed
+PASS remittance batch
+PASS remittance submission
+PASS remittance handover
+PASS budget draft
+PASS budget approval
+PASS requisition
+PASS requisition endorsement
+PASS failed financial command rolls back proof consumption and ledger
+PASS revoked action rejects exact replay
+PASS revoked evidence verifier denies application
+PASS scope hold blocks operation
+PASS concurrent operations share ledger revision
+PASS observer report contains real synthetic balances
+PASS unauthorized report denied
+PASS private operation proof unavailable
+PASS private ledger worker unavailable
+PASS ledger reconciliation after signed operations
+PASS operational proof and apply records forced RLS
+PASS authenticated expense
+PASS authenticated fund return
+PASS release cannot be overspent after full disposition
+PASS cash expense reflected in actual expenditure
+PASS unknown command field cannot be verified
+PASS evidence reference and content digest globally unique
+PASS reconciler detects privileged altered ledger linkage
+PASS action revocation during observed lock wait rejects operation
+PASS legacy permission expiry during observed lock wait rejects operation
+FS09C NAMED CASES PASSED 46
+FS09C FINAL REPORT {"ledger_revision": 72, "report": {"acknowledged": "0", "actual": "6000", "budget": "60000", "collected": "10000", "committed": "4000", "curia_balance": null, "handed": "10000", "trial": {"1100": "0", "1200": "10000", "1300": "0", "1310": "4000", "2100": "-10000", "2300": "-10000", "3100": "6000"}, "validated": "0"}, "review_only": true}
