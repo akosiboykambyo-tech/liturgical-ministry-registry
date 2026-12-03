@@ -97,9 +97,33 @@ async function run(){
  assert.equal(history(legacy.p_batch_id),1);
  assert.equal(snapshot(oldRenewal.assignments[0]).renewal_date,day(-3));
  log("Observed production routines reproduced three defects on synthetic records",{oldAllocatorCurrentRejected:true,oldAllocatorMissingAccepted:true,oldRenewalStaleMissingLetterAccepted:true});
- // Apply only the local-guarded review candidate, never a live migration.
- const patch=spawnSync("psql",["-X","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-f",path.join(root,"docs/sql/annual-validity-enforcement.REVIEW-ONLY.sql")],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
- assert.equal(patch.status,0,patch.stderr);
+ // Exercise the exact operational candidate bytes, outside migration auto-discovery.
+ // The disposable local target alone supplies the scoped target fingerprint.
+ const candidate=fs.readFileSync(path.join(root,"docs/sql/annual-validity-operational.CANDIDATE.sql"),"utf8");
+ assert.match(candidate,/\nCOMMIT;\s*$/);
+ const fingerprint=sql("select encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex') from pg_catalog.pg_control_system()");
+ assert.match(fingerprint,/^[a-f0-9]{64}$/);
+ function state(){
+  const tables=["members","member_ministries","certificate_downloads","recommendation_renewal_batches","recommendation_renewal_memberships","audit_logs"];
+  return {rows:tables.map(t=>sql("select count(*)::text||':'||md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' order by md5(to_jsonb(t)::text)),'')) from public."+t+" t")),storage:sql("select md5(coalesce(string_agg(md5(to_jsonb(o)::text),',' order by md5(to_jsonb(o)::text)),'')) from storage.objects o"),staff:sql("select md5(coalesce(string_agg(md5(to_jsonb(a)::text),',' order by md5(to_jsonb(a)::text)),'')) from registry_private.registration_administrators a"),routines:sql("select jsonb_agg(jsonb_build_array(p.oid,p.proowner,p.proacl,p.prosecdef,p.proconfig,pg_get_functiondef(p.oid)) order by p.oid)::text from pg_proc p where p.oid in ('public.allocate_certificate_issuance(text,uuid)'::regprocedure,'public.process_recommendation_renewal_batch(uuid,text,text,text,date,date,uuid[],text)'::regprocedure,'registry_private.enforce_member_ministry_year_v1()'::regprocedure,'public.check_renewal_admin_access()'::regprocedure)")};
+ }
+ function apply(body,target,reference="synthetic-local-review-only"){
+  return spawnSync("psql",["-X","-q","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres"],{input:body,encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password),PGOPTIONS:"-c lmr.release_target_fingerprint="+target+(reference?" -c lmr.release_review_reference="+reference:"")}});
+ }
+ const original=state();
+ const wrongTarget=apply(candidate,"0".repeat(64));assert.notEqual(wrongTarget.status,0);assert.match(wrongTarget.stderr,/target identity mismatch/);assert.deepEqual(state(),original);
+ const noReview=apply(candidate,fingerprint,"");assert.notEqual(noReview.status,0);assert.match(noReview.stderr,/missing review reference/);assert.deepEqual(state(),original);
+ // Explicit unexpected EXECUTE grant must block before any replacement.
+ sql("GRANT EXECUTE ON FUNCTION public.allocate_certificate_issuance(text,uuid) TO anon");
+ const drift=state();const denied=apply(candidate,fingerprint);assert.notEqual(denied.status,0);assert.match(denied.stderr,/ACL drift/);assert.deepEqual(state(),drift);
+ sql("REVOKE EXECUTE ON FUNCTION public.allocate_certificate_issuance(text,uuid) FROM anon");
+ assert.deepEqual(state(),original);
+ const rollback=apply(candidate.replace(/\nCOMMIT;\s*$/,"\nROLLBACK;\n"),fingerprint);
+ assert.equal(rollback.status,0,rollback.stderr);assert.deepEqual(state(),original);
+ const patch=apply(candidate,fingerprint);assert.equal(patch.status,0,patch.stderr);
+ const after=state();assert.deepEqual({...after,routines:original.routines},original);assert.notEqual(after.routines,original.routines);
+ const replay=apply(candidate,fingerprint);assert.notEqual(replay.status,0);assert.match(replay.stderr,/routine definition or owner drift/);assert.deepEqual(state(),after);
+ log("Exact operational annual candidate: target/reference/ACL drift denied, full rollback, existing rows and grants preserved, replay denied",{candidateScope:"three routine replacements, no live migration",wrongTargetDenied:true,missingReviewDenied:true,aclDriftDenied:true,rollbackPreserved:true,existingDataPreserved:true,replayDenied:true});
  const record=await lookup(boundary);
  assert.equal(status.getRecordPublicStatus(record.member_ministries).label,"Registered for 1 of 2 ministries");
  assert.equal(status.getMembershipPublicStatus(record.member_ministries.find(x=>x.id===a)).label,"Registered");
@@ -160,4 +184,4 @@ async function run(){
  code(await admin.client.rpc("process_recommendation_renewal_batch",correct),"42501");
  log("Revoked signed session denied, service-only allocation, new invalid/future anchor rejected",{revocationImmediate:true,productionParityNotClaimed:true});
 }
-run().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>{fs.mkdirSync("annual-validity-qa-artifacts",{recursive:true});fs.writeFileSync("annual-validity-qa-artifacts/results.json",JSON.stringify(results,null,2));console.log(JSON.stringify(results,null,2));if(results.length!==5)process.exitCode=1;});
+run().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>{fs.mkdirSync("annual-validity-qa-artifacts",{recursive:true});fs.writeFileSync("annual-validity-qa-artifacts/results.json",JSON.stringify(results,null,2));console.log(JSON.stringify(results,null,2));if(results.length!==6)process.exitCode=1;});

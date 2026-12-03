@@ -11,6 +11,7 @@ on:
       - "app/api/certificates/**"
       - "components/member-detail-drawer.tsx"
       - "docs/sql/annual-validity-enforcement.REVIEW-ONLY.sql"
+      - "docs/sql/annual-validity-operational.CANDIDATE.sql"
       - "tests/qa/**"
       - "scripts/annual-validity-signed-qa.cjs"
       - ".github/workflows/annual-validity-qa.yml"
@@ -59,6 +60,8 @@ jobs:
           run_sql -f tests/qa/rc1-v2-module-fixture.sql
           run_sql -f tests/qa/annual-validity-dependent-schema.fixture.sql
           run_sql -f tests/qa/annual-validity-production-routines.fixture.sql
+          # Match captured live trigger EXECUTE ACL (owner only), not default fixture ACL.
+          run_sql -c "REVOKE ALL ON FUNCTION registry_private.enforce_member_ministry_year_v1() FROM PUBLIC, anon, authenticated, service_role;"
           run_sql -f supabase/migrations/202610150001_add_verification_rate_limiting.sql
           run_sql -c "REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON public.members,public.member_ministries FROM anon,authenticated; NOTIFY pgrst, 'reload schema';"
       - name: Genuine signed annual validity and actual public route acceptance
