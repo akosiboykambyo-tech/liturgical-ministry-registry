@@ -1,7 +1,7 @@
 import type { Member, MemberMinistry } from "@/lib/types";
 import { getExpirationStatus } from "@/lib/constants";
 
-/** Matches the existing Member Records certificate status/expiry gate.
+/** Matches the approved inclusive annual-validity certificate gate.
  * This batch preflight never alters member data, issuance counts or validity.
  */
 export type BulkCertificateMember = Member & { member_ministries: MemberMinistry[] };
@@ -37,7 +37,7 @@ export function buildBulkCertificatePlan(
     const name = (member.first_name + " " + member.last_name).trim();
     const assignments = (member.member_ministries ?? []).filter((entry) =>
       requested.has(entry.ministry)
-    );
+    ).slice().sort((a, b) => a.ministry.localeCompare(b.ministry) || String(a.id).localeCompare(String(b.id)));
 
     if (assignments.length === 0) {
       excluded.push({
@@ -57,7 +57,7 @@ export function buildBulkCertificatePlan(
       const expiration = getExpirationStatus(assignment.expiration_date);
       let reason: string | null = null;
 
-      if (!member.uid || member.uid === "PENDING") {
+      if (!member.uid?.trim() || member.uid.trim() === "PENDING") {
         reason = "Member does not have an issued registry UID.";
       } else if (!assignment.id || !assignment.member_id || assignment.member_id !== member.id) {
         reason = "Ministry assignment is missing or does not belong to this member.";
@@ -65,9 +65,10 @@ export function buildBulkCertificatePlan(
         reason = "Ministry is " + assignment.status + "; verification is required.";
       } else if (expiration === "expired") {
         reason = "Ministry registration has expired.";
-      } else if (expiration === "expiring_soon") {
-        reason = "Ministry registration expires within 30 days.";
+      } else if (expiration === "none") {
+        reason = "Ministry registration validity is not established.";
       }
+      // Expiring soon is a reminder, not invalid registration; expiry is inclusive.
 
       if (reason) {
         excluded.push({ memberId: member.id, memberName: name, ministry: assignment.ministry, reason });
@@ -78,6 +79,15 @@ export function buildBulkCertificatePlan(
   }
 
   return { eligible, excluded };
+}
+
+/** One bounded PDF per operator click; stable boundaries retain the reviewed order. */
+export function certificateBatchParts<T>(entries: readonly T[]): T[][] {
+  const parts: T[][] = [];
+  for (let i = 0; i < entries.length; i += MAX_BULK_CERTIFICATES) {
+    parts.push(entries.slice(i, i + MAX_BULK_CERTIFICATES));
+  }
+  return parts;
 }
 
 /** A changed live record requires another review before generating the PDF. */
