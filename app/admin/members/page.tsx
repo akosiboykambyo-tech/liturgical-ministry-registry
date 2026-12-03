@@ -20,6 +20,7 @@ import {
   getExpirationStatus,
 } from "@/lib/constants";
 import type { Member, MemberMinistry } from "@/lib/types";
+import { todayInManila } from "@/lib/registration-validity";
 import {
   Loader2,
   Search,
@@ -281,16 +282,14 @@ export default function MembersListPage() {
     }
 
     if (dashboardAttention === "expiring") {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const future = new Date(today);
-      future.setDate(future.getDate() + 30);
+      const today = todayInManila();
+      const future = new Date(Date.parse(today + "T00:00:00Z") + 30 * 86400000).toISOString().slice(0, 10);
 
       query = query
-        .not("matched_memberships.document_url", "is", null)
+        .in("matched_memberships.status", ["New", "Renewed"])
         .not("matched_memberships.expiration_date", "is", null)
-        .gte("matched_memberships.expiration_date", today.toISOString().slice(0, 10))
-        .lte("matched_memberships.expiration_date", future.toISOString().slice(0, 10));
+        .gte("matched_memberships.expiration_date", today)
+        .lte("matched_memberships.expiration_date", future);
     }
 
     // Apply status filter to the per-ministry relationship.
@@ -405,21 +404,19 @@ export default function MembersListPage() {
       }
 
       if (dashboardAttention === "expiring") {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const future = new Date(today);
-        future.setDate(future.getDate() + 30);
+        const today = todayInManila();
+        const future = new Date(Date.parse(today + "T00:00:00Z") + 30 * 86400000).toISOString().slice(0, 10);
 
         query = query
-          .not("matched_memberships.document_url", "is", null)
+          .in("matched_memberships.status", ["New", "Renewed"])
           .not("matched_memberships.expiration_date", "is", null)
           .gte(
             "matched_memberships.expiration_date",
-            today.toISOString().slice(0, 10)
+            today
           )
           .lte(
             "matched_memberships.expiration_date",
-            future.toISOString().slice(0, 10)
+            future
           );
       }
 
