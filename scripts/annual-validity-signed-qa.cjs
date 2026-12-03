@@ -17,7 +17,7 @@ assert.ok(env.ANON_KEY&&env.SERVICE_ROLE_KEY);
 const results=[];
 const q=x=>"'"+String(x).replaceAll("'","''")+"'";
 function sql(query,expectFail=false){
- const p=spawnSync("psql",["-X","-At","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-c",query],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
+ const p=spawnSync("psql",["-X","-qAt","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres","-c",query],{encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password)}});
  if(expectFail){assert.notEqual(p.status,0);return p.stderr;}
  assert.equal(p.status,0,"Local SQL assertion failed: "+p.stderr);return p.stdout.trim();
 }
