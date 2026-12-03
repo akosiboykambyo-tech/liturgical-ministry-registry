@@ -1,0 +1,56 @@
+name: Certificate PDF and print QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/certificate.ts"
+      - "components/certificate-*.tsx"
+      - "app/admin/certificates/**"
+      - "app/verify/**"
+      - "scripts/certificate-browser-qa.cjs"
+      - ".github/workflows/certificate-qa.yml"
+permissions:
+  contents: read
+jobs:
+  certificate-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://ci.invalid.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-only-placeholder-not-an-auth-key
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Install isolated browser and PDF inspector
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cert-playwright" --no-save --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/cert-playwright/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -y poppler-utils fonts-dejavu-core
+      - name: Generate and inspect PDFs through actual browser flows
+        run: |
+          set -euo pipefail
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/certificate-next.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:3000/ >/dev/null
+          NODE_PATH="$RUNNER_TEMP/cert-playwright/node_modules" node scripts/certificate-browser-qa.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: certificate-qa-evidence
+          path: |
+            certificate-qa-artifacts/
+            /tmp/certificate-next.log
+          if-no-files-found: warn
