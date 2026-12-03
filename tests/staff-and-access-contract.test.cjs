@@ -5,11 +5,13 @@ test("Staff and Access remains nested under System Management",()=>{
  assert.match(read("app/admin/layout.tsx"),/pathname === "\/admin\/staff-access"/);
  assert.match(read("app/admin/staff-access/page.tsx"),/focus-visible:outline/);
 });
-test("Launch directory is JWT-scoped, loopback-only and has no provisioning path",()=>{
+test("Launch directory is JWT-scoped, target-bound and has no provisioning path",()=>{
  const route=read("app/api/admin/staff-access/route.ts");
  assert.match(route,/auth\.getUser\(token\)/);
  assert.match(route,/staff_access_launch_roster_v1/);
- assert.match(route,/LMR_V2_DISPOSABLE !== "true"/);
+ assert.match(route,/registryV2ServerMode\(\)/);
+ assert.match(route,/mode.kind === "disabled"/);
+ assert.match(route,/registryV2ServerReady\(mode\)/);
  assert.match(route,/POST\(\)[\s\S]*?return reply\(403/);
  assert.doesNotMatch(route,/SERVICE_ROLE|inviteUserByEmail|listUsers|staff_access_change/);
  assert.doesNotMatch(read("app/admin/staff-access/page.tsx"),/Send Invitation|Grant Role|Revoke Role/);

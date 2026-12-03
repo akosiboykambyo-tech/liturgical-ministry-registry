@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { MAX_CSV_BYTES, parseRegistryCsv } from "@/lib/registry-v2-csv";
+import { registryV2ServerMode, registryV2ServerReady } from "@/lib/registry-v2-release-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,19 +9,19 @@ function reply(status: number, data: unknown) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 export async function POST(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const mode = registryV2ServerMode();
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  // No remote TEST or production activation is permitted by this candidate.
-  if (process.env.LMR_V2_DISPOSABLE !== "true" || !url || !anon || !service ||
-      !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
+  if (mode.kind === "disabled" || !anon || !service)
     return reply(503, { error: "Trusted registration import is not enabled." });
+  const url = mode.url;
   const token = request.headers.get("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1];
   if (!token || token.length > 8192) return reply(401, { error: "Sign in again." });
   const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
   try {
     const { data, error } = await auth.auth.getUser(token);
-    if (error || !data.user) return reply(401, { error: "Sign in again." });
+    if (error || !data.user || data.user.is_anonymous) return reply(401, { error: "Sign in again." });
+    if (!await registryV2ServerReady(mode)) return reply(503, { error: "Restricted release is not active on the approved target." });
     let name: string;
     try { name = decodeURIComponent(request.headers.get("x-lmr-file-name") ?? ""); }
     catch { return reply(400, { error: "Invalid CSV filename." }); }

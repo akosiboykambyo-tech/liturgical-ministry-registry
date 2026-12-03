@@ -48,7 +48,10 @@ require([b["id"] for b in blockers] == ["OP-01","OP-02","OP-03","OP-04","OP-05",
 activation_paths = [
     "lib/registry-v2-client.ts",
     "app/api/admin/registry-v2/manifest/route.ts",
-    "app/api/admin/staff-access/route.ts"
+    "app/api/admin/staff-access/route.ts",
+    "lib/registry-v2-release-policy.ts",
+    "lib/registry-v2-release-server.ts",
+    "app/api/admin/registry-v2/readiness/route.ts"
 ]
 loopback_only = []
 for p in activation_paths:
@@ -59,7 +62,8 @@ base = contract["production_reference_base"]
 changed = git("diff", "--name-only", "--diff-filter=AM", base, sha, "--", "supabase/migrations").splitlines()
 observations = [
     "New or modified operational migration paths: " + (", ".join(changed) or "NONE"),
-    "Disposable-only activation paths: " + (", ".join(loopback_only) or "none detected; manual review required"),
+    "Local fixture guard sources: " + (", ".join(loopback_only) or "shared policy; inspect exact activation source"),
+    "Target-bound restricted activation source: " + ("present; live configuration and approval unverified" if Path("lib/registry-v2-release-server.ts").is_file() else "absent"),
 ]
 # Do not infer independent or institutional sign-off from a file edit,
 # a CI status, or self-review. The workflow cannot verify private recovery

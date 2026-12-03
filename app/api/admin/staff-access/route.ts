@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+import { registryV2ServerMode, registryV2ServerReady } from "@/lib/registry-v2-release-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,11 +12,11 @@ const reply = (status: number, body: Record<string, unknown>) =>
 
 // Launch scope: inspection only, no invitation or role mutation path.
 export async function GET(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const mode = registryV2ServerMode();
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (process.env.LMR_V2_DISPOSABLE !== "true" || !url || !anon ||
-      !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
+  if (mode.kind === "disabled" || !anon)
     return reply(503, { error: "Staff directory is not enabled in this environment." });
+  const url = mode.url;
   const token = request.headers.get("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1];
   if (!token || token.length > 8192) return reply(401, { error: "Sign in again." });
   try {
@@ -26,6 +27,7 @@ export async function GET(request: NextRequest) {
     const verified = await client.auth.getUser(token);
     if (verified.error || !verified.data.user || verified.data.user.is_anonymous)
       return reply(401, { error: "Sign in again." });
+    if (!await registryV2ServerReady(mode)) return reply(503, { error: "Restricted release is not active on the approved target." });
     const result = await client.rpc("staff_access_launch_roster_v1");
     if (result.error) return reply(result.error.code === "42501" ? 403 : 503,
       { error: "Approved staff scope could not be verified. No directory data was disclosed." });

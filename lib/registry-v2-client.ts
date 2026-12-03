@@ -1,13 +1,29 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-export const registryV2Enabled = process.env.NEXT_PUBLIC_LMR_V2_DISPOSABLE === "true" &&
-  /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+// Explicit remote intent chooses the restricted UI even on misconfiguration:
+// never fall back to legacy writes merely because readiness cannot be proven.
+const remoteReleaseIntent = Boolean(process.env.NEXT_PUBLIC_LMR_V2_RELEASE_MODE);
+export const registryV2Enabled = remoteReleaseIntent || (process.env.NEXT_PUBLIC_LMR_V2_DISPOSABLE === "true" &&
+  /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""));
 
 export class RegistryV2Error extends Error {
   constructor(message: string, public readonly code?: string) { super(message); }
 }
 export async function registryV2Rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!registryV2Enabled) throw new RegistryV2Error("Registry v2 is not enabled in this environment.");
+  if (remoteReleaseIntent) {
+    try {
+      const session = await getSupabaseBrowserClient().auth.getSession();
+      const token = session.data.session?.access_token;
+      if (session.error || !token) throw new Error("Sign-in required");
+      const response = await fetch("/api/admin/registry-v2/readiness", {
+        headers: { Authorization: "Bearer " + token }, cache: "no-store",
+      });
+      if (!response.ok || (await response.json()).ready !== true) throw new Error("Release not ready");
+    } catch {
+      throw new RegistryV2Error("Restricted registry is unavailable. No legacy operation was attempted.");
+    }
+  }
   const { data, error } = await getSupabaseBrowserClient().rpc(name, args);
   if (error) throw new RegistryV2Error(error.code === "55P03" ? "Registry is busy. Retry the same request." :
     error.code === "42501" ? "You are not authorized for this operation." :
