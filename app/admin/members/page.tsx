@@ -11,6 +11,7 @@ import { CenteredAdminLoader } from "@/components/admin-centered-loader";
 import { StatusBadge } from "@/components/status-badge";
 import { MemberDetailDrawer } from "@/components/member-detail-drawer";
 import { BulkCertificateDialog } from "@/components/member-bulk-certificate-dialog";
+import type { BulkCertificateMember } from "@/lib/certificate-batch";
 import { BatchLetterAttachmentDialog } from "@/components/batch-letter-attachment-dialog";
 import {
   MINISTRIES,
@@ -20,6 +21,7 @@ import {
   getExpirationStatus,
 } from "@/lib/constants";
 import type { Member, MemberMinistry } from "@/lib/types";
+import { todayInManila } from "@/lib/registration-validity";
 import {
   Loader2,
   Search,
@@ -281,16 +283,14 @@ export default function MembersListPage() {
     }
 
     if (dashboardAttention === "expiring") {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const future = new Date(today);
-      future.setDate(future.getDate() + 30);
+      const today = todayInManila();
+      const future = new Date(Date.parse(today + "T00:00:00Z") + 30 * 86400000).toISOString().slice(0, 10);
 
       query = query
-        .not("matched_memberships.document_url", "is", null)
+        .in("matched_memberships.status", ["New", "Renewed"])
         .not("matched_memberships.expiration_date", "is", null)
-        .gte("matched_memberships.expiration_date", today.toISOString().slice(0, 10))
-        .lte("matched_memberships.expiration_date", future.toISOString().slice(0, 10));
+        .gte("matched_memberships.expiration_date", today)
+        .lte("matched_memberships.expiration_date", future);
     }
 
     // Apply status filter to the per-ministry relationship.
@@ -405,21 +405,19 @@ export default function MembersListPage() {
       }
 
       if (dashboardAttention === "expiring") {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const future = new Date(today);
-        future.setDate(future.getDate() + 30);
+        const today = todayInManila();
+        const future = new Date(Date.parse(today + "T00:00:00Z") + 30 * 86400000).toISOString().slice(0, 10);
 
         query = query
-          .not("matched_memberships.document_url", "is", null)
+          .in("matched_memberships.status", ["New", "Renewed"])
           .not("matched_memberships.expiration_date", "is", null)
           .gte(
             "matched_memberships.expiration_date",
-            today.toISOString().slice(0, 10)
+            today
           )
           .lte(
             "matched_memberships.expiration_date",
-            future.toISOString().slice(0, 10)
+            future
           );
       }
 
@@ -479,6 +477,21 @@ export default function MembersListPage() {
     },
     [supabase]
   );
+
+  // Bulk certificates need only the fields printed or checked for validity.
+  // Keep URL/query size bounded and avoid fetching unrelated notes and documents.
+  const fetchBulkCertificateMembers = useCallback(async (ids: string[]): Promise<BulkCertificateMember[]> => {
+    const rows: BulkCertificateMember[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await supabase.from("members")
+        .select("id,uid,first_name,last_name,parish,ministries,member_ministries(id,member_id,ministry,status,expiration_date)")
+        .in("id", ids.slice(i, i + 100));
+      if (error) throw new Error(error.message);
+      rows.push(...((data ?? []) as unknown as BulkCertificateMember[]));
+    }
+    const order = new Map(ids.map((id, i) => [id, i]));
+    return rows.sort((a,b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  }, [supabase]);
 
   // --- Selection logic ---
   const pageMemberIds = members.map((m) => m.id);
@@ -927,10 +940,7 @@ export default function MembersListPage() {
                 {members.map((m) => {
                   const checked = selected.has(m.id);
                   const memberships = m.member_ministries ?? [];
-                  const today = new Date();
-                  today.setHours(0, 0, 0, 0);
-                  const in30Days = new Date(today);
-                  in30Days.setDate(in30Days.getDate() + 30);
+                  const now = new Date();
 
                   const needsVerification = memberships.some(
                     (membership) => membership.status === "Pending Verification"
@@ -951,9 +961,8 @@ export default function MembersListPage() {
                       : `Ministry recommendation letter missing: ${missingLetterMinistries.join(", ")}`
                     : null;
                   const registrationExpiringSoon = memberships.some((membership) => {
-                    if (!membership.expiration_date) return false;
-                    const expirationDate = new Date(`${membership.expiration_date}T00:00:00`);
-                    return expirationDate >= today && expirationDate <= in30Days;
+                    return (membership.status === "New" || membership.status === "Renewed") &&
+                      getExpirationStatus(membership.expiration_date, now) === "expiring_soon";
                   });
                   return (
                     <tr
@@ -1248,7 +1257,7 @@ export default function MembersListPage() {
         onOpenChange={setCertificateBatchOpen}
         selectedMemberIds={Array.from(selected)}
         selectedMinistries={filters.ministry}
-        loadMembers={fetchMembersByIds}
+        loadMembers={fetchBulkCertificateMembers}
       />
 
       {/* Printable Report Modal */}

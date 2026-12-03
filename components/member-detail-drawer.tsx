@@ -579,6 +579,13 @@ export function MemberDetailDrawer({
     setPrintingCertificate(true);
     try {
       const sourceCanvas = await ensureFullCertificate();
+      // A long-open drawer or completed render must not authorize a stale assignment.
+      const { data: fresh, error: validityError } = await supabase.from("member_ministries")
+        .select("id,member_id,ministry,status,expiration_date")
+        .eq("id", selectedMembership!.id).eq("member_id", member.id).maybeSingle();
+      if (validityError || !fresh || fresh.ministry !== selectedMembership!.ministry || !isCurrentMembership(fresh)) {
+        throw new Error("Registration is no longer eligible, or could not be verified. Reopen the record before printing.");
+      }
       const printContainer = document.createElement("div");
       printContainer.className = "member-certificate-direct-print";
       printContainer.setAttribute("aria-hidden", "true");
@@ -608,9 +615,9 @@ export function MemberDetailDrawer({
           setCertificatePreviewError("The browser could not open the print dialog.");
         }
       });
-    } catch {
+    } catch (cause) {
       setPrintingCertificate(false);
-      setCertificatePreviewError("Print-ready certificate could not be rendered.");
+      setCertificatePreviewError(cause instanceof Error ? cause.message : "Print-ready certificate could not be rendered.");
     }
   };
 

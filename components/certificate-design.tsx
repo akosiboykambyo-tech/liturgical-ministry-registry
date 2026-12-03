@@ -24,7 +24,8 @@ export interface CertificateDesignHandle {
   ) => Promise<void>;
   getCanvas: () => HTMLCanvasElement | null;
   render: (
-    reprintSuffix?: string
+    reprintSuffix?: string,
+    scale?: number
   ) => Promise<HTMLCanvasElement | null>;
 }
 
@@ -43,7 +44,7 @@ export const CertificateDesign = forwardRef<
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderQueueRef = useRef<Promise<void>>(Promise.resolve());
 
-  const queueRender = (reprintSuffix?: string) => {
+  const queueRender = (reprintSuffix?: string, scale = 1) => {
     const canvas = canvasRef.current;
 
     if (!canvas) {
@@ -67,7 +68,8 @@ export const CertificateDesign = forwardRef<
         currentCanvas,
         renderData,
         settings,
-        signatories
+        signatories,
+        scale
       );
     });
 
@@ -77,7 +79,7 @@ export const CertificateDesign = forwardRef<
   };
 
   useEffect(() => {
-    void queueRender();
+    void queueRender().catch(() => undefined);
   }, [data, settings, signatories]);
 
   useImperativeHandle(ref, () => ({
@@ -93,8 +95,8 @@ export const CertificateDesign = forwardRef<
       );
     },
 
-    render: async (reprintSuffix?: string) => {
-      await queueRender(reprintSuffix);
+    render: async (reprintSuffix?: string, scale = 1) => {
+      await queueRender(reprintSuffix, scale);
       return canvasRef.current;
     },
 
