@@ -73,6 +73,26 @@ BEGIN
  THEN RAISE EXCEPTION 'Production candidate refuses disposable fixture'; END IF;
 END $production_catalog$;
 SET LOCAL search_path=pg_catalog,public;
+-- Native PostgreSQL distance implementation, installed only inside this atomic
+-- migration. The existing source preflight still precedes this step.
+DO $native_distance$
+BEGIN
+ IF current_setting('server_encoding')<>'UTF8'
+ OR EXISTS(SELECT 1 FROM pg_extension WHERE extname='fuzzystrmatch')
+ OR NOT EXISTS(SELECT 1 FROM pg_available_extension_versions WHERE name='fuzzystrmatch' AND version='1.2' AND trusted AND relocatable)
+ OR EXISTS(SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon','authenticated','service_role') AND has_schema_privilege(r.oid,'extensions','CREATE'))
+ THEN RAISE EXCEPTION 'Native distance extension prerequisites changed'; END IF;
+END $native_distance$;
+CREATE EXTENSION fuzzystrmatch WITH SCHEMA extensions VERSION '1.2';
+DO $native_dependency$
+BEGIN
+ IF to_regprocedure('extensions.levenshtein_less_equal(text,text,integer)') IS NULL
+ OR NOT EXISTS(SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid
+    WHERE d.classid='pg_proc'::regclass AND d.refclassid='pg_extension'::regclass AND d.deptype='e'
+    AND d.objid='extensions.levenshtein_less_equal(text,text,integer)'::regprocedure AND e.extname='fuzzystrmatch')
+ THEN RAISE EXCEPTION 'Native distance dependency missing'; END IF;
+END $native_dependency$;
+
 CREATE TEMP TABLE rc1_preexisting_routines ON COMMIT DROP AS
  SELECT oid FROM pg_proc WHERE pronamespace IN ('public'::regnamespace,'registry_private'::regnamespace);
 CREATE TEMP TABLE rc1_preexisting_relations ON COMMIT DROP AS
@@ -228,6 +248,13 @@ BEGIN
   longest := greatest(pg_catalog.char_length(a),pg_catalog.char_length(b));
   IF pg_catalog.abs(pg_catalog.char_length(a)-pg_catalog.char_length(b))::numeric / longest > 0.2
   THEN RETURN false; END IF;
+  -- Exact same unit-cost edit-distance threshold; no phonetic approximation.
+  -- PostgreSQL's bounded native function returns a value greater than the
+  -- bound when the true distance exceeds it. Preserve the original reference
+  -- algorithm for unusual legacy strings beyond the native 255-character limit.
+  IF longest<=255 THEN
+    RETURN extensions.levenshtein_less_equal(a,b,longest/5)<=longest/5;
+  END IF;
   RETURN 1 - registry_private.v2_name_edit_distance(a,b)::numeric/longest >= 0.8;
 END
 $guard$;
@@ -3767,6 +3794,15 @@ WITH rels AS (
  UNION ALL
  SELECT 'api_roles',a.rolname||':'||b.rolname,jsonb_build_array(a.rolsuper,a.rolbypassrls,a.rolcreaterole,a.rolcreatedb,pg_has_role(a.oid,b.oid,'MEMBER'))
  FROM pg_roles a CROSS JOIN pg_roles b WHERE a.rolname IN ('anon','authenticated','service_role') AND b.rolname IN ('anon','authenticated','service_role','postgres')
+ UNION ALL
+ SELECT 'native_distance_extension',e.extname,jsonb_build_array(e.extversion,n.nspname,pg_get_userbyid(e.extowner))
+ FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='fuzzystrmatch'
+ UNION ALL
+ SELECT 'native_distance_function',p.oid::regprocedure::text,
+ jsonb_build_array(pg_get_functiondef(p.oid),pg_get_userbyid(p.proowner),p.proacl::text,
+ EXISTS(SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid
+   WHERE d.classid='pg_proc'::regclass AND d.refclassid='pg_extension'::regclass AND d.deptype='e' AND d.objid=p.oid AND e.extname='fuzzystrmatch'))
+ FROM pg_proc p WHERE p.oid=to_regprocedure('extensions.levenshtein_less_equal(text,text,integer)')
 ), digest AS (
  SELECT section,count(*)::int AS objects,encode(sha256(convert_to(jsonb_agg(jsonb_build_array(name,value) ORDER BY name COLLATE "C")::text,'UTF8')),'hex') AS sha256 FROM catalog GROUP BY section
 )

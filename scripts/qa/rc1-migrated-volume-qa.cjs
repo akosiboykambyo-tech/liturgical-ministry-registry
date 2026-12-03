@@ -9,11 +9,14 @@ async function run({root,env,sql,registry,ordinary,service,selected,rpc,log}){
  assert.equal(sql("select phase from registry_private.v2_release_state"),"active");
  assert.equal(sql("select count(*) from public.members"),"25001"); // 25k legacy + atomic creation
  const samples={readiness:[],single:[],chunk:[],resume:[],mixed:[],manifest_ms:null,elapsed_ms:null};
- const target={readiness_p95_ms:2000,readiness_max_ms:8000,single_p95_ms:2000,chunk_p95_ms:20000,chunk_max_ms:30000};
+ const target={readiness_p95_ms:2000,readiness_max_ms:8000,single_p95_ms:2000,chunk_p95_ms:20000,chunk_max_ms:30000,authenticated_statement_timeout_ms:8000};
  const round=x=>Math.round(x*100)/100;
  const quant=(v,p)=>[...v].sort((a,b)=>a-b)[Math.ceil(v.length*p)-1];
  const stats=v=>v.length?{count:v.length,p50_ms:round(quant(v,.5)),p95_ms:round(quant(v,.95)),max_ms:round(Math.max(...v))}:null;
  const artifact=()=>{fs.mkdirSync("rc1-atomic-evidence",{recursive:true});fs.writeFileSync("rc1-atomic-evidence/migrated-volume.json",JSON.stringify({fixture_members:25000,thresholds:target,samples,summary:Object.fromEntries(Object.entries(samples).filter(([,v])=>Array.isArray(v)).map(([k,v])=>[k,stats(v)])),scope:"Loopback real GoTrue/PostgREST; no remote latency or production SLA"},null,2));};
+ // The production authenticated role has an 8s statement timeout. Do not
+ // increase the local timeout or accept a successful but over-budget chunk.
+ assert.match(sql("select array_to_string(rolconfig,',') from pg_roles where rolname='authenticated'"),/statement_timeout=8s(?:,|$)/);
  const start=performance.now();
  const timed=async(bucket,fn)=>{const t=performance.now();const v=await fn();samples[bucket].push(round(performance.now()-t));return v;};
  async function checked(client,name,args={},timeout=30000){const r=await client.rpc(name,args).abortSignal(AbortSignal.timeout(timeout));assert.ifError(r.error);return r.data;}
@@ -26,6 +29,10 @@ async function run({root,env,sql,registry,ordinary,service,selected,rpc,log}){
   m._compile(ts.transpileModule(fs.readFileSync(full,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,full);return m.exports;
  }
  try{
+  // Compare the optimized predicate with the unchanged original on the
+  // diverse migrated fixture; includes Unicode, numeric and long-name edges.
+  // sql() verifies psql success; NOTICE timing is preserved by the caller below.
+  sql(fs.readFileSync(path.join(root,"tests/qa/rc1-native-distance-equivalence.sql"),"utf8"));
   // Same trusted application parser/route as the browser, real signed token.
   // Local transport uses the existing loopback mode; the live DB fence is active.
   Object.assign(process.env,{LMR_V2_DISPOSABLE:"true",NEXT_PUBLIC_SUPABASE_URL:env.API_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY:env.ANON_KEY,SUPABASE_SERVICE_ROLE_KEY:env.SERVICE_ROLE_KEY});
@@ -99,6 +106,7 @@ async function run({root,env,sql,registry,ordinary,service,selected,rpc,log}){
   assert.ok(quant(samples.single,.95)<=target.single_p95_ms,"Signed single-intake p95 budget not met");
   assert.ok(quant(samples.chunk,.95)<=target.chunk_p95_ms,"Signed chunk p95 budget not met");
   assert.ok(Math.max(...samples.chunk)<=target.chunk_max_ms,"Signed chunk maximum budget not met");
+  assert.ok(Math.max(...samples.chunk)<target.authenticated_statement_timeout_ms,"Signed chunk exceeded actual authenticated statement timeout budget");
   log("Migrated full 3000-row signed workload, resume/replay, mixed authorized/denied access and explicit latency budgets",{rows:3000,chunks:30,created:1,reviewRequired:2999,readiness:stats(samples.readiness),single:stats(samples.single),chunk:stats(samples.chunk),manifestMs:samples.manifest_ms,elapsedMs:samples.elapsed_ms});
  }finally{artifact();}
 }

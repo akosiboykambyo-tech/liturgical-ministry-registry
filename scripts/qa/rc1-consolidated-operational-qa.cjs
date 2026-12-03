@@ -11,7 +11,7 @@ assert.ok(env.ANON_KEY&&env.SERVICE_ROLE_KEY);
 const esc=s=>"'"+String(s).replaceAll("'","''")+"'";
 const base=["-X","-qAt","-v","ON_ERROR_STOP=1","-h",db.hostname,"-p",db.port,"-U",decodeURIComponent(db.username),"-d","postgres"];
 function psql(input,options=""){return spawnSync("psql",base,{input,encoding:"utf8",env:{...process.env,PGPASSWORD:decodeURIComponent(db.password),PGOPTIONS:options}});}
-function sql(input){const r=psql(input);assert.equal(r.status,0,r.stderr);return r.stdout.trim();}
+function sql(input){const r=psql(input);assert.equal(r.status,0,r.stderr);if(r.stderr.includes("NATIVE DISTANCE EQUIVALENCE:"))console.log(r.stderr.split("\n").filter(x=>x.includes("NATIVE DISTANCE EQUIVALENCE:")).join("\n"));return r.stdout.trim();}
 assert.equal(sql("select marker from registry_private.v2_disposable_fixture"),"synthetic-rc1-v2");
 assert.equal(sql("select to_regclass('registry_private.identity_review_cases') is null"),"t");
 const service=createClient(env.API_URL,env.SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});

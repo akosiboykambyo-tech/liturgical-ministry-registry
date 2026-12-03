@@ -73,6 +73,7 @@ def main():
         "scripts/qa/rc1-migrated-volume-qa.cjs",
         "scripts/qa/rc1-consolidated-operational-qa.cjs",
         "tests/qa/rc1-atomic-25k-pre-v2-seed.sql",
+        "tests/qa/rc1-native-distance-equivalence.sql",
         "docs/release/2026-12-03-annual-operational-tranche.md",
         "docs/release/rc1-gate5-operational-contract.json",
         "docs/release/rc1-gate5-production-catalog-fingerprint.sql",
