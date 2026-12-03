@@ -1061,7 +1061,6 @@ export default function CertificateManagerPage() {
                     <p className="font-semibold">Background proportions do not match this page layout.</p>
                     <p className="mt-1">
                       Image: {backgroundDimensions?.width} × {backgroundDimensions?.height} px.
-                      The background may appear stretched on the certificate and in the PDF.
                       Artwork is fitted without stretching; white margins may appear. Replace it with artwork matching the selected paper size and orientation.
                       Your original image will not be cropped or changed automatically.
                     </p>
@@ -1070,7 +1069,7 @@ export default function CertificateManagerPage() {
               )}
               {settings.template_url && backgroundDimensionsUnavailable && (
                 <p role="status" className="text-xs leading-5 text-muted-foreground">
-                  Unable to read background dimensions. Check the preview for stretching.
+                  Unable to read background dimensions. Verify storage access before exporting.
                 </p>
               )}
 

@@ -20,9 +20,9 @@ const first="María Gabriela", last="de los Santos Villanueva";
 const uid="LMD-2026-QA00-ONLY-0001";
 const fontColor="#103d9e";
 const nameElement={id:"recipient",type:"member_name",x:300,y:200,width:260,height:105,font_family:"Georgia, serif",font_size:30,font_weight:"normal",font_style:"normal",text_align:"center",color:fontColor,z_index:1};
-const initial={template_url:null,canvas_width:600,canvas_height:850,paper_size:"a4",orientation:"portrait",font_family:"Georgia, serif",recipient_font_family:"Georgia, serif",recipient_font_size:30,recipient_font_weight:"normal",recipient_font_color:fontColor,recipient_text_case:"normal",liturgical_year:"2026",elements:[nameElement,{id:"uid",type:"uid",x:300,y:310,width:500,height:30,font_size:15,color:"#111111",text_align:"center",z_index:2}]};
+const initial={template_url:null,canvas_width:600,canvas_height:850,paper_size:"a4",orientation:"portrait",font_family:"Georgia, serif",recipient_font_family:"Georgia, serif",recipient_font_size:30,recipient_font_weight:"normal",recipient_font_color:fontColor,recipient_text_case:"normal",liturgical_year:"2026",elements:[nameElement,{id:"uid",type:"uid",x:300,y:310,width:500,height:30,font_size:15,font_weight:"bold",color:"#111111",text_align:"center",z_index:2},{id:"qa-watermark",type:"text",text:"QA ONLY - NOT A VALID CERTIFICATE",x:300,y:450,width:500,height:40,font_size:17,font_weight:"bold",color:"#7a1111",text_align:"center",z_index:3}]};
 const rows=new Map([["certificate_template_qa-alpha",{key:"certificate_template_qa-alpha",is_default:true,value:structuredClone(initial)}],["certificate_template_qa-beta",{key:"certificate_template_qa-beta",is_default:false,value:{...structuredClone(initial),recipient_font_size:21,elements:initial.elements.map(e=>({...e,font_size:e.type==="member_name"?21:e.font_size}))}}]]);
-let published=structuredClone(initial), issuance=0, fontAccess="ok", fontRequests=0, uploadRequests=0;
+let published=structuredClone(initial), issuance=0, fontAccess="ok", fontRequests=0, uploadRequests=0, backgroundBytes, actualFontUrl=null;
 const results=[];
 const previews=new Map();
 const nameOf = n=>n.replace(/[^a-z0-9]+/gi,"-");
@@ -50,12 +50,14 @@ const paper=[["a4","portrait",210,297],["a4","landscape",297,210],["letter","por
    const req=route.request(),u=new URL(req.url()),p=u.pathname,method=req.method();
    const json=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
    if(method==="OPTIONS")return route.fulfill({status:204,headers});
+   if(actualFontUrl && req.url()===actualFontUrl && method==="GET") return route.continue();
    if(u.origin===host){
     if(p==="/auth/v1/user")return json(user);
     if(p==="/auth/v1/token")return json(session);
     if(p==="/rest/v1/rpc/registration_is_admin")return json(true);
     if(p.startsWith("/storage/v1/object/public/certificate-templates/")){
       if(p.includes("recipient-fonts/")){fontRequests++;return fontAccess==="ok"?route.fulfill({status:200,headers:{...headers,"content-type":"font/ttf"},body:font}):route.fulfill({status:403,body:"denied"});}
+      if(p.includes("/backgrounds/")&&backgroundBytes)return route.fulfill({status:200,headers:{...headers,"content-type":"image/png"},body:backgroundBytes});
       return route.fulfill({status:404,headers,body:"not found"});
     }
     if(p.startsWith("/storage/v1/object/certificate-templates/")&&method==="POST"){uploadRequests++;return json({Key:p.slice("/storage/v1/object/".length)});}
@@ -213,8 +215,23 @@ const paper=[["a4","portrait",210,297],["a4","landscape",297,210],["letter","por
       const printPath=path.join(out,paperSize+"-"+orientation+"-print.pdf");
       await popup.pdf({path:printPath,preferCSSPageSize:true,printBackground:true});
       const print=checkPdf(printPath,w,h,2);
+      const printRecipient=await compareRecipientInk(printPath,w,h,published,"small-caps");
+      const uidInk=await page.evaluate(async ({png,cw,ch,w,h,uid})=>{
+        const img=new Image();img.src=png;await img.decode();
+        const c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+        const cx=c.getContext("2d");cx.drawImage(img,0,0);
+        const ratio=Math.min(w/cw,h/ch), mx=(w-cw*ratio)/2,my=(h-ch*ratio)/2;
+        const left=Math.max(0,Math.floor((mx+(uid.x-uid.width/2)*ratio)/w*c.width));
+        const top=Math.max(0,Math.floor((my+(uid.y-uid.height/2)*ratio)/h*c.height));
+        const right=Math.min(c.width,Math.ceil((mx+(uid.x+uid.width/2)*ratio)/w*c.width));
+        const bottom=Math.min(c.height,Math.ceil((my+(uid.y+uid.height/2)*ratio)/h*c.height));
+        const data=cx.getImageData(left,top,right-left,bottom-top).data;
+        let n=0;for(let i=0;i<data.length;i+=4)if(Math.max(data[i],data[i+1],data[i+2])<80)n++;
+        return n;
+      },{png:"data:image/png;base64,"+fs.readFileSync(printPath.replace(/\.pdf$/,".png")).toString("base64"),cw:published.canvas_width,ch:published.canvas_height,w,h,uid:published.elements[1]});
+      assert.ok(uidInk>100,"bold UID/reprint text must actually be visible");
       await popup.close();assert.equal(issuance,next+1);
-      return {pdf,print,recipient,filename:event.suggestedFilename()};
+      return {pdf,print,recipient,printRecipient,uidInk,filename:event.suggestedFilename()};
     });
   }
   for(const mode of ["normal","uppercase"]){
@@ -227,6 +244,91 @@ const paper=[["a4","portrait",210,297],["a4","landscape",297,210],["letter","por
       return await compareRecipientInk(filename,279.4,215.9,published,mode);
     });
   }
+  await run("background aspect warning and undistorted exported artwork",async()=>{
+    const old=structuredClone(published);
+    try{
+      await admin();
+      const b64=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=200;const x=c.getContext("2d");x.fillStyle="#13b554";x.fillRect(0,0,200,200);return c.toDataURL("image/png").split(",")[1];});
+      backgroundBytes=Buffer.from(b64,"base64");
+      await page.locator('input[type=file][accept="image/png,image/jpeg"]').first().setInputFiles({name:"qa-square.png",mimeType:"image/png",buffer:backgroundBytes});
+      await page.getByText("Background proportions do not match this page layout.",{exact:true}).waitFor();
+      const url=await page.getByAltText("Current certificate background").getAttribute("src");
+      assert.ok(url?.startsWith(host+"/storage/v1/object/public/certificate-templates/backgrounds/"));
+      await page.screenshot({path:path.join(out,"background-warning.png"),fullPage:true});
+      published={...old,template_url:url};
+      await openRecord(uid);
+      const [event]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:/Download certificate/}).click()]);
+      const filename=path.join(out,"square-background.pdf");await event.saveAs(filename);
+      checkPdf(filename,279.4,215.9);
+      const bounds=await page.evaluate(async png=>{
+        const img=new Image();img.src=png;await img.decode();
+        const c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+        const cx=c.getContext("2d");cx.drawImage(img,0,0);const data=cx.getImageData(0,0,c.width,c.height).data;
+        let l=c.width,t=c.height,r=-1,b=-1;
+        for(let i=0;i<data.length;i+=4)if(data[i+1]>120&&data[i+1]>data[i]+65&&data[i+1]>data[i+2]+65){const k=i/4,x=k%c.width,y=Math.floor(k/c.width);l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x);b=Math.max(b,y);}
+        return {w:r-l+1,h:b-t+1};
+      },"data:image/png;base64,"+fs.readFileSync(filename.replace(/\.pdf$/,".png")).toString("base64"));
+      assert.ok(bounds.w>100&&Math.abs(bounds.w/bounds.h-1)<0.02,"square artwork was stretched: "+JSON.stringify(bounds));
+      return bounds;
+    }finally{published=old;}
+  });
+  await run("impossible recipient fit prevents issuance",async()=>{
+    const old=structuredClone(published);
+    try{
+      published={...old,elements:old.elements.map(e=>e.type==="member_name"?{...e,width:8,height:8}:e)};
+      await openRecord(uid);const count=issuance;
+      await page.getByRole("button",{name:/Download certificate/}).click();
+      await page.getByText(/Recipient name does not fit the template/).first().waitFor();
+      assert.equal(issuance,count);
+    }finally{published=old;}
+  });
+  if(process.env.CHECK_PUBLISHED_FONT==="true") await run("published recipient font: read-only live CORS and real glyph rendering",async()=>{
+    const response=await fetch("https://www.cowl-dok.online/api/verify/certificate-design",{redirect:"error",signal:AbortSignal.timeout(15000)});
+    assert.equal(response.status,200);
+    const live=(await response.json()).template;
+    const url=new URL(live.recipient_font_url);
+    assert.equal(url.origin,"https://zlvofcwnpdzfdnipvbbd.supabase.co");
+    assert.ok(url.pathname.startsWith("/storage/v1/object/public/certificate-templates/"));
+    assert.equal(url.username+url.password,"");
+    actualFontUrl=url.href;
+    const probe=await browser.newContext({serviceWorkers:"block"});
+    let fontStatus=0;
+    try{
+      await probe.route("**/*",route=>{
+        if(route.request().url()==="https://www.cowl-dok.online/__certificate_font_qa__")return route.fulfill({status:200,contentType:"text/html",body:"<!doctype html><title>Read-only QA font probe</title>"});
+        if(route.request().url()===actualFontUrl&&route.request().method()==="GET")return route.continue();
+        return route.abort();
+      });
+      const p=await probe.newPage();
+      p.on("response",r=>{if(r.url()===actualFontUrl)fontStatus=r.status();});
+      await p.goto("https://www.cowl-dok.online/__certificate_font_qa__");
+      const loaded=await p.evaluate(async u=>{
+        const face=await new FontFace("PublishedRecipientQA",'url("'+u+'")').load();
+        document.fonts.add(face);await document.fonts.ready;
+        const c=document.createElement("canvas");c.width=1000;c.height=100;
+        const ctx=c.getContext("2d");ctx.font="30px Georgia, serif";ctx.fillText("Synthetic QA typography",10,50);
+        const fallback=c.toDataURL();ctx.clearRect(0,0,c.width,c.height);
+        ctx.font='30px "PublishedRecipientQA", Georgia, serif';ctx.fillText("Synthetic QA typography",10,50);
+        return {status:face.status,distinct:c.toDataURL()!==fallback};
+      },actualFontUrl);
+      assert.equal(fontStatus,200);assert.equal(loaded.status,"loaded");assert.ok(loaded.distinct);
+    }finally{await probe.close();}
+    const old=structuredClone(published),oldRow=structuredClone(rows.get("certificate_template_qa-alpha"));
+    try{
+      const stack='"PublishedRecipientQA", Georgia, serif';
+      published={...old,recipient_font_url:actualFontUrl,recipient_font_name:"PublishedRecipientQA",recipient_font_family:stack,recipient_text_case:"uppercase",elements:old.elements.map(e=>e.type==="member_name"?{...e,font_family:stack,text_case:"uppercase"}:e)};
+      rows.set("certificate_template_qa-alpha",{...oldRow,value:structuredClone(published)});
+      await admin();await page.getByLabel("Preview recipient name").fill(sample);
+      await page.waitForFunction(()=>[...document.fonts].some(f=>f.family==="PublishedRecipientQA"&&f.status==="loaded"));
+      await page.waitForTimeout(400);previews.set("published",await rendered());
+      await preview.screenshot({path:path.join(out,"published-font-synthetic-preview.png")});
+      await openRecord(uid);
+      const [event]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:/Download certificate/}).click()]);
+      const filename=path.join(out,"published-font-synthetic.pdf");await event.saveAs(filename);
+      checkPdf(filename,279.4,215.9);
+      return {fontHTTP:fontStatus,browserFontLoaded:true,visibleGlyphDifference:true,parity:await compareRecipientInk(filename,279.4,215.9,published,"published")};
+    }finally{published=old;rows.set("certificate_template_qa-alpha",oldRow);actualFontUrl=null;}
+  });
   await run("blocked uploaded font does not allocate issuance or export fallback",async()=>{
     assert.ok(published.recipient_font_url,"uploaded font fixture missing");
     fontAccess="deny";published={...published,recipient_font_name:"RecipientCustom-denied",recipient_font_family:'"RecipientCustom-denied", Georgia, serif',recipient_font_url:host+"/storage/v1/object/public/certificate-templates/recipient-fonts/denied.ttf",elements:published.elements.map(e=>e.type==="member_name"?{...e,font_family:'"RecipientCustom-denied", Georgia, serif'}:e)};

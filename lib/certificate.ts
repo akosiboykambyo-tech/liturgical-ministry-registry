@@ -108,11 +108,12 @@ function drawWrappedText(
   text: string,
   width: number,
   height: number,
-  alignment: "left" | "center" | "right" | "justify"
+  alignment: "left" | "center" | "right" | "justify",
+  fontSize: number
 ) {
   const maxWidth = Math.max(1, width);
   const maxHeight = Math.max(1, height);
-  const lineHeight = Math.max(1, Number.parseFloat(ctx.font) * 1.2);
+  const lineHeight = Math.max(1, fontSize * 1.2);
 
   const words = text.trim().split(/\s+/);
   const lines: string[] = [];
@@ -502,7 +503,8 @@ export async function renderCertificate(
                 textCase === "uppercase" ? value.toLocaleUpperCase() : value,
                 element.width,
                 element.height,
-                alignment
+                alignment,
+                fontSize
               );
             }
           }
