@@ -1,0 +1,62 @@
+import { Actor, Scope, Evidence, authorize, check, cents, positive, multiply, sum, id, date, evidence, independent, copy, sameScope, validateScope } from './core';
+import { Entry, transfer } from './journal';
+export type Obligation = {
+    id: string;
+    scope: Scope;
+    sourceRevision: string;
+    feeVersion: string;
+    quantity: number;
+    rate: bigint;
+    amount: bigint;
+};
+export function obligation(input: Omit<Obligation, 'amount'>): Obligation { validateScope(input.scope); id(input.id); id(input.sourceRevision); id(input.feeVersion); return { ...copy(input), amount: multiply(input.quantity, input.rate) }; }
+export type Claim = {
+    id: string;
+    scope: Scope;
+    obligationId: string;
+    amount: bigint;
+    channel: 'otc' | 'bank' | 'direct_curia';
+    maker: string;
+    evidence: Evidence;
+};
+export type FundsProof = {
+    reference: string;
+    amount: bigint;
+    channel: Claim['channel'];
+    evidence: Evidence;
+    accountAuthority?: string;
+};
+export type PostedCollection = {
+    id: string;
+    claimId: string;
+    obligationId: string;
+    scope: Scope;
+    amount: bigint;
+    channel: Claim['channel'];
+    maker: string;
+    verifier: string;
+    proofReference: string;
+    claimEvidence: Evidence;
+    fundsEvidence: Evidence;
+    accountAuthority?: string;
+};
+export function postCollection(input: {
+    claim: Claim;
+    obligation: Obligation;
+    proof: FundsProof;
+    actor: Actor;
+    now: number;
+    date: string;
+    existing: readonly PostedCollection[];
+    allocatedToObligation: bigint;
+}): {
+    collection: PostedCollection;
+    entry: Entry | null;
+} { const { claim: c, obligation: o, proof: p, actor: a } = input; authorize(a, 'verify_collection', c.scope, input.now); independent(a.id, [c.maker]); sameScope(c.scope, o.scope); check(c.obligationId === o.id, 'OBLIGATION_MISMATCH'); id(c.id); id(c.maker); id(o.id); id(o.sourceRevision); id(o.feeVersion); id(p.reference); positive(c.amount); evidence(c.evidence, c.scope); evidence(p.evidence, c.scope); check(c.evidence.id !== p.evidence.id && c.evidence.sha256 !== p.evidence.sha256, 'INDEPENDENT_PROOF_REQUIRED'); check(p.amount === c.amount && p.channel === c.channel, 'PROOF_MISMATCH'); check(!input.existing.some(x => x.scope.institution === c.scope.institution && (x.claimId === c.id || x.proofReference === p.reference || x.fundsEvidence.id === p.evidence.id || x.fundsEvidence.sha256 === p.evidence.sha256)), 'COLLECTION_DUPLICATE'); check(c.channel === 'otc' || c.channel === 'bank' || c.channel === 'direct_curia', 'CHANNEL_INVALID'); if (c.channel !== 'otc')
+    id(p.accountAuthority!); date(input.date); check(o.amount === multiply(o.quantity, o.rate), 'OBLIGATION_TOTAL_MISMATCH'); const posted = sum(input.existing.filter(x => x.scope.institution === c.scope.institution && x.scope.parish === c.scope.parish && x.obligationId === o.id).map(x => x.amount)); check(cents(input.allocatedToObligation) + c.amount <= o.amount && posted + c.amount <= o.amount, 'OVERPAYMENT_REVIEW_REQUIRED'); const collection: PostedCollection = { id: `col-${c.id}`, claimId: c.id, obligationId: o.id, scope: copy(c.scope), amount: c.amount, channel: c.channel, maker: c.maker, verifier: a.id, proofReference: p.reference, claimEvidence: copy(c.evidence), fundsEvidence: copy(p.evidence), ...(p.accountAuthority === undefined ? {} : {accountAuthority: p.accountAuthority}) }; id(collection.id); return { collection, entry: c.channel === 'direct_curia' ? null : transfer({ id: `j-${collection.id}`, event: collection.id, date: input.date, scope: c.scope }, c.channel === 'otc' ? '1100' : '1110', '2100', c.amount) }; }
+export type Allocation = {
+    collectionId: string;
+    obligationId: string;
+    amount: bigint;
+};
+export function allocate(c: PostedCollection, o: Obligation, amount: bigint, existing: readonly Allocation[], actor: Actor, now: number): Allocation { authorize(actor,'allocate',c.scope,now); sameScope(c.scope, o.scope); check(c.obligationId === o.id, 'OBLIGATION_MISMATCH'); check(o.amount === multiply(o.quantity,o.rate),'OBLIGATION_TOTAL_MISMATCH'); positive(c.amount); positive(amount); check(sum(existing.filter(a => a.collectionId === c.id).map(a => a.amount)) + amount <= c.amount, 'COLLECTION_OVERALLOCATED'); check(sum(existing.filter(a => a.obligationId === o.id).map(a => a.amount)) + amount <= o.amount, 'OBLIGATION_OVERALLOCATED'); return { collectionId: c.id, obligationId: o.id, amount }; }

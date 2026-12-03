@@ -1,0 +1,182 @@
+SYNTHETIC ONLY — no official remittance, actual funds, documents or Curia participation.
+Immutable remittance packet (canonical encoding SHA-256 2721772f9a745ea02b07ca641b5968090a2f521e7a3be689ab5bfd9a8b2f562c):
+{
+  "format": "fs04-remittance-packet-v1",
+  "remittanceId": "rem1",
+  "institution": "fixture-diocese",
+  "parish": "parish-a",
+  "currency": "PHP",
+  "totalCentavos": "1000000",
+  "receiptCustody": "COWL retains physical carbonless duplicates for Curia inspection",
+  "items": [
+    {
+      "collectionId": "col-claim1",
+      "receiptId": "SER:000104",
+      "series": "SER",
+      "preprintedSerial": "000104",
+      "receiptDate": "2026-12-03",
+      "payer": "Fixture Parish A",
+      "particulars": [
+        {
+          "description": "MINISTRY OF LITURGICAL MUSIC\nRENEWAL REGISTRATION · 2026\n100 RENEWALS × PHP 50.00\nSynthetic only",
+          "quantity": 100,
+          "rateCentavos": "5000"
+        }
+      ],
+      "amountCentavos": "500000"
+    },
+    {
+      "collectionId": "col-claim2",
+      "receiptId": "SER:000105",
+      "series": "SER",
+      "preprintedSerial": "000105",
+      "receiptDate": "2026-12-03",
+      "payer": "Fixture Parish A",
+      "particulars": [
+        {
+          "description": "LECTORS\nRENEWAL REGISTRATION · 2026\n100 RENEWALS × PHP 50.00\nSynthetic only",
+          "quantity": 100,
+          "rateCentavos": "5000"
+        }
+      ],
+      "amountCentavos": "500000"
+    }
+  ]
+}
+{
+  "stage": "Actual handover (fixture)",
+  "declared": "10000.00",
+  "acknowledged": "0.00",
+  "inTransit": "10000.00",
+  "validated": "0.00",
+  "pendingDocuments": 0,
+  "openDiscrepancies": 0,
+  "fullyValidated": false,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "1000000",
+    "accountability": "-1000000"
+  }
+}
+{
+  "stage": "Document recorded; still pending verification",
+  "declared": "10000.00",
+  "acknowledged": "0.00",
+  "inTransit": "10000.00",
+  "validated": "0.00",
+  "pendingDocuments": 1,
+  "openDiscrepancies": 0,
+  "fullyValidated": false,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "1000000",
+    "accountability": "-1000000"
+  }
+}
+{
+  "stage": "Partial acknowledgment P4,800",
+  "declared": "10000.00",
+  "acknowledged": "4800.00",
+  "inTransit": "5200.00",
+  "validated": "0.00",
+  "pendingDocuments": 0,
+  "openDiscrepancies": 0,
+  "fullyValidated": false,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "520000",
+    "accountability": "-520000"
+  }
+}
+{
+  "stage": "Discrepancy P200 and COWL response",
+  "declared": "10000.00",
+  "acknowledged": "4800.00",
+  "inTransit": "5200.00",
+  "validated": "0.00",
+  "pendingDocuments": 0,
+  "openDiscrepancies": 1,
+  "fullyValidated": false,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "520000",
+    "accountability": "-520000"
+  }
+}
+{
+  "stage": "P200 additional acknowledgment",
+  "declared": "10000.00",
+  "acknowledged": "5000.00",
+  "inTransit": "5000.00",
+  "validated": "0.00",
+  "pendingDocuments": 0,
+  "openDiscrepancies": 1,
+  "fullyValidated": false,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "500000",
+    "accountability": "-500000"
+  }
+}
+{
+  "stage": "Second receipt funds acknowledged P5,000",
+  "declared": "10000.00",
+  "acknowledged": "10000.00",
+  "inTransit": "0.00",
+  "validated": "0.00",
+  "pendingDocuments": 0,
+  "openDiscrepancies": 1,
+  "fullyValidated": false,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "0",
+    "accountability": "0"
+  }
+}
+{
+  "stage": "First receipt independently validated",
+  "declared": "10000.00",
+  "acknowledged": "10000.00",
+  "inTransit": "0.00",
+  "validated": "5000.00",
+  "pendingDocuments": 0,
+  "openDiscrepancies": 0,
+  "fullyValidated": false,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "0",
+    "accountability": "0"
+  }
+}
+{
+  "stage": "Final validation of both receipts",
+  "declared": "10000.00",
+  "acknowledged": "10000.00",
+  "inTransit": "0.00",
+  "validated": "10000.00",
+  "pendingDocuments": 0,
+  "openDiscrepancies": 0,
+  "fullyValidated": true,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "0",
+    "accountability": "0"
+  }
+}
+{
+  "stage": "Reopened database; persisted final result",
+  "declared": "10000.00",
+  "acknowledged": "10000.00",
+  "inTransit": "0.00",
+  "validated": "10000.00",
+  "pendingDocuments": 0,
+  "openDiscrepancies": 0,
+  "fullyValidated": true,
+  "journalCentavos": {
+    "custody": "0",
+    "transit": "0",
+    "accountability": "0"
+  }
+}
+(node:4684) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

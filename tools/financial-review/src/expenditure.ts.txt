@@ -1,0 +1,103 @@
+import { check, positive, cents, sum, copy, id, date, Scope, Evidence, evidence, sameScope, Actor, authorize, independent } from './core';
+import { Entry, transfer } from './journal';
+export type Budget = {
+    id: string;
+    scope: Scope;
+    approved: bigint;
+    committed: bigint;
+    actual: bigint;
+};
+export function budgetAvailable(b: Budget): bigint { cents(b.approved); cents(b.committed); cents(b.actual); check(b.committed + b.actual <= b.approved, 'BUDGET_OVERSPENT'); return b.approved - b.committed - b.actual; }
+export function commitBudget(b: Budget, amount: bigint): Budget { positive(amount); check(amount <= budgetAvailable(b), 'BUDGET_LIMIT'); return { ...copy(b), committed: b.committed + amount }; }
+export function realizeBudget(b: Budget, amount: bigint): Budget { positive(amount); budgetAvailable(b); check(amount <= b.committed, 'UNCOMMITTED_EXPENSE'); return { ...copy(b), committed: b.committed - amount, actual: b.actual + amount }; }
+export type Requisition = {
+    id: string;
+    budgetId: string;
+    scope: Scope;
+    requester: string;
+    requested: bigint;
+    endorsedBy?: string;
+    approved: bigint;
+    released: bigint;
+    directPaid: bigint;
+    decisionRef?: string;
+    approvalEvidence?: Evidence;
+    approvedBy?: string;
+    fundingEvents?: readonly FundingEvent[];
+};
+export type FundingEvent = { kind:'release'|'direct_pay'; reference:string; amount:bigint; actor:string; proof:Evidence; };
+function validateRequest(r:Requisition):void {
+    id(r.id); id(r.budgetId); id(r.requester); positive(r.requested); cents(r.approved); cents(r.released); cents(r.directPaid);
+    check(r.approved<=r.requested && r.released+r.directPaid<=r.approved,'REQUEST_STATE_INVALID');
+    if(r.approved>0n){
+        check(!!r.decisionRef && !!r.endorsedBy && !!r.approvedBy && !!r.approvalEvidence && Array.isArray(r.fundingEvents),'REQUEST_NOT_APPROVED');
+        id(r.decisionRef); id(r.endorsedBy); id(r.approvedBy); independent(r.endorsedBy,[r.requester]); independent(r.approvedBy,[r.requester,r.endorsedBy]); evidence(r.approvalEvidence,r.scope);
+        const refs=new Set<string>(), docs=new Set<string>(), hashes=new Set<string>();
+        for(const e of r.fundingEvents){id(e.reference);id(e.actor);positive(e.amount);evidence(e.proof,r.scope);check(e.kind==='release'||e.kind==='direct_pay','REQUEST_STATE_INVALID');check(!refs.has(e.reference)&&!docs.has(e.proof.id)&&!hashes.has(e.proof.sha256)&&e.proof.id!==r.approvalEvidence.id&&e.proof.sha256!==r.approvalEvidence.sha256,'FUNDING_EVIDENCE_DUPLICATE');refs.add(e.reference);docs.add(e.proof.id);hashes.add(e.proof.sha256);}
+        check(sum(r.fundingEvents.filter(e=>e.kind==='release').map(e=>e.amount))===r.released && sum(r.fundingEvents.filter(e=>e.kind==='direct_pay').map(e=>e.amount))===r.directPaid,'REQUEST_STATE_INVALID');
+    } else check(r.decisionRef===undefined && !r.fundingEvents?.length,'REQUEST_STATE_INVALID');
+}
+function newFunding(r:Requisition, proof:Evidence, reference:string):void { check(!r.fundingEvents?.some(e=>e.reference===reference||e.proof.id===proof.id||e.proof.sha256===proof.sha256) && (!r.approvalEvidence || (r.approvalEvidence.id!==proof.id && r.approvalEvidence.sha256!==proof.sha256)), 'FUNDING_EVIDENCE_DUPLICATE'); }
+export function endorse(r: Requisition, a: Actor, now: number): Requisition { authorize(a, 'budget_approve', r.scope, now); validateRequest(r); independent(a.id, [r.requester]); check(!r.endorsedBy, 'ALREADY_ENDORSED'); positive(r.requested); return { ...copy(r), endorsedBy: a.id }; }
+/** Portal-only plan; documentary approval adapter deferred to FS-05. Approval has no cash entry. */
+export function approve(r: Requisition, b: Budget, a: Actor, now: number, amount: bigint, proof: Evidence, reference: string): {
+    request: Requisition;
+    budget: Budget;
+} { authorize(a, 'curia_expenditure', r.scope, now); validateRequest(r); sameScope(r.scope, b.scope); check(r.budgetId === b.id && !!r.endorsedBy && !r.decisionRef, 'REQUEST_NOT_APPROVABLE'); independent(a.id, [r.requester, r.endorsedBy!]); evidence(proof, r.scope); id(reference); positive(amount); check(amount <= r.requested, 'APPROVAL_EXCEEDS_REQUEST'); return { request: { ...copy(r), approved: amount, decisionRef: reference, approvedBy:a.id, approvalEvidence:copy(proof), fundingEvents:[] }, budget: commitBudget(b, amount) }; }
+export type Release = {
+    id: string;
+    requestId: string;
+    scope: Scope;
+    amount: bigint;
+    spent: bigint;
+    returned: bigint;
+    returnAcknowledged: bigint;
+    liquidated: bigint;
+    references: readonly string[];
+    recorders: readonly string[];
+    reviewers?: readonly string[];
+    events?: readonly ReleaseEvent[];
+};
+export type ReleaseEvent={kind:'release'|'expense'|'return'|'liquidation'|'return_ack';reference:string;amount:bigint;actor:string;proof:Evidence;date:string};
+function releaseEvent(r:Release,kind:ReleaseEvent['kind'],ref:string,amount:bigint,a:Actor,proof:Evidence,d:string):readonly ReleaseEvent[] { date(d); check(!r.events?.some(e=>e.proof.id===proof.id||e.proof.sha256===proof.sha256),'RELEASE_EVIDENCE_DUPLICATE'); return [...copy(r.events??[]),{kind,reference:ref,amount,actor:a.id,proof:copy(proof),date:d}]; }
+function entry(scope: Scope, ref: string, d: string, debit: Parameters<typeof transfer>[1], credit: Parameters<typeof transfer>[2], amount: bigint): Entry { return transfer({ id: `j-${ref}`, event: ref, scope, date: d }, debit, credit, amount); }
+/** Actual received funds only; no release on approval. */
+export function receiveRelease(r: Requisition, a: Actor, now: number, amount: bigint, proof: Evidence, reference: string, d: string, usedReferences: readonly string[]): {
+    request: Requisition;
+    release: Release;
+    entry: Entry;
+} { authorize(a, 'expense_record', r.scope, now); validateRequest(r); check(!!r.decisionRef, 'REQUEST_NOT_APPROVED'); evidence(proof, r.scope); id(reference); check(!usedReferences.includes(reference), 'RELEASE_DUPLICATE'); newFunding(r,proof,reference); positive(amount); check(r.released + r.directPaid + amount <= r.approved, 'RELEASE_LIMIT'); return { request: { ...copy(r), released: r.released + amount, fundingEvents:[...copy(r.fundingEvents??[]),{kind:'release',reference,amount,actor:a.id,proof:copy(proof)}] }, release: { id: reference, requestId: r.id, scope: copy(r.scope), amount, spent: 0n, returned: 0n, returnAcknowledged: 0n, liquidated: 0n, references: [reference], recorders: [a.id], events:[{kind:'release',reference,amount,actor:a.id,proof:copy(proof),date:d}] }, entry: entry(r.scope, reference, d, '1300', '2300', amount) }; }
+export function directPay(r: Requisition, b: Budget, a: Actor, now: number, amount: bigint, proof: Evidence, reference: string, usedReferences: readonly string[]): {
+    request: Requisition;
+    budget: Budget;
+} { authorize(a, 'curia_expenditure', r.scope, now); validateRequest(r); sameScope(r.scope, b.scope); check(r.budgetId === b.id && !!r.decisionRef, 'REQUEST_NOT_APPROVED'); independent(a.id, [r.requester, r.endorsedBy!]); evidence(proof, r.scope); id(reference); check(!usedReferences.includes(reference), 'DIRECT_PAY_DUPLICATE'); newFunding(r,proof,reference); positive(amount); check(r.released + r.directPaid + amount <= r.approved, 'RELEASE_LIMIT'); return { request: { ...copy(r), directPaid: r.directPaid + amount, fundingEvents:[...copy(r.fundingEvents??[]),{kind:'direct_pay',reference,amount,actor:a.id,proof:copy(proof)}] }, budget: realizeBudget(b, amount) }; }
+export function releaseRemaining(r: Release): bigint { positive(r.amount); cents(r.spent); cents(r.returned); cents(r.liquidated); cents(r.returnAcknowledged); check(r.spent + r.returned <= r.amount, 'RELEASE_OVERSPENT'); check(r.liquidated <= r.spent && r.returnAcknowledged <= r.returned,'RELEASE_STATE_INVALID'); return r.amount - r.spent - r.returned; }
+export function recordExpense(r: Release, b: Budget, request: Requisition, a: Actor, now: number, amount: bigint, proof: Evidence, ref: string, d: string, usedReferences: readonly string[]): {
+    release: Release;
+    budget: Budget;
+    entry: Entry;
+} { authorize(a, 'expense_record', r.scope, now); independent(a.id,r.reviewers??[]); validateRequest(request); sameScope(r.scope, b.scope); sameScope(r.scope, request.scope); check(request.id === r.requestId && request.budgetId === b.id && request.fundingEvents?.some(e=>e.kind==='release' && e.reference===r.id && e.amount===r.amount), 'REQUEST_MISMATCH'); evidence(proof, r.scope); id(ref); check(!r.references.includes(ref) && !usedReferences.includes(ref), 'EXPENSE_DUPLICATE'); positive(amount); check(amount <= releaseRemaining(r), 'RELEASE_OVERSPENT'); return { release: { ...copy(r), spent: r.spent + amount, events:releaseEvent(r,'expense',ref,amount,a,proof,d), references: [...r.references, ref], recorders: [...r.recorders, a.id] }, budget: realizeBudget(b, amount), entry: entry(r.scope, ref, d, '3100', '1300', amount) }; }
+export function recordReturn(r: Release, a: Actor, now: number, amount: bigint, proof: Evidence, ref: string, d: string): {
+    release: Release;
+    entry: Entry;
+} { authorize(a, 'expense_record', r.scope, now); independent(a.id,r.reviewers??[]); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && amount <= releaseRemaining(r), 'RETURN_INVALID'); return { release: { ...copy(r), returned: r.returned + amount, events:releaseEvent(r,'return',ref,amount,a,proof,d), references: [...r.references, ref], recorders: [...r.recorders, a.id] }, entry: entry(r.scope, ref, d, '1310', '1300', amount) }; }
+export function acceptLiquidation(r: Release, a: Actor, now: number, amount: bigint, proof: Evidence, ref: string, d: string): {
+    release: Release;
+    entry: Entry;
+} { authorize(a, 'liquidation_review', r.scope, now); independent(a.id, r.recorders); releaseRemaining(r); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && r.liquidated + amount <= r.spent, 'LIQUIDATION_INVALID'); return { release: { ...copy(r), liquidated: r.liquidated + amount, events:releaseEvent(r,'liquidation',ref,amount,a,proof,d), reviewers:[...new Set([...(r.reviewers??[]),a.id])], references: [...r.references, ref] }, entry: entry(r.scope, ref, d, '2300', '3100', amount) }; }
+export function acknowledgeReturn(r: Release, a: Actor, now: number, amount: bigint, proof: Evidence, ref: string, d: string): {
+    release: Release;
+    entry: Entry;
+} { authorize(a, 'curia_expenditure', r.scope, now); independent(a.id, r.recorders); releaseRemaining(r); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && r.returnAcknowledged + amount <= r.returned, 'RETURN_ACK_INVALID'); return { release: { ...copy(r), returnAcknowledged: r.returnAcknowledged + amount, events:releaseEvent(r,'return_ack',ref,amount,a,proof,d), reviewers:[...new Set([...(r.reviewers??[]),a.id])], references: [...r.references, ref] }, entry: entry(r.scope, ref, d, '2300', '1310', amount) }; }
+export function releaseClosed(r: Release): boolean { return releaseRemaining(r) === 0n && r.spent === r.liquidated && r.returned === r.returnAcknowledged; }
+export type Statement = {
+    scope: Scope;
+    asOf: string;
+    issuer: string;
+    amount: bigint;
+    document: Evidence;
+    reference: string;
+};
+/** Never derives Curia balance from COWL journal. Adapter verifies source before calling. */
+export function reportedBalance(s: Statement | null, scope: Scope): Statement | null { if (!s)
+    return null; sameScope(s.scope, scope); date(s.asOf); id(s.issuer); id(s.reference); cents(s.amount); evidence(s.document, scope); return copy(s); }

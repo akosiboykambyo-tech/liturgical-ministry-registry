@@ -1,0 +1,670 @@
+{
+  "synthetic": true,
+  "units": "integer Philippine centavos",
+  "stages": [
+    {
+      "label": "Approved budget",
+      "revision": 3,
+      "budgetApproved": "300000",
+      "commitment": "0",
+      "actual": "0",
+      "available": "300000",
+      "authorized": "0",
+      "received": "0",
+      "directPaid": "0",
+      "cash": "0",
+      "spent": "0",
+      "returned": "0",
+      "liquidated": "0",
+      "returnAcknowledged": "0",
+      "unliquidated": "0",
+      "releaseClosed": false,
+      "requestClosed": false,
+      "pending": [],
+      "controlBalances": {
+        "1300": "0",
+        "1310": "0",
+        "2300": "0",
+        "3100": "0"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Approved commitment, no cash",
+      "revision": 7,
+      "budgetApproved": "300000",
+      "commitment": "300000",
+      "actual": "0",
+      "available": "0",
+      "authorized": "300000",
+      "received": "0",
+      "directPaid": "0",
+      "cash": "0",
+      "spent": "0",
+      "returned": "0",
+      "liquidated": "0",
+      "returnAcknowledged": "0",
+      "unliquidated": "0",
+      "releaseClosed": false,
+      "requestClosed": false,
+      "pending": [],
+      "controlBalances": {
+        "1300": "0",
+        "1310": "0",
+        "2300": "0",
+        "3100": "0"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Actual receipt attestation, review pending",
+      "revision": 9,
+      "budgetApproved": "300000",
+      "commitment": "300000",
+      "actual": "0",
+      "available": "0",
+      "authorized": "300000",
+      "received": "0",
+      "directPaid": "0",
+      "cash": "0",
+      "spent": "0",
+      "returned": "0",
+      "liquidated": "0",
+      "returnAcknowledged": "0",
+      "unliquidated": "0",
+      "releaseClosed": false,
+      "requestClosed": false,
+      "pending": [
+        {
+          "id": "draft-release",
+          "receiptConfirmed": true
+        }
+      ],
+      "controlBalances": {
+        "1300": "0",
+        "1310": "0",
+        "2300": "0",
+        "3100": "0"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Release accepted",
+      "revision": 10,
+      "budgetApproved": "300000",
+      "commitment": "300000",
+      "actual": "0",
+      "available": "0",
+      "authorized": "300000",
+      "received": "200000",
+      "directPaid": "0",
+      "cash": "200000",
+      "spent": "0",
+      "returned": "0",
+      "liquidated": "0",
+      "returnAcknowledged": "0",
+      "unliquidated": "200000",
+      "releaseClosed": false,
+      "requestClosed": false,
+      "pending": [],
+      "controlBalances": {
+        "1300": "200000",
+        "1310": "0",
+        "2300": "-200000",
+        "3100": "0"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Expenses and direct supplier payment",
+      "revision": 14,
+      "budgetApproved": "300000",
+      "commitment": "100000",
+      "actual": "200000",
+      "available": "0",
+      "authorized": "300000",
+      "received": "200000",
+      "directPaid": "50000",
+      "cash": "50000",
+      "spent": "150000",
+      "returned": "0",
+      "liquidated": "0",
+      "returnAcknowledged": "0",
+      "unliquidated": "200000",
+      "releaseClosed": false,
+      "requestClosed": false,
+      "pending": [],
+      "controlBalances": {
+        "1300": "50000",
+        "1310": "0",
+        "2300": "-200000",
+        "3100": "150000"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Unused funds returned, acknowledgment pending",
+      "revision": 15,
+      "budgetApproved": "300000",
+      "commitment": "100000",
+      "actual": "200000",
+      "available": "0",
+      "authorized": "300000",
+      "received": "200000",
+      "directPaid": "50000",
+      "cash": "0",
+      "spent": "150000",
+      "returned": "50000",
+      "liquidated": "0",
+      "returnAcknowledged": "0",
+      "unliquidated": "200000",
+      "releaseClosed": false,
+      "requestClosed": false,
+      "pending": [],
+      "controlBalances": {
+        "1300": "0",
+        "1310": "50000",
+        "2300": "-200000",
+        "3100": "150000"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Partial liquidation",
+      "revision": 17,
+      "budgetApproved": "300000",
+      "commitment": "100000",
+      "actual": "200000",
+      "available": "0",
+      "authorized": "300000",
+      "received": "200000",
+      "directPaid": "50000",
+      "cash": "0",
+      "spent": "150000",
+      "returned": "50000",
+      "liquidated": "100000",
+      "returnAcknowledged": "0",
+      "unliquidated": "100000",
+      "releaseClosed": false,
+      "requestClosed": false,
+      "pending": [],
+      "controlBalances": {
+        "1300": "0",
+        "1310": "50000",
+        "2300": "-100000",
+        "3100": "50000"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Release fully accounted for",
+      "revision": 21,
+      "budgetApproved": "300000",
+      "commitment": "100000",
+      "actual": "200000",
+      "available": "0",
+      "authorized": "300000",
+      "received": "200000",
+      "directPaid": "50000",
+      "cash": "0",
+      "spent": "150000",
+      "returned": "50000",
+      "liquidated": "150000",
+      "returnAcknowledged": "50000",
+      "unliquidated": "0",
+      "releaseClosed": true,
+      "requestClosed": false,
+      "pending": [],
+      "controlBalances": {
+        "1300": "0",
+        "1310": "0",
+        "2300": "0",
+        "3100": "0"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Unused commitment released by documented Curia decision",
+      "revision": 23,
+      "budgetApproved": "300000",
+      "commitment": "0",
+      "actual": "200000",
+      "available": "100000",
+      "authorized": "300000",
+      "received": "200000",
+      "directPaid": "50000",
+      "cash": "0",
+      "spent": "150000",
+      "returned": "50000",
+      "liquidated": "150000",
+      "returnAcknowledged": "50000",
+      "unliquidated": "0",
+      "releaseClosed": true,
+      "requestClosed": true,
+      "pending": [],
+      "controlBalances": {
+        "1300": "0",
+        "1310": "0",
+        "2300": "0",
+        "3100": "0"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    },
+    {
+      "label": "Reopened database",
+      "revision": 23,
+      "budgetApproved": "300000",
+      "commitment": "0",
+      "actual": "200000",
+      "available": "100000",
+      "authorized": "300000",
+      "received": "200000",
+      "directPaid": "50000",
+      "cash": "0",
+      "spent": "150000",
+      "returned": "50000",
+      "liquidated": "150000",
+      "returnAcknowledged": "50000",
+      "unliquidated": "0",
+      "releaseClosed": true,
+      "requestClosed": true,
+      "pending": [],
+      "controlBalances": {
+        "1300": "0",
+        "1310": "0",
+        "2300": "0",
+        "3100": "0"
+      },
+      "reconciled": true,
+      "officialCuriaBalance": null
+    }
+  ],
+  "finalView": {
+    "revision": 23,
+    "budgets": [
+      {
+        "id": "budget1",
+        "scope": {
+          "institution": "fixture-diocese",
+          "parish": "parish-a"
+        },
+        "program": "formation",
+        "fiscalYear": 2026,
+        "maker": "budget-maker",
+        "requested": "300000",
+        "approved": "300000",
+        "committed": "0",
+        "actual": "200000",
+        "status": "approved",
+        "date": "2026-12-03",
+        "approvedBy": "budget-checker",
+        "issuer": "curia-officer",
+        "recorder": "budget-clerk",
+        "approvedDate": "2026-12-03",
+        "available": "100000",
+        "requests": [
+          {
+            "id": "req1",
+            "budgetId": "budget1",
+            "scope": {
+              "institution": "fixture-diocese",
+              "parish": "parish-a"
+            },
+            "requester": "budget-maker",
+            "purpose": "Formation program",
+            "requested": "300000",
+            "approved": "300000",
+            "released": "200000",
+            "directPaid": "50000",
+            "spent": "150000",
+            "status": "closed",
+            "date": "2026-12-03",
+            "closed": true,
+            "endorsedBy": "endorser",
+            "endorsedDate": "2026-12-03",
+            "approvedBy": "budget-checker",
+            "issuer": "curia-officer",
+            "approvalRecorder": "budget-clerk",
+            "approvedDate": "2026-12-03",
+            "reviewers": [
+              "budget-checker",
+              "settlement-checker"
+            ],
+            "recorders": [
+              "budget-clerk",
+              "evidence-clerk",
+              "spender"
+            ],
+            "lastFundingDate": "2026-12-03",
+            "releasedCommitment": "100000",
+            "directPayments": [
+              {
+                "reference": "decision-draft-direct",
+                "amount": "50000",
+                "sourceRef": "supplier-invoice1",
+                "supplier": "Fixture Supplier",
+                "date": "2026-12-03"
+              }
+            ],
+            "releases": [
+              {
+                "id": "decision-draft-release",
+                "requestId": "req1",
+                "scope": {
+                  "institution": "fixture-diocese",
+                  "parish": "parish-a"
+                },
+                "amount": "200000",
+                "spent": "150000",
+                "returned": "50000",
+                "returnAcknowledged": "50000",
+                "liquidated": "150000",
+                "receivedDate": "2026-12-03",
+                "recorders": [
+                  "evidence-clerk",
+                  "spender"
+                ],
+                "reviewers": [
+                  "settlement-checker"
+                ],
+                "closed": true,
+                "lastReviewDate": "2026-12-03",
+                "closedDate": "2026-12-03",
+                "remaining": "0",
+                "unliquidated": "0",
+                "items": [
+                  {
+                    "id": "expense1",
+                    "kind": "expense",
+                    "amount": "100000",
+                    "source_ref": "invoice1",
+                    "posted_date": "2026-12-03",
+                    "accepted_reference": "decision-draft-liq1"
+                  },
+                  {
+                    "id": "expense2",
+                    "kind": "expense",
+                    "amount": "50000",
+                    "source_ref": "invoice2",
+                    "posted_date": "2026-12-03",
+                    "accepted_reference": "decision-draft-liq2"
+                  },
+                  {
+                    "id": "return1",
+                    "kind": "return",
+                    "amount": "50000",
+                    "source_ref": "return-transfer1",
+                    "posted_date": "2026-12-03",
+                    "accepted_reference": "decision-draft-ack"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "pending": [],
+    "documents": [
+      {
+        "id": "draft-ack",
+        "kind": "return_ack",
+        "target_id": "decision-draft-release",
+        "reference": "decision-draft-ack",
+        "outcome": "accepted",
+        "receipt_confirmation": null,
+        "status": "accepted",
+        "receiptConfirmed": false
+      },
+      {
+        "id": "draft-budget",
+        "kind": "approve_budget",
+        "target_id": "budget1",
+        "reference": "decision-draft-budget",
+        "outcome": "accepted",
+        "receipt_confirmation": null,
+        "status": "accepted",
+        "receiptConfirmed": false
+      },
+      {
+        "id": "draft-close",
+        "kind": "close_request",
+        "target_id": "req1",
+        "reference": "decision-draft-close",
+        "outcome": "accepted",
+        "receipt_confirmation": null,
+        "status": "accepted",
+        "receiptConfirmed": false
+      },
+      {
+        "id": "draft-direct",
+        "kind": "direct_pay",
+        "target_id": "req1",
+        "reference": "decision-draft-direct",
+        "outcome": "accepted",
+        "receipt_confirmation": null,
+        "status": "accepted",
+        "receiptConfirmed": false
+      },
+      {
+        "id": "draft-liq1",
+        "kind": "liquidate",
+        "target_id": "decision-draft-release",
+        "reference": "decision-draft-liq1",
+        "outcome": "accepted",
+        "receipt_confirmation": null,
+        "status": "accepted",
+        "receiptConfirmed": false
+      },
+      {
+        "id": "draft-liq2",
+        "kind": "liquidate",
+        "target_id": "decision-draft-release",
+        "reference": "decision-draft-liq2",
+        "outcome": "accepted",
+        "receipt_confirmation": null,
+        "status": "accepted",
+        "receiptConfirmed": false
+      },
+      {
+        "id": "draft-release",
+        "kind": "release",
+        "target_id": "req1",
+        "reference": "decision-draft-release",
+        "outcome": "accepted",
+        "receipt_confirmation": "draft-release",
+        "status": "accepted",
+        "receiptConfirmed": true
+      },
+      {
+        "id": "draft-request",
+        "kind": "approve_request",
+        "target_id": "req1",
+        "reference": "decision-draft-request",
+        "outcome": "accepted",
+        "receipt_confirmation": null,
+        "status": "accepted",
+        "receiptConfirmed": false
+      }
+    ],
+    "controlBalances": {
+      "1300": "0",
+      "1310": "0",
+      "2300": "0",
+      "3100": "0"
+    },
+    "reconciled": true,
+    "officialCuriaBalance": null
+  },
+  "journal": [
+    {
+      "id": "j-fs05-decision-draft-release",
+      "date": "2026-12-03",
+      "event": "fs05-decision-draft-release",
+      "lines": [
+        {
+          "account": "1300",
+          "debit": "200000",
+          "credit": "0"
+        },
+        {
+          "account": "2300",
+          "debit": "0",
+          "credit": "200000"
+        }
+      ]
+    },
+    {
+      "id": "j-fs05-expense1",
+      "date": "2026-12-03",
+      "event": "fs05-expense1",
+      "lines": [
+        {
+          "account": "3100",
+          "debit": "100000",
+          "credit": "0"
+        },
+        {
+          "account": "1300",
+          "debit": "0",
+          "credit": "100000"
+        }
+      ]
+    },
+    {
+      "id": "j-fs05-expense2",
+      "date": "2026-12-03",
+      "event": "fs05-expense2",
+      "lines": [
+        {
+          "account": "3100",
+          "debit": "50000",
+          "credit": "0"
+        },
+        {
+          "account": "1300",
+          "debit": "0",
+          "credit": "50000"
+        }
+      ]
+    },
+    {
+      "id": "j-fs05-return1",
+      "date": "2026-12-03",
+      "event": "fs05-return1",
+      "lines": [
+        {
+          "account": "1310",
+          "debit": "50000",
+          "credit": "0"
+        },
+        {
+          "account": "1300",
+          "debit": "0",
+          "credit": "50000"
+        }
+      ]
+    },
+    {
+      "id": "j-fs05-decision-draft-liq1",
+      "date": "2026-12-03",
+      "event": "fs05-decision-draft-liq1",
+      "lines": [
+        {
+          "account": "2300",
+          "debit": "100000",
+          "credit": "0"
+        },
+        {
+          "account": "3100",
+          "debit": "0",
+          "credit": "100000"
+        }
+      ]
+    },
+    {
+      "id": "j-fs05-decision-draft-liq2",
+      "date": "2026-12-03",
+      "event": "fs05-decision-draft-liq2",
+      "lines": [
+        {
+          "account": "2300",
+          "debit": "50000",
+          "credit": "0"
+        },
+        {
+          "account": "3100",
+          "debit": "0",
+          "credit": "50000"
+        }
+      ]
+    },
+    {
+      "id": "j-fs05-decision-draft-ack",
+      "date": "2026-12-03",
+      "event": "fs05-decision-draft-ack",
+      "lines": [
+        {
+          "account": "2300",
+          "debit": "50000",
+          "credit": "0"
+        },
+        {
+          "account": "1310",
+          "debit": "0",
+          "credit": "50000"
+        }
+      ]
+    }
+  ],
+  "independentSql": {
+    "entries": [
+      {
+        "entry_id": "j-fs05-decision-draft-ack",
+        "debit": "50000",
+        "credit": "50000"
+      },
+      {
+        "entry_id": "j-fs05-decision-draft-liq1",
+        "debit": "100000",
+        "credit": "100000"
+      },
+      {
+        "entry_id": "j-fs05-decision-draft-liq2",
+        "debit": "50000",
+        "credit": "50000"
+      },
+      {
+        "entry_id": "j-fs05-decision-draft-release",
+        "debit": "200000",
+        "credit": "200000"
+      },
+      {
+        "entry_id": "j-fs05-expense1",
+        "debit": "100000",
+        "credit": "100000"
+      },
+      {
+        "entry_id": "j-fs05-expense2",
+        "debit": "50000",
+        "credit": "50000"
+      },
+      {
+        "entry_id": "j-fs05-return1",
+        "debit": "50000",
+        "credit": "50000"
+      }
+    ],
+    "integrity": "ok",
+    "foreignKeyViolations": []
+  }
+}

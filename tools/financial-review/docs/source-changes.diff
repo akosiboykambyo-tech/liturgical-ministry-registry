@@ -1,0 +1,510 @@
+--- original/package.json
++++ audited/package.json
+@@ -1 +1,16 @@
+-{"name":"lmr-financial-stewardship-fs01-review","version":"0.1.0","private":true,"type":"commonjs","scripts":{"build":"tsc -p tsconfig.json","test":"npm run build && node --test tests/*.test.cjs"},"devDependencies":{"typescript":"5.8.3"},"engines":{"node":">=20"}}
++{
++  "name": "lmr-financial-stewardship-fs01-review",
++  "version": "0.2.0",
++  "private": true,
++  "type": "commonjs",
++  "scripts": {
++    "build": "tsc -p tsconfig.json",
++    "test": "npm run build && node --test tests/*.test.cjs"
++  },
++  "devDependencies": {
++    "typescript": "5.8.3"
++  },
++  "engines": {
++    "node": ">=20"
++  }
++}
+--- original/src/collection.ts
++++ audited/src/collection.ts
+@@ -1,4 +1,4 @@
+-import { Actor, Scope, Evidence, authorize, check, cents, positive, multiply, sum, id, date, evidence, independent, copy, sameScope } from './core';
++import { Actor, Scope, Evidence, authorize, check, cents, positive, multiply, sum, id, date, evidence, independent, copy, sameScope, validateScope } from './core';
+ import { Entry, transfer } from './journal';
+ export type Obligation = {
+     id: string;
+@@ -9,7 +9,7 @@
+     rate: bigint;
+     amount: bigint;
+ };
+-export function obligation(input: Omit<Obligation, 'amount'>): Obligation { id(input.id); id(input.sourceRevision); id(input.feeVersion); return { ...copy(input), amount: multiply(input.quantity, input.rate) }; }
++export function obligation(input: Omit<Obligation, 'amount'>): Obligation { validateScope(input.scope); id(input.id); id(input.sourceRevision); id(input.feeVersion); return { ...copy(input), amount: multiply(input.quantity, input.rate) }; }
+ export type Claim = {
+     id: string;
+     scope: Scope;
+@@ -36,6 +36,9 @@
+     maker: string;
+     verifier: string;
+     proofReference: string;
++    claimEvidence: Evidence;
++    fundsEvidence: Evidence;
++    accountAuthority?: string;
+ };
+ export function postCollection(input: {
+     claim: Claim;
+@@ -49,11 +52,11 @@
+ }): {
+     collection: PostedCollection;
+     entry: Entry | null;
+-} { const { claim: c, obligation: o, proof: p, actor: a } = input; authorize(a, 'verify_collection', c.scope, input.now); independent(a.id, [c.maker]); sameScope(c.scope, o.scope); check(c.obligationId === o.id, 'OBLIGATION_MISMATCH'); id(c.id); id(p.reference); positive(c.amount); evidence(c.evidence, c.scope); evidence(p.evidence, c.scope); check(c.evidence.id !== p.evidence.id && c.evidence.sha256 !== p.evidence.sha256, 'INDEPENDENT_PROOF_REQUIRED'); check(p.amount === c.amount && p.channel === c.channel, 'PROOF_MISMATCH'); check(!input.existing.some(x => x.scope.institution === c.scope.institution && (x.claimId === c.id || x.proofReference === p.reference)), 'COLLECTION_DUPLICATE'); check(c.channel === 'otc' || c.channel === 'bank' || c.channel === 'direct_curia', 'CHANNEL_INVALID'); if (c.channel !== 'otc')
+-    id(p.accountAuthority!); date(input.date); check(o.amount === multiply(o.quantity, o.rate), 'OBLIGATION_TOTAL_MISMATCH'); const posted = sum(input.existing.filter(x => x.scope.institution === c.scope.institution && x.scope.parish === c.scope.parish && x.obligationId === o.id).map(x => x.amount)); check(cents(input.allocatedToObligation) + c.amount <= o.amount && posted + c.amount <= o.amount, 'OVERPAYMENT_REVIEW_REQUIRED'); const collection: PostedCollection = { id: `col-${c.id}`, claimId: c.id, obligationId: o.id, scope: copy(c.scope), amount: c.amount, channel: c.channel, maker: c.maker, verifier: a.id, proofReference: p.reference }; id(collection.id); return { collection, entry: c.channel === 'direct_curia' ? null : transfer({ id: `j-${collection.id}`, event: collection.id, date: input.date, scope: c.scope }, c.channel === 'otc' ? '1100' : '1110', '2100', c.amount) }; }
++} { const { claim: c, obligation: o, proof: p, actor: a } = input; authorize(a, 'verify_collection', c.scope, input.now); independent(a.id, [c.maker]); sameScope(c.scope, o.scope); check(c.obligationId === o.id, 'OBLIGATION_MISMATCH'); id(c.id); id(c.maker); id(o.id); id(o.sourceRevision); id(o.feeVersion); id(p.reference); positive(c.amount); evidence(c.evidence, c.scope); evidence(p.evidence, c.scope); check(c.evidence.id !== p.evidence.id && c.evidence.sha256 !== p.evidence.sha256, 'INDEPENDENT_PROOF_REQUIRED'); check(p.amount === c.amount && p.channel === c.channel, 'PROOF_MISMATCH'); check(!input.existing.some(x => x.scope.institution === c.scope.institution && (x.claimId === c.id || x.proofReference === p.reference || x.fundsEvidence.id === p.evidence.id || x.fundsEvidence.sha256 === p.evidence.sha256)), 'COLLECTION_DUPLICATE'); check(c.channel === 'otc' || c.channel === 'bank' || c.channel === 'direct_curia', 'CHANNEL_INVALID'); if (c.channel !== 'otc')
++    id(p.accountAuthority!); date(input.date); check(o.amount === multiply(o.quantity, o.rate), 'OBLIGATION_TOTAL_MISMATCH'); const posted = sum(input.existing.filter(x => x.scope.institution === c.scope.institution && x.scope.parish === c.scope.parish && x.obligationId === o.id).map(x => x.amount)); check(cents(input.allocatedToObligation) + c.amount <= o.amount && posted + c.amount <= o.amount, 'OVERPAYMENT_REVIEW_REQUIRED'); const collection: PostedCollection = { id: `col-${c.id}`, claimId: c.id, obligationId: o.id, scope: copy(c.scope), amount: c.amount, channel: c.channel, maker: c.maker, verifier: a.id, proofReference: p.reference, claimEvidence: copy(c.evidence), fundsEvidence: copy(p.evidence), ...(p.accountAuthority === undefined ? {} : {accountAuthority: p.accountAuthority}) }; id(collection.id); return { collection, entry: c.channel === 'direct_curia' ? null : transfer({ id: `j-${collection.id}`, event: collection.id, date: input.date, scope: c.scope }, c.channel === 'otc' ? '1100' : '1110', '2100', c.amount) }; }
+ export type Allocation = {
+     collectionId: string;
+     obligationId: string;
+     amount: bigint;
+ };
+-export function allocate(c: PostedCollection, o: Obligation, amount: bigint, existing: readonly Allocation[]): Allocation { sameScope(c.scope, o.scope); positive(amount); check(sum(existing.filter(a => a.collectionId === c.id).map(a => a.amount)) + amount <= c.amount, 'COLLECTION_OVERALLOCATED'); check(sum(existing.filter(a => a.obligationId === o.id).map(a => a.amount)) + amount <= o.amount, 'OBLIGATION_OVERALLOCATED'); return { collectionId: c.id, obligationId: o.id, amount }; }
++export function allocate(c: PostedCollection, o: Obligation, amount: bigint, existing: readonly Allocation[], actor: Actor, now: number): Allocation { authorize(actor,'allocate',c.scope,now); sameScope(c.scope, o.scope); check(c.obligationId === o.id, 'OBLIGATION_MISMATCH'); check(o.amount === multiply(o.quantity,o.rate),'OBLIGATION_TOTAL_MISMATCH'); positive(c.amount); positive(amount); check(sum(existing.filter(a => a.collectionId === c.id).map(a => a.amount)) + amount <= c.amount, 'COLLECTION_OVERALLOCATED'); check(sum(existing.filter(a => a.obligationId === o.id).map(a => a.amount)) + amount <= o.amount, 'OBLIGATION_OVERALLOCATED'); return { collectionId: c.id, obligationId: o.id, amount }; }
+--- original/src/core.ts
++++ audited/src/core.ts
+@@ -36,8 +36,7 @@
+     institution: string;
+     parish?: string;
+ };
+-export function authorize(a: Actor, cap: Capability, scope: Scope, now: number): void { id(a.id); id(scope.institution); if (scope.parish !== undefined)
+-    id(scope.parish); check(a.verified === true && a.anonymous === false && Number.isFinite(now), 'UNAUTHENTICATED'); check(a.grants.some(g => g.capability === cap && g.institution === scope.institution && (g.parish === undefined || g.parish === scope.parish) && g.revokedAt === null && Number.isFinite(g.startsAt) && g.startsAt <= now && (g.expiresAt === null || (Number.isFinite(g.expiresAt) && g.expiresAt > now))), 'FORBIDDEN'); }
++export function authorize(a: Actor, cap: Capability, scope: Scope, now: number): void { id(a.id); validateScope(scope); check(a.verified === true && a.anonymous === false && Number.isFinite(now), 'UNAUTHENTICATED'); check(a.grants.some(g => g.capability === cap && g.institution === scope.institution && (g.parish === undefined || g.parish === scope.parish) && g.revokedAt === null && Number.isFinite(g.startsAt) && g.startsAt <= now && (g.expiresAt === null || (Number.isFinite(g.expiresAt) && g.expiresAt > now))), 'FORBIDDEN'); }
+ export function independent(actor: string, prior: readonly string[]): void { id(actor); check(!prior.includes(actor), 'SELF_REVIEW_DENIED'); }
+ export type Evidence = {
+     id: string;
+@@ -47,16 +46,34 @@
+     scope: Scope;
+     screened: boolean;
+ };
+-export function evidence(e: Evidence, scope: Scope): void { id(e.id); text(e.source); date(e.date); check(/^[a-f0-9]{64}$/.test(e.sha256) && e.screened === true, 'EVIDENCE_UNVERIFIED'); check(e.scope.institution === scope.institution && e.scope.parish === scope.parish, 'EVIDENCE_SCOPE'); }
+-export function sameScope(a: Scope, b: Scope): void { check(a.institution === b.institution && a.parish === b.parish, 'SCOPE_MISMATCH'); }
++export function evidence(e: Evidence, scope: Scope): void { validateScope(scope); validateScope(e.scope); id(e.id); text(e.source); date(e.date); check(typeof e.sha256 === 'string' && /^[a-f0-9]{64}$/.test(e.sha256) && e.screened === true, 'EVIDENCE_UNVERIFIED'); check(e.scope.institution === scope.institution && e.scope.parish === scope.parish, 'EVIDENCE_SCOPE'); }
++export function validateScope(s: Scope): void { id(s.institution); if (s.parish !== undefined) id(s.parish); }
++export function sameScope(a: Scope, b: Scope): void { validateScope(a); validateScope(b); check(a.institution === b.institution && a.parish === b.parish, 'SCOPE_MISMATCH'); }
+ /** Deterministic canonical encoding for fixture replay comparison. NOT a cryptographic hash. */
+-export function canonical(v: unknown): string { if (typeof v === 'bigint')
+-    return `b:${v}`; if (v === null)
+-    return 'null'; if (typeof v === 'string' || typeof v === 'boolean')
+-    return JSON.stringify(v); if (typeof v === 'number') {
+-    check(Number.isSafeInteger(v), 'INVALID_NUMBER');
+-    return `n:${v}`;
+-} if (Array.isArray(v))
+-    return '[' + v.map(canonical).join(',') + ']'; check(typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype, 'INVALID_PAYLOAD'); return '{' + Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, x]) => JSON.stringify(k) + ':' + canonical(x)).join(',') + '}'; }
++export function canonical(v: unknown): string {
++    const active = new Set<object>(); let nodes = 0; let units = 0; const charge=(n:number)=>{units+=n; check(units<=1000000,'INVALID_PAYLOAD');};
++    function encode(x: unknown, depth: number): string {
++        check(++nodes <= 10000 && depth <= 32, 'INVALID_PAYLOAD');
++        if (typeof x === 'bigint') { check(x>=-MAX_CENTS && x<=MAX_CENTS,'INVALID_PAYLOAD'); charge(24); return `b:${x}`; }
++        if (x === null) return 'null';
++        if (typeof x === 'string') { check(x.length <= 65536, 'INVALID_PAYLOAD'); charge(x.length*6+2); return JSON.stringify(x); }
++        if (typeof x === 'boolean') return JSON.stringify(x);
++        if (typeof x === 'number') { check(Number.isSafeInteger(x) && !Object.is(x,-0), 'INVALID_NUMBER'); return `n:${x}`; }
++        check(typeof x === 'object' && x !== null && !active.has(x), 'INVALID_PAYLOAD'); active.add(x);
++        let out: string;
++        if (Array.isArray(x)) {
++            check(x.length <= 10000 && Reflect.ownKeys(x).length === x.length + 1, 'INVALID_PAYLOAD');
++            const parts: string[] = [];
++            for(let i=0;i<x.length;i++){ const d=Object.getOwnPropertyDescriptor(x,String(i)); check(d && 'value' in d && d.enumerable, 'INVALID_PAYLOAD'); parts.push(encode(d.value,depth+1)); }
++            out='['+parts.join(',')+']';
++        } else {
++            check(Object.getPrototypeOf(x) === Object.prototype, 'INVALID_PAYLOAD');
++            const keys=Reflect.ownKeys(x); check(keys.every(k=>typeof k==='string'), 'INVALID_PAYLOAD');
++            out='{'+(keys as string[]).sort().map(k=>{ const d=Object.getOwnPropertyDescriptor(x,k); check(d && 'value' in d && d.enumerable && k.length<=256,'INVALID_PAYLOAD'); charge(k.length*6+3); return JSON.stringify(k)+':'+encode(d.value,depth+1); }).join(',')+'}';
++        }
++        active.delete(x); check(out.length <= 1000000,'INVALID_PAYLOAD'); return out;
++    }
++    return encode(v,0);
++}
+ /** Clone data to prevent accidental mutation of returned input references. */
+ export function copy<T>(x: T): T { return structuredClone(x); }
+--- original/src/expenditure.ts
++++ audited/src/expenditure.ts
+@@ -1,4 +1,4 @@
+-import { check, positive, cents, copy, id, date, Scope, Evidence, evidence, sameScope, Actor, authorize, independent } from './core';
++import { check, positive, cents, sum, copy, id, date, Scope, Evidence, evidence, sameScope, Actor, authorize, independent } from './core';
+ import { Entry, transfer } from './journal';
+ export type Budget = {
+     id: string;
+@@ -21,13 +21,29 @@
+     released: bigint;
+     directPaid: bigint;
+     decisionRef?: string;
++    approvalEvidence?: Evidence;
++    approvedBy?: string;
++    fundingEvents?: readonly FundingEvent[];
+ };
+-export function endorse(r: Requisition, a: Actor, now: number): Requisition { authorize(a, 'budget_approve', r.scope, now); independent(a.id, [r.requester]); check(!r.endorsedBy, 'ALREADY_ENDORSED'); positive(r.requested); return { ...copy(r), endorsedBy: a.id }; }
++export type FundingEvent = { kind:'release'|'direct_pay'; reference:string; amount:bigint; actor:string; proof:Evidence; };
++function validateRequest(r:Requisition):void {
++    id(r.id); id(r.budgetId); id(r.requester); positive(r.requested); cents(r.approved); cents(r.released); cents(r.directPaid);
++    check(r.approved<=r.requested && r.released+r.directPaid<=r.approved,'REQUEST_STATE_INVALID');
++    if(r.approved>0n){
++        check(!!r.decisionRef && !!r.endorsedBy && !!r.approvedBy && !!r.approvalEvidence && Array.isArray(r.fundingEvents),'REQUEST_NOT_APPROVED');
++        id(r.decisionRef); id(r.endorsedBy); id(r.approvedBy); independent(r.endorsedBy,[r.requester]); independent(r.approvedBy,[r.requester,r.endorsedBy]); evidence(r.approvalEvidence,r.scope);
++        const refs=new Set<string>(), docs=new Set<string>(), hashes=new Set<string>();
++        for(const e of r.fundingEvents){id(e.reference);id(e.actor);positive(e.amount);evidence(e.proof,r.scope);check(e.kind==='release'||e.kind==='direct_pay','REQUEST_STATE_INVALID');check(!refs.has(e.reference)&&!docs.has(e.proof.id)&&!hashes.has(e.proof.sha256)&&e.proof.id!==r.approvalEvidence.id&&e.proof.sha256!==r.approvalEvidence.sha256,'FUNDING_EVIDENCE_DUPLICATE');refs.add(e.reference);docs.add(e.proof.id);hashes.add(e.proof.sha256);}
++        check(sum(r.fundingEvents.filter(e=>e.kind==='release').map(e=>e.amount))===r.released && sum(r.fundingEvents.filter(e=>e.kind==='direct_pay').map(e=>e.amount))===r.directPaid,'REQUEST_STATE_INVALID');
++    } else check(r.decisionRef===undefined && !r.fundingEvents?.length,'REQUEST_STATE_INVALID');
++}
++function newFunding(r:Requisition, proof:Evidence, reference:string):void { check(!r.fundingEvents?.some(e=>e.reference===reference||e.proof.id===proof.id||e.proof.sha256===proof.sha256) && (!r.approvalEvidence || (r.approvalEvidence.id!==proof.id && r.approvalEvidence.sha256!==proof.sha256)), 'FUNDING_EVIDENCE_DUPLICATE'); }
++export function endorse(r: Requisition, a: Actor, now: number): Requisition { authorize(a, 'budget_approve', r.scope, now); validateRequest(r); independent(a.id, [r.requester]); check(!r.endorsedBy, 'ALREADY_ENDORSED'); positive(r.requested); return { ...copy(r), endorsedBy: a.id }; }
+ /** Portal-only plan; documentary approval adapter deferred to FS-05. Approval has no cash entry. */
+ export function approve(r: Requisition, b: Budget, a: Actor, now: number, amount: bigint, proof: Evidence, reference: string): {
+     request: Requisition;
+     budget: Budget;
+-} { authorize(a, 'curia_expenditure', r.scope, now); sameScope(r.scope, b.scope); check(r.budgetId === b.id && !!r.endorsedBy && !r.decisionRef, 'REQUEST_NOT_APPROVABLE'); independent(a.id, [r.requester, r.endorsedBy!]); evidence(proof, r.scope); id(reference); positive(amount); check(amount <= r.requested, 'APPROVAL_EXCEEDS_REQUEST'); return { request: { ...copy(r), approved: amount, decisionRef: reference }, budget: commitBudget(b, amount) }; }
++} { authorize(a, 'curia_expenditure', r.scope, now); validateRequest(r); sameScope(r.scope, b.scope); check(r.budgetId === b.id && !!r.endorsedBy && !r.decisionRef, 'REQUEST_NOT_APPROVABLE'); independent(a.id, [r.requester, r.endorsedBy!]); evidence(proof, r.scope); id(reference); positive(amount); check(amount <= r.requested, 'APPROVAL_EXCEEDS_REQUEST'); return { request: { ...copy(r), approved: amount, decisionRef: reference, approvedBy:a.id, approvalEvidence:copy(proof), fundingEvents:[] }, budget: commitBudget(b, amount) }; }
+ export type Release = {
+     id: string;
+     requestId: string;
+@@ -39,36 +55,40 @@
+     liquidated: bigint;
+     references: readonly string[];
+     recorders: readonly string[];
++    reviewers?: readonly string[];
++    events?: readonly ReleaseEvent[];
+ };
++export type ReleaseEvent={kind:'release'|'expense'|'return'|'liquidation'|'return_ack';reference:string;amount:bigint;actor:string;proof:Evidence;date:string};
++function releaseEvent(r:Release,kind:ReleaseEvent['kind'],ref:string,amount:bigint,a:Actor,proof:Evidence,d:string):readonly ReleaseEvent[] { date(d); check(!r.events?.some(e=>e.proof.id===proof.id||e.proof.sha256===proof.sha256),'RELEASE_EVIDENCE_DUPLICATE'); return [...copy(r.events??[]),{kind,reference:ref,amount,actor:a.id,proof:copy(proof),date:d}]; }
+ function entry(scope: Scope, ref: string, d: string, debit: Parameters<typeof transfer>[1], credit: Parameters<typeof transfer>[2], amount: bigint): Entry { return transfer({ id: `j-${ref}`, event: ref, scope, date: d }, debit, credit, amount); }
+ /** Actual received funds only; no release on approval. */
+ export function receiveRelease(r: Requisition, a: Actor, now: number, amount: bigint, proof: Evidence, reference: string, d: string, usedReferences: readonly string[]): {
+     request: Requisition;
+     release: Release;
+     entry: Entry;
+-} { authorize(a, 'expense_record', r.scope, now); check(!!r.decisionRef, 'REQUEST_NOT_APPROVED'); evidence(proof, r.scope); id(reference); check(!usedReferences.includes(reference), 'RELEASE_DUPLICATE'); positive(amount); check(r.released + r.directPaid + amount <= r.approved, 'RELEASE_LIMIT'); return { request: { ...copy(r), released: r.released + amount }, release: { id: reference, requestId: r.id, scope: copy(r.scope), amount, spent: 0n, returned: 0n, returnAcknowledged: 0n, liquidated: 0n, references: [reference], recorders: [a.id] }, entry: entry(r.scope, reference, d, '1300', '2300', amount) }; }
++} { authorize(a, 'expense_record', r.scope, now); validateRequest(r); check(!!r.decisionRef, 'REQUEST_NOT_APPROVED'); evidence(proof, r.scope); id(reference); check(!usedReferences.includes(reference), 'RELEASE_DUPLICATE'); newFunding(r,proof,reference); positive(amount); check(r.released + r.directPaid + amount <= r.approved, 'RELEASE_LIMIT'); return { request: { ...copy(r), released: r.released + amount, fundingEvents:[...copy(r.fundingEvents??[]),{kind:'release',reference,amount,actor:a.id,proof:copy(proof)}] }, release: { id: reference, requestId: r.id, scope: copy(r.scope), amount, spent: 0n, returned: 0n, returnAcknowledged: 0n, liquidated: 0n, references: [reference], recorders: [a.id], events:[{kind:'release',reference,amount,actor:a.id,proof:copy(proof),date:d}] }, entry: entry(r.scope, reference, d, '1300', '2300', amount) }; }
+ export function directPay(r: Requisition, b: Budget, a: Actor, now: number, amount: bigint, proof: Evidence, reference: string, usedReferences: readonly string[]): {
+     request: Requisition;
+     budget: Budget;
+-} { authorize(a, 'curia_expenditure', r.scope, now); sameScope(r.scope, b.scope); check(r.budgetId === b.id && !!r.decisionRef, 'REQUEST_NOT_APPROVED'); independent(a.id, [r.requester, r.endorsedBy!]); evidence(proof, r.scope); id(reference); check(!usedReferences.includes(reference), 'DIRECT_PAY_DUPLICATE'); positive(amount); check(r.released + r.directPaid + amount <= r.approved, 'RELEASE_LIMIT'); return { request: { ...copy(r), directPaid: r.directPaid + amount }, budget: realizeBudget(b, amount) }; }
+-export function releaseRemaining(r: Release): bigint { check(r.spent + r.returned <= r.amount, 'RELEASE_OVERSPENT'); return r.amount - r.spent - r.returned; }
++} { authorize(a, 'curia_expenditure', r.scope, now); validateRequest(r); sameScope(r.scope, b.scope); check(r.budgetId === b.id && !!r.decisionRef, 'REQUEST_NOT_APPROVED'); independent(a.id, [r.requester, r.endorsedBy!]); evidence(proof, r.scope); id(reference); check(!usedReferences.includes(reference), 'DIRECT_PAY_DUPLICATE'); newFunding(r,proof,reference); positive(amount); check(r.released + r.directPaid + amount <= r.approved, 'RELEASE_LIMIT'); return { request: { ...copy(r), directPaid: r.directPaid + amount, fundingEvents:[...copy(r.fundingEvents??[]),{kind:'direct_pay',reference,amount,actor:a.id,proof:copy(proof)}] }, budget: realizeBudget(b, amount) }; }
++export function releaseRemaining(r: Release): bigint { positive(r.amount); cents(r.spent); cents(r.returned); cents(r.liquidated); cents(r.returnAcknowledged); check(r.spent + r.returned <= r.amount, 'RELEASE_OVERSPENT'); check(r.liquidated <= r.spent && r.returnAcknowledged <= r.returned,'RELEASE_STATE_INVALID'); return r.amount - r.spent - r.returned; }
+ export function recordExpense(r: Release, b: Budget, request: Requisition, a: Actor, now: number, amount: bigint, proof: Evidence, ref: string, d: string, usedReferences: readonly string[]): {
+     release: Release;
+     budget: Budget;
+     entry: Entry;
+-} { authorize(a, 'expense_record', r.scope, now); sameScope(r.scope, b.scope); sameScope(r.scope, request.scope); check(request.id === r.requestId && request.budgetId === b.id, 'REQUEST_MISMATCH'); evidence(proof, r.scope); id(ref); check(!r.references.includes(ref) && !usedReferences.includes(ref), 'EXPENSE_DUPLICATE'); positive(amount); check(amount <= releaseRemaining(r), 'RELEASE_OVERSPENT'); return { release: { ...copy(r), spent: r.spent + amount, references: [...r.references, ref], recorders: [...r.recorders, a.id] }, budget: realizeBudget(b, amount), entry: entry(r.scope, ref, d, '3100', '1300', amount) }; }
++} { authorize(a, 'expense_record', r.scope, now); independent(a.id,r.reviewers??[]); validateRequest(request); sameScope(r.scope, b.scope); sameScope(r.scope, request.scope); check(request.id === r.requestId && request.budgetId === b.id && request.fundingEvents?.some(e=>e.kind==='release' && e.reference===r.id && e.amount===r.amount), 'REQUEST_MISMATCH'); evidence(proof, r.scope); id(ref); check(!r.references.includes(ref) && !usedReferences.includes(ref), 'EXPENSE_DUPLICATE'); positive(amount); check(amount <= releaseRemaining(r), 'RELEASE_OVERSPENT'); return { release: { ...copy(r), spent: r.spent + amount, events:releaseEvent(r,'expense',ref,amount,a,proof,d), references: [...r.references, ref], recorders: [...r.recorders, a.id] }, budget: realizeBudget(b, amount), entry: entry(r.scope, ref, d, '3100', '1300', amount) }; }
+ export function recordReturn(r: Release, a: Actor, now: number, amount: bigint, proof: Evidence, ref: string, d: string): {
+     release: Release;
+     entry: Entry;
+-} { authorize(a, 'expense_record', r.scope, now); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && amount <= releaseRemaining(r), 'RETURN_INVALID'); return { release: { ...copy(r), returned: r.returned + amount, references: [...r.references, ref], recorders: [...r.recorders, a.id] }, entry: entry(r.scope, ref, d, '1310', '1300', amount) }; }
++} { authorize(a, 'expense_record', r.scope, now); independent(a.id,r.reviewers??[]); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && amount <= releaseRemaining(r), 'RETURN_INVALID'); return { release: { ...copy(r), returned: r.returned + amount, events:releaseEvent(r,'return',ref,amount,a,proof,d), references: [...r.references, ref], recorders: [...r.recorders, a.id] }, entry: entry(r.scope, ref, d, '1310', '1300', amount) }; }
+ export function acceptLiquidation(r: Release, a: Actor, now: number, amount: bigint, proof: Evidence, ref: string, d: string): {
+     release: Release;
+     entry: Entry;
+-} { authorize(a, 'liquidation_review', r.scope, now); independent(a.id, r.recorders); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && r.liquidated + amount <= r.spent, 'LIQUIDATION_INVALID'); return { release: { ...copy(r), liquidated: r.liquidated + amount, references: [...r.references, ref] }, entry: entry(r.scope, ref, d, '2300', '3100', amount) }; }
++} { authorize(a, 'liquidation_review', r.scope, now); independent(a.id, r.recorders); releaseRemaining(r); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && r.liquidated + amount <= r.spent, 'LIQUIDATION_INVALID'); return { release: { ...copy(r), liquidated: r.liquidated + amount, events:releaseEvent(r,'liquidation',ref,amount,a,proof,d), reviewers:[...new Set([...(r.reviewers??[]),a.id])], references: [...r.references, ref] }, entry: entry(r.scope, ref, d, '2300', '3100', amount) }; }
+ export function acknowledgeReturn(r: Release, a: Actor, now: number, amount: bigint, proof: Evidence, ref: string, d: string): {
+     release: Release;
+     entry: Entry;
+-} { authorize(a, 'curia_expenditure', r.scope, now); independent(a.id, r.recorders); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && r.returnAcknowledged + amount <= r.returned, 'RETURN_ACK_INVALID'); return { release: { ...copy(r), returnAcknowledged: r.returnAcknowledged + amount, references: [...r.references, ref] }, entry: entry(r.scope, ref, d, '2300', '1310', amount) }; }
++} { authorize(a, 'curia_expenditure', r.scope, now); independent(a.id, r.recorders); releaseRemaining(r); evidence(proof, r.scope); id(ref); positive(amount); check(!r.references.includes(ref) && r.returnAcknowledged + amount <= r.returned, 'RETURN_ACK_INVALID'); return { release: { ...copy(r), returnAcknowledged: r.returnAcknowledged + amount, events:releaseEvent(r,'return_ack',ref,amount,a,proof,d), reviewers:[...new Set([...(r.reviewers??[]),a.id])], references: [...r.references, ref] }, entry: entry(r.scope, ref, d, '2300', '1310', amount) }; }
+ export function releaseClosed(r: Release): boolean { return releaseRemaining(r) === 0n && r.spent === r.liquidated && r.returned === r.returnAcknowledged; }
+ export type Statement = {
+     scope: Scope;
+--- original/src/journal.ts
++++ audited/src/journal.ts
+@@ -1,4 +1,4 @@
+-import { check, cents, positive, sum, id, date, copy, Scope, sameScope } from './core';
++import { check, cents, positive, sum, id, date, copy, Scope, sameScope, validateScope } from './core';
+ export const ACCOUNTS = ['1100', '1110', '1200', '1210', '2100', '2200', '1300', '2300', '1310', '3100'] as const;
+ export type Account = typeof ACCOUNTS[number];
+ export type Line = {
+@@ -14,29 +14,47 @@
+     lines: readonly Line[];
+     reverses?: string;
+ };
+-export function validateEntry(e: Entry): void { id(e.id); id(e.event); id(e.scope.institution); date(e.date); check(e.lines.length >= 2, 'JOURNAL_LINES'); for (const l of e.lines) {
++export function validateEntry(e: Entry): void { id(e.id); id(e.event); validateScope(e.scope); date(e.date); if(e.reverses !== undefined) id(e.reverses); check(e.lines.length >= 2, 'JOURNAL_LINES'); for (const l of e.lines) {
+     check(ACCOUNTS.includes(l.account), 'UNKNOWN_ACCOUNT');
+     cents(l.debit);
+     cents(l.credit);
+     check((l.debit > 0n) !== (l.credit > 0n), 'JOURNAL_SIDE');
+-} check(sum(e.lines.map(l => l.debit)) === sum(e.lines.map(l => l.credit)), 'UNBALANCED_JOURNAL'); }
++} check(sum(e.lines.map(l => l.debit)) === sum(e.lines.map(l => l.credit)), 'UNBALANCED_JOURNAL'); const net=new Map<Account,bigint>(); for(const l of e.lines) net.set(l.account,(net.get(l.account)??0n)+l.debit-l.credit); check([...net.values()].some(x=>x!==0n),'JOURNAL_NO_EFFECT'); }
+ export function transfer(meta: Omit<Entry, 'lines'>, debit: Account, credit: Account, amount: bigint): Entry { positive(amount); check(debit !== credit, 'SAME_ACCOUNT'); let e = { ...copy(meta), lines: [{ account: debit, debit: amount, credit: 0n }, { account: credit, debit: 0n, credit: amount }] }; validateEntry(e); return e; }
+ export type Journal = {
+     scope: Scope;
+     closedThrough: string | null;
+     entries: readonly Entry[];
+ };
+-export function append(j: Journal, e: Entry): Journal { validateEntry(e); sameScope(j.scope, e.scope); check(!j.closedThrough || e.date > j.closedThrough, 'PERIOD_CLOSED'); check(!j.entries.some(x => x.id === e.id || x.event === e.event), 'DUPLICATE_JOURNAL_EVENT'); if (e.reverses) {
+-    const old = j.entries.find(x => x.id === e.reverses);
+-    check(old && !old.reverses && !j.entries.some(x => x.reverses === old.id), 'REVERSAL_INVALID');
+-    check(e.date >= old.date && e.lines.length === old.lines.length && e.lines.every((l, i) => l.account === old.lines[i]!.account && l.debit === old.lines[i]!.credit && l.credit === old.lines[i]!.debit), 'REVERSAL_NOT_EXACT');
+-} return { ...copy(j), entries: [...copy(j.entries), copy(e)] }; }
++function validateHistory(j: Journal): {ids:Map<string,Entry>;events:Set<string>;reversed:Set<string>} {
++    validateScope(j.scope); if(j.closedThrough!==null) date(j.closedThrough);
++    const ids=new Map<string,Entry>(), events=new Set<string>(), reversed=new Set<string>();
++    for(const e of j.entries){
++        validateEntry(e); sameScope(j.scope,e.scope);
++        check(!ids.has(e.id)&&!events.has(e.event),'DUPLICATE_JOURNAL_EVENT');
++        if(e.reverses!==undefined){
++            const old=ids.get(e.reverses);
++            check(old && old.reverses===undefined && !reversed.has(old.id),'REVERSAL_INVALID');
++            check(e.date>=old.date && e.lines.length===old.lines.length && e.lines.every((l,i)=>l.account===old.lines[i]!.account && l.debit===old.lines[i]!.credit && l.credit===old.lines[i]!.debit),'REVERSAL_NOT_EXACT');
++            reversed.add(old.id);
++        }
++        ids.set(e.id,e); events.add(e.event);
++    }
++    return {ids,events,reversed};
++}
++export function append(j: Journal, e: Entry): Journal {
++    validateEntry(e); sameScope(j.scope,e.scope); const h=validateHistory(j);
++    check(!j.closedThrough || e.date>j.closedThrough,'PERIOD_CLOSED');
++    check(!h.ids.has(e.id)&&!h.events.has(e.event),'DUPLICATE_JOURNAL_EVENT');
++    if(e.reverses!==undefined){const old=h.ids.get(e.reverses);check(old && old.reverses===undefined&&!h.reversed.has(old.id),'REVERSAL_INVALID');check(e.date>=old.date&&e.lines.length===old.lines.length&&e.lines.every((l,i)=>l.account===old.lines[i]!.account&&l.debit===old.lines[i]!.credit&&l.credit===old.lines[i]!.debit),'REVERSAL_NOT_EXACT');}
++    return {...copy(j),entries:[...copy(j.entries),copy(e)]};
++}
+ /** Plan only: adapter must authorize reversal and verify dependent receipts/remittances first. */
+-export function reversal(old: Entry, meta: Omit<Entry, 'lines' | 'reverses'>): Entry { sameScope(old.scope, meta.scope); check(!old.reverses, 'REVERSAL_INVALID'); return { ...copy(meta), reverses: old.id, lines: old.lines.map(l => ({ account: l.account, debit: l.credit, credit: l.debit })) }; }
+-export function balances(j: Journal): Readonly<Record<Account, bigint>> { const out = Object.fromEntries(ACCOUNTS.map(a => [a, 0n])) as Record<Account, bigint>; for (const e of j.entries) {
++export function reversal(old: Entry, meta: Omit<Entry, 'lines' | 'reverses'>): Entry { validateEntry(old); sameScope(old.scope, meta.scope); check(!old.reverses, 'REVERSAL_INVALID'); return { ...copy(meta), reverses: old.id, lines: old.lines.map(l => ({ account: l.account, debit: l.credit, credit: l.debit })) }; }
++export function balances(j: Journal): Readonly<Record<Account, bigint>> { validateHistory(j); const out = Object.fromEntries(ACCOUNTS.map(a => [a, 0n])) as Record<Account, bigint>; for (const e of j.entries) {
+     validateEntry(e);
+     sameScope(j.scope, e.scope);
+     for (const l of e.lines)
+         out[l.account] += l.debit - l.credit;
+ } return out; }
+-export function closeThrough(j: Journal, d: string): Journal { date(d); check(!j.closedThrough || d > j.closedThrough, 'PERIOD_NOT_FORWARD'); return { ...copy(j), closedThrough: d }; }
++export function closeThrough(j: Journal, d: string): Journal { validateHistory(j); date(d); check(!j.closedThrough || d > j.closedThrough, 'PERIOD_NOT_FORWARD'); return { ...copy(j), closedThrough: d }; }
+--- original/src/receipt.ts
++++ audited/src/receipt.ts
+@@ -28,9 +28,10 @@
+     calibrationVersion: string;
+     duplicateCustody: 'cowl';
+     print: 'pending' | 'printed' | 'uncertain';
++    printEvidence?: readonly Evidence[];
+ };
+ function stockAccess(s: Stock, a: Actor, now: number): void { authorize(a, 'receipt_issue', s.scope, now); id(s.series); check(/^\d{1,30}$/.test(s.serial), 'SERIAL_INVALID'); check(s.acknowledged === true && s.custodian === a.id, 'STOCK_NOT_ASSIGNED'); }
+-export function reserve(s: Stock, c: PostedCollection, a: Actor, now: number): Stock { stockAccess(s, a, now); sameScope(s.scope, c.scope); check(s.status === 'available' && c.channel !== 'direct_curia', 'STOCK_UNAVAILABLE'); return { ...copy(s), status: 'reserved', collectionId: c.id }; }
++export function reserve(s: Stock, c: PostedCollection, a: Actor, now: number): Stock { stockAccess(s, a, now); sameScope(s.scope, c.scope); check(s.status === 'available' && s.collectionId === undefined && (c.channel === 'otc' || c.channel === 'bank'), 'STOCK_UNAVAILABLE'); return { ...copy(s), status: 'reserved', collectionId: c.id }; }
+ export function issue(input: {
+     stock: Stock;
+     collection: PostedCollection;
+@@ -44,9 +45,9 @@
+ }): {
+     stock: Stock;
+     receipt: Receipt;
+-} { const { stock: s, collection: c, actor: a } = input; stockAccess(s, a, input.now); sameScope(s.scope, c.scope); check(s.status === 'reserved' && s.collectionId === c.id && c.channel !== 'direct_curia', 'STOCK_NOT_RESERVED'); check(!input.existing.some(r => r.scope.institution === s.scope.institution && ((r.series === s.series && r.serial === s.serial) || r.collectionId === c.id)), 'RECEIPT_DUPLICATE'); date(input.date); text(input.payer); id(input.calibrationVersion); check(input.lines.length > 0, 'RECEIPT_LINES_REQUIRED'); for (const l of input.lines) {
++} { const { stock: s, collection: c, actor: a } = input; stockAccess(s, a, input.now); sameScope(s.scope, c.scope); check(s.status === 'reserved' && s.collectionId === c.id && (c.channel === 'otc' || c.channel === 'bank'), 'STOCK_NOT_RESERVED'); check(!input.existing.some(r => r.scope.institution === s.scope.institution && ((r.series === s.series && r.serial === s.serial) || r.collectionId === c.id)), 'RECEIPT_DUPLICATE'); positive(c.amount); date(input.date); text(input.payer); id(input.calibrationVersion); check(input.lines.length > 0, 'RECEIPT_LINES_REQUIRED'); for (const l of input.lines) {
+     text(l.description);
+     positive(multiply(l.quantity, l.rate));
+ } check(sum(input.lines.map(l => multiply(l.quantity, l.rate))) === c.amount, 'RECEIPT_TOTAL_MISMATCH'); const receipt: Receipt = { id: `${s.series}:${s.serial}`, series: s.series, serial: s.serial, scope: copy(s.scope), collectionId: c.id, issuer: a.id, date: input.date, amount: c.amount, payer: input.payer, lines: copy(input.lines), calibrationVersion: input.calibrationVersion, duplicateCustody: 'cowl', print: 'pending' }; return { stock: { ...copy(s), status: 'issued' }, receipt }; }
+ /** Never returns stock to available after an uncertain print. Reprint/void authority deferred. */
+-export function recordPrint(r: Receipt, outcome: 'printed' | 'uncertain'): Receipt { check(r.print === 'pending' || r.print === 'uncertain', 'PRINT_ALREADY_RECORDED'); check(outcome === 'printed' || outcome === 'uncertain', 'PRINT_OUTCOME_INVALID'); return { ...copy(r), print: outcome }; }
++export function recordPrint(r: Receipt, outcome: 'printed' | 'uncertain', actor: Actor, now: number, proof: Evidence): Receipt { authorize(actor,'receipt_issue',r.scope,now); check(actor.id===r.issuer,'PRINT_ACTOR_DENIED'); evidence(proof,r.scope); check(!(r.printEvidence??[]).some(e=>e.id===proof.id || e.sha256===proof.sha256),'PRINT_EVIDENCE_DUPLICATE'); check(r.print === 'pending' || r.print === 'uncertain', 'PRINT_ALREADY_RECORDED'); check(outcome === 'printed' || outcome === 'uncertain', 'PRINT_OUTCOME_INVALID'); return { ...copy(r), print: outcome, printEvidence: [...copy(r.printEvidence??[]),copy(proof)] }; }
+--- original/src/remittance.ts
++++ audited/src/remittance.ts
+@@ -48,6 +48,8 @@
+     preparer: string;
+     stage: 'prepared' | 'submitted' | 'handed_over';
+     handoverReference?: string;
++    packetEvidence?: Evidence;
++    handoverEvidence?: Evidence;
+     submittedBy?: string;
+     handoverBy?: string;
+     handedOver: bigint;
+@@ -66,25 +68,25 @@
+         collectionId: string;
+         amount: bigint;
+     }[];
+-}): Remittance { authorize(input.actor, 'remit', input.scope, input.now); id(input.id); check(input.items.length > 0, 'EMPTY_REMITTANCE'); const ids = new Set<string>(); for (const i of input.items) {
++}): Remittance { authorize(input.actor, 'remit', input.scope, input.now); id(input.id); check(input.items.length > 0, 'EMPTY_REMITTANCE'); const ids = new Set<string>(); const receiptIds=new Set<string>(); for (const i of input.items) {
+     sameScope(input.scope, i.collection.scope);
+     sameScope(input.scope, i.receipt.scope);
+     check(i.collection.channel !== 'direct_curia' && i.receipt.collectionId === i.collection.id && i.receipt.amount === i.collection.amount && i.receipt.duplicateCustody === 'cowl', 'REMITTANCE_INELIGIBLE');
+-    positive(i.amount);
++    positive(i.amount); positive(i.collection.amount); check(i.amount === i.collection.amount,'PARTIAL_REMITTANCE_DISABLED'); check(i.receipt.print === 'printed' && !!i.receipt.printEvidence?.length,'RECEIPT_PRINT_UNCONFIRMED'); for(const e of i.receipt.printEvidence) evidence(e,input.scope); check(!receiptIds.has(i.receipt.id),'REPEATED_RECEIPT'); receiptIds.add(i.receipt.id); check(i.collection.channel === 'otc' || i.collection.channel === 'bank','REMITTANCE_INELIGIBLE');
+     check(!ids.has(i.collection.id), 'REPEATED_COLLECTION');
+     ids.add(i.collection.id);
+     check(sum(input.alreadyAllocated.filter(x => x.collectionId === i.collection.id).map(x => x.amount)) + i.amount <= i.collection.amount, 'ALREADY_REMITTED');
+ } return { id: input.id, scope: copy(input.scope), items: copy(input.items), total: sum(input.items.map(i => i.amount)), preparer: input.actor.id, stage: 'prepared', handedOver: 0n, acknowledged: 0n, validated: 0n, decisions: [], discrepancies: [] }; }
+-export function submit(r: Remittance, a: Actor, now: number, packet: Evidence): Remittance { authorize(a, 'remit', r.scope, now); check(r.stage === 'prepared', 'INVALID_TRANSITION'); evidence(packet, r.scope); return { ...copy(r), stage: 'submitted', submittedBy: a.id }; }
++export function submit(r: Remittance, a: Actor, now: number, packet: Evidence): Remittance { authorize(a, 'remit', r.scope, now); check(r.stage === 'prepared', 'INVALID_TRANSITION'); evidence(packet, r.scope); return { ...copy(r), stage: 'submitted', submittedBy: a.id, packetEvidence: copy(packet) }; }
+ /** One full batch handover; partial acknowledgment supported; split handovers use separate batches. */
+ export function handover(r: Remittance, a: Actor, now: number, proof: Evidence, reference: string, d: string): {
+     remittance: Remittance;
+     entries: Entry[];
+-} { authorize(a, 'remit', r.scope, now); check(r.stage === 'submitted', 'INVALID_TRANSITION'); evidence(proof, r.scope); id(reference); date(d); const entries: Entry[] = []; for (const [channel, account] of [['otc', '1100'], ['bank', '1110']] as const) {
++} { authorize(a, 'remit', r.scope, now); check(r.stage === 'submitted', 'INVALID_TRANSITION'); evidence(proof, r.scope); check(r.packetEvidence && proof.id !== r.packetEvidence.id && proof.sha256 !== r.packetEvidence.sha256,'HANDOVER_EVIDENCE_REQUIRED'); id(reference); date(d); const entries: Entry[] = []; for (const [channel, account] of [['otc', '1100'], ['bank', '1110']] as const) {
+     let amount = sum(r.items.filter(i => i.collection.channel === channel).map(i => i.amount));
+     if (amount > 0n)
+         entries.push(transfer({ id: `j-${r.id}-${channel}`, event: `handover-${r.id}-${channel}`, scope: r.scope, date: d }, '1200', account, amount));
+-} return { remittance: { ...copy(r), stage: 'handed_over', handedOver: r.total, handoverReference: reference, handoverBy: a.id }, entries }; }
++} return { remittance: { ...copy(r), stage: 'handed_over', handedOver: r.total, handoverReference: reference, handoverBy: a.id, handoverEvidence: copy(proof) }, entries }; }
+ function decisionCheck(d: Decision, r: Remittance): void { id(d.reference); check(d.remittanceId === r.id, 'DECISION_TARGET_MISMATCH'); id(d.issuer); id(d.channel); evidence(d.document, r.scope); cents(d.amount); check(['acknowledge', 'validate', 'dispute', 'resolve'].includes(d.kind), 'DECISION_KIND'); if (d.kind === 'dispute' || d.kind === 'resolve')
+     id(d.caseId!);
+ else
+@@ -94,7 +96,7 @@
+ function applyDecision(r: Remittance, p: DecisionProof, d: string, otherReferences: readonly string[]): {
+     remittance: Remittance;
+     entry: Entry | null;
+-} { const q = p.decision; decisionCheck(q, r); date(d); check(r.stage === 'handed_over', 'NO_HANDOVER'); check(!r.decisions.some(x => x.decision.reference === q.reference), 'DECISION_DUPLICATE'); check(!otherReferences.includes(q.reference), 'DECISION_DUPLICATE'); let next = copy(r); let entry: Entry | null = null; switch (q.kind) {
++} { const q = p.decision; decisionCheck(q, r); date(d); check(r.stage === 'handed_over', 'NO_HANDOVER'); check(!r.decisions.some(x => x.decision.reference === q.reference), 'DECISION_DUPLICATE'); check(!otherReferences.includes(q.reference), 'DECISION_DUPLICATE'); check(![r.packetEvidence,r.handoverEvidence,...r.decisions.map(x=>x.decision.document)].some(x=>x && (x.id===q.document.id || x.sha256===q.document.sha256)),'DECISION_EVIDENCE_DUPLICATE'); let next = copy(r); let entry: Entry | null = null; switch (q.kind) {
+     case 'acknowledge':
+         positive(q.amount);
+         check(next.acknowledged + q.amount <= next.handedOver, 'ACK_EXCEEDS_HANDOVER');
+@@ -103,12 +105,15 @@
+         break;
+     case 'validate':
+         positive(q.amount);
+-        check(Array.isArray(q.inspectedReceiptIds) && new Set(q.inspectedReceiptIds).size === q.inspectedReceiptIds.length && q.inspectedReceiptIds.length === r.items.length && r.items.every(i => q.inspectedReceiptIds!.includes(i.receipt.id)), 'INSPECTION_EVIDENCE_REQUIRED');
++        check(Array.isArray(q.inspectedReceiptIds) && q.inspectedReceiptIds.length > 0 && new Set(q.inspectedReceiptIds).size === q.inspectedReceiptIds.length && q.inspectedReceiptIds.every(id=>r.items.some(i=>i.receipt.id===id)), 'INSPECTION_EVIDENCE_REQUIRED');
+         check(next.validated + q.amount <= next.acknowledged, 'VALIDATION_EXCEEDS_ACK');
+-        check(!next.discrepancies.some(x => x.open), 'DISCREPANCY_OPEN');
++        check(!next.discrepancies.some(x => x.open), 'DISCREPANCY_OPEN'); const previouslyValidated=new Set(r.decisions.filter(x=>x.decision.kind==='validate').flatMap(x=>x.decision.inspectedReceiptIds??[]));
++        check(!q.inspectedReceiptIds!.some(id=>previouslyValidated.has(id)),'RECEIPT_ALREADY_VALIDATED');
++        check(sum(r.items.filter(i=>q.inspectedReceiptIds!.includes(i.receipt.id)).map(i=>i.amount))===q.amount,'VALIDATION_RECEIPT_AMOUNT_MISMATCH');
+         next.validated += q.amount;
+         break;
+     case 'dispute':
++        check(q.amount <= r.total,'DISCREPANCY_AMOUNT_INVALID');
+         check(!next.discrepancies.some(x => x.id === q.caseId), 'CASE_DUPLICATE');
+         next.discrepancies = [...next.discrepancies, { id: q.caseId!, amount: q.amount, open: true, reference: q.reference }];
+         break;
+@@ -121,6 +126,6 @@
+     }
+ } next.decisions = [...next.decisions, copy(p)]; return { remittance: next, entry }; }
+ /** Caller must obtain actual approved-channel verification from future trusted adapter. No Curia impersonation. */
+-export function verifyExternal(r: Remittance, draft: ExternalDraft, a: Actor, now: number, postingDate: string, otherReferences: readonly string[] = []): ReturnType<typeof applyDecision> { authorize(a, 'review_external', r.scope, now); independent(a.id, [...parties(r), draft.recorder]); return applyDecision(r, { decision: draft.decision, mode: 'external', recorder: draft.recorder, reviewer: a.id }, postingDate, otherReferences); }
++export function verifyExternal(r: Remittance, draft: ExternalDraft, a: Actor, now: number, postingDate: string, otherReferences: readonly string[] = []): ReturnType<typeof applyDecision> { authorize(a, 'review_external', r.scope, now); id(draft.recorder); independent(a.id, [...parties(r), draft.recorder]); return applyDecision(r, { decision: draft.decision, mode: 'external', recorder: draft.recorder, reviewer: a.id }, postingDate, otherReferences); }
+ export function portalDecision(r: Remittance, a: Actor, now: number, decision: Decision, postingDate: string, otherReferences: readonly string[] = []): ReturnType<typeof applyDecision> { authorize(a, 'curia_treasury', r.scope, now); independent(a.id, parties(r)); return applyDecision(r, { decision, mode: 'portal', reviewer: a.id }, postingDate, otherReferences); }
+ export function reconciliation(r: Remittance) { return { declared: r.total, inTransit: r.handedOver - r.acknowledged, acknowledged: r.acknowledged, validated: r.validated, openDiscrepancies: r.discrepancies.filter(x => x.open).length, fullyValidated: r.stage === 'handed_over' && r.validated === r.total && r.acknowledged === r.total && !r.discrepancies.some(x => x.open) }; }
+--- original/src/replay.ts
++++ audited/src/replay.ts
+@@ -3,6 +3,9 @@
+     actor: string;
+     scope: Scope;
+     key: string;
++    capability: Capability;
++    command: string;
++    target: string;
+     payload: string;
+     revision: number;
+     result: R;
+@@ -15,6 +18,8 @@
+     actor: Actor;
+     scope: Scope;
+     capability: Capability;
++    command: string;
++    target: string;
+     now: number;
+     key: string;
+     payload: unknown;
+@@ -29,7 +34,7 @@
+     result: R;
+     record: Recorded<R>;
+     replay: boolean;
+-} { authorize(input.actor, input.capability, input.scope, input.now); id(input.key); const payload = canonical(input.payload); const old = input.records.find(x => x.actor === input.actor.id && x.scope.institution === input.scope.institution && x.scope.parish === input.scope.parish && x.key === input.key); if (old) {
+-    check(old.payload === payload, 'IDEMPOTENCY_CONFLICT');
++} { authorize(input.actor, input.capability, input.scope, input.now); id(input.key); id(input.command); id(input.target); check(Number.isSafeInteger(input.revision) && input.revision >= 0 && input.revision < Number.MAX_SAFE_INTEGER, 'STALE_REVISION'); const payload = canonical(input.payload); const old = input.records.find(x => x.actor === input.actor.id && x.scope.institution === input.scope.institution && x.scope.parish === input.scope.parish && x.key === input.key); if (old) {
++    check(old.payload === payload && old.capability === input.capability && old.command === input.command && old.target === input.target, 'IDEMPOTENCY_CONFLICT'); check(Number.isSafeInteger(old.revision) && old.revision > 0 && old.revision <= input.revision, 'STALE_REVISION');
+     return { state: copy(input.state), revision: input.revision, result: copy(old.result), record: copy(old), replay: true };
+-} check(Number.isSafeInteger(input.revision) && input.revision >= 0 && input.revision < Number.MAX_SAFE_INTEGER && input.expectedRevision === input.revision, 'STALE_REVISION'); const result = input.apply(copy(input.state)); const record = { actor: input.actor.id, scope: copy(input.scope), key: input.key, payload, revision: input.revision + 1, result: copy(result.result) }; return { ...result, revision: record.revision, record, replay: false }; }
++} check(Number.isSafeInteger(input.revision) && input.revision >= 0 && input.revision < Number.MAX_SAFE_INTEGER && input.expectedRevision === input.revision, 'STALE_REVISION'); const result = input.apply(copy(input.state)); const record = { actor: input.actor.id, scope: copy(input.scope), key: input.key, capability: input.capability, command: input.command, target: input.target, payload, revision: input.revision + 1, result: copy(result.result) }; return { ...result, revision: record.revision, record, replay: false }; }
+--- original/tests/adversarial.test.cjs
++++ audited/tests/adversarial.test.cjs
+@@ -0,0 +1,50 @@
++const {test}=require('node:test');
++const assert=require('node:assert/strict');
++const f=require('../dist');
++const scope={institution:'d',parish:'p'}, now=Date.parse('2026-12-03T04:00:00Z'), day='2026-12-03';
++const actor=(id,cap)=>({id,verified:true,anonymous:false,grants:[{capability:cap,institution:'d',parish:'p',startsAt:0,expiresAt:null,revokedAt:null}]});
++const ev=(id)=>({id,sha256:Buffer.from(id).toString('hex').padEnd(64,'0').slice(0,64),source:'fixture',date:day,scope,screened:true});
++const o=f.obligation({id:'o',scope,sourceRevision:'r',feeVersion:'v',quantity:2,rate:100n});
++const post=(over={})=>f.postCollection({claim:{id:'c',scope,obligationId:'o',amount:100n,channel:'otc',maker:'maker',evidence:ev('claim')},obligation:o,proof:{reference:'proof',amount:100n,channel:'otc',evidence:ev('proof')},actor:actor('checker','verify_collection'),now,date:day,existing:[],allocatedToObligation:0n,...over});
++const col=post().collection;
++const rcp={id:'S:001',series:'S',serial:'001',scope,collectionId:col.id,issuer:'issuer',date:day,amount:100n,payer:'P',lines:[{description:'fee',quantity:1,rate:100n}],calibrationVersion:'v',duplicateCustody:'cowl',print:'printed',printEvidence:[ev('print')]};
++const prep=(item={collection:col,receipt:rcp,amount:100n},over={})=>f.prepare({id:'r',scope,items:[item],actor:actor('prep','remit'),now,alreadyAllocated:[],...over});
++const rem=()=>f.handover(f.submit(prep(),actor('prep','remit'),now,ev('packet')),actor('prep','remit'),now,ev('handover'),'hand',day).remittance;
++const dec=(reference,kind,amount,over={})=>({remittanceId:'r',reference,kind,amount,document:ev(reference),issuer:'curia',channel:'approved',...over});
++const apply=(r,d)=>f.portalDecision(r,actor('curia','curia_treasury'),now,d,day);
++const fails=(fn,code)=>assert.throws(fn,e=>e.code===code);
++const request={id:'rq',budgetId:'b',scope,requester:'req',requested:100n,approved:100n,released:100n,directPaid:0n,decisionRef:'ap',endorsedBy:'endorser'};
++const rel={id:'rel',requestId:'rq',scope,amount:100n,spent:0n,returned:0n,returnAcknowledged:0n,liquidated:0n,references:['rel'],recorders:['maker']};
++const entry={id:'j',event:'e',scope,date:day,lines:[{account:'1100',debit:100n,credit:0n},{account:'1100',debit:0n,credit:100n}]};
++const replay={state:{n:0},revision:0,expectedRevision:0,actor:{...actor('a','remit'),grants:[...actor('a','remit').grants,...actor('a','receipt_issue').grants]},scope,capability:'remit',command:'prepare',target:'r',now,key:'k',payload:{a:1},records:[],apply:s=>({state:{n:s.n+1},result:'private-result'})};
++test('A01 sparse arrays cannot collide with empty payload',()=>fails(()=>f.canonical(Array(1)),'INVALID_PAYLOAD'));
++test('A02 command and aggregate are bound to replay key',()=>{const x=f.plan(replay);fails(()=>f.plan({...replay,revision:1,state:x.state,records:[x.record],command:'issue',target:'receipt',capability:'receipt_issue'}),'IDEMPOTENCY_CONFLICT')});
++test('A03 replays cannot accept invalid revision',()=>{const x=f.plan(replay);fails(()=>f.plan({...replay,revision:-1,records:[x.record]}),'STALE_REVISION')});
++test('A04 repeated proof bytes with another claim/reference cannot post',()=>fails(()=>post({claim:{id:'c2',scope,obligationId:'o',amount:100n,channel:'otc',maker:'maker',evidence:ev('claim2')},proof:{reference:'proof2',amount:100n,channel:'otc',evidence:ev('proof')},existing:[col]}),'COLLECTION_DUPLICATE'));
++test('A05 allocation cannot divert single-obligation collection',()=>fails(()=>f.allocate(col,{...o,id:'other'},1n,[],actor('alloc','allocate'),now),'OBLIGATION_MISMATCH'));
++test('A06 allocation rejects unauthorized actor',()=>fails(()=>f.allocate(col,o,1n,[],actor('wrong','remit'),now),'FORBIDDEN'));
++test('A07 same-account journal is not a valid posting',()=>fails(()=>f.validateEntry(entry),'JOURNAL_NO_EFFECT'));
++test('A08 partial remittance prohibited pending policy',()=>fails(()=>prep({collection:col,receipt:rcp,amount:99n}),'PARTIAL_REMITTANCE_DISABLED'));
++test('A09 pending/uncertain print cannot be remitted',()=>fails(()=>prep({collection:col,receipt:{...rcp,print:'uncertain'},amount:100n}),'RECEIPT_PRINT_UNCONFIRMED'));
++test('A10 same evidence cannot authorize two decisions with changed refs',()=>{const x=apply(rem(),dec('a','acknowledge',40n));fails(()=>apply(x.remittance,dec('b','acknowledge',40n,{document:ev('a')})),'DECISION_EVIDENCE_DUPLICATE')});
++test('A11 validation amount must equal the inspected receipt allocation',()=>{const x=apply(rem(),dec('a','acknowledge',50n));fails(()=>apply(x.remittance,dec('v','validate',50n,{inspectedReceiptIds:['S:001']})),'VALIDATION_RECEIPT_AMOUNT_MISMATCH')});
++test('A12 discrepancy cannot exceed declared amount',()=>fails(()=>apply(rem(),dec('case','dispute',101n,{caseId:'case'})),'DISCREPANCY_AMOUNT_INVALID'));
++test('A13 handover preserves evidence references',()=>{const x=rem();assert.equal(x.packetEvidence.id,'packet');assert.equal(x.handoverEvidence.id,'handover')});
++test('A14 negative or over-liquidated release is invalid',()=>{fails(()=>f.releaseRemaining({...rel,spent:-1n}),'INVALID_AMOUNT');fails(()=>f.releaseRemaining({...rel,liquidated:1n}),'RELEASE_STATE_INVALID')});
++test('A15 liquidation reviewer cannot subsequently record expense on same release',()=>{const budget={id:'b',scope,approved:100n,committed:50n,actual:50n};const x=f.acceptLiquidation({...rel,spent:50n},actor('reviewer','liquidation_review'),now,50n,ev('liq'),'liq',day);fails(()=>f.recordExpense(x.release,budget,request,actor('reviewer','expense_record'),now,1n,ev('exp'),'exp',day,[]),'SELF_REVIEW_DENIED')});
++test('A16 malformed evidence digest is not coerced',()=>fails(()=>f.evidence({...ev('x'),sha256:{toString:()=> 'a'.repeat(64)}},scope),'EVIDENCE_UNVERIFIED'));
++test('A17 wrong actor cannot confirm printed receipt',()=>fails(()=>f.recordPrint({...rcp,print:'pending'},'printed',actor('wrong','receipt_issue'),now,ev('printed')),'PRINT_ACTOR_DENIED'));
++test('A18 partial validation of distinct complete receipt allocations remains supported',()=>{const second={...col,id:'col-other',claimId:'other'};const secondReceipt={...rcp,id:'S:002',serial:'002',collectionId:second.id,printEvidence:[ev('print2')]};const prepared=prep(undefined,{items:[{collection:col,receipt:rcp,amount:100n},{collection:second,receipt:secondReceipt,amount:100n}]});let r=f.handover(f.submit(prepared,actor('prep','remit'),now,ev('packet')),actor('prep','remit'),now,ev('handover'),'hand',day).remittance;r=apply(r,dec('ack','acknowledge',200n)).remittance;r=apply(r,dec('v1','validate',100n,{inspectedReceiptIds:['S:001']})).remittance;assert.equal(r.validated,100n);fails(()=>apply(r,dec('v2','validate',100n,{inspectedReceiptIds:['S:001']})),'RECEIPT_ALREADY_VALIDATED');r=apply(r,dec('v3','validate',100n,{inspectedReceiptIds:['S:002']})).remittance;assert.equal(f.reconciliation(r).fullyValidated,true)});
++test('A19 submission evidence is not evidence of actual handover',()=>{const r=f.submit(prep(),actor('prep','remit'),now,ev('packet'));fails(()=>f.handover(r,actor('prep','remit'),now,ev('packet'),'hand',day),'HANDOVER_EVIDENCE_REQUIRED')});
++test('A20 canonical rejects cycles, accessor and hidden key',()=>{let x={};x.self=x;fails(()=>f.canonical(x),'INVALID_PAYLOAD');fails(()=>f.canonical({get x(){throw new Error('must not execute')}}),'INVALID_PAYLOAD');fails(()=>f.canonical(Object.defineProperty({},'x',{value:1})),'INVALID_PAYLOAD')});
++const budget={id:'b',scope,approved:100n,committed:0n,actual:0n};
++const req={id:'rq',budgetId:'b',scope,requester:'req',requested:100n,approved:0n,released:0n,directPaid:0n};
++const ap=()=>f.approve(f.endorse(req,actor('endorser','budget_approve'),now),budget,actor('curia','curia_expenditure'),now,100n,ev('approval'),'ap');
++test('A21 release must retain approval proof and funding event; duplicate document denied',()=>{let a=ap();let x=f.receiveRelease(a.request,actor('expense','expense_record'),now,50n,ev('funds'),'rel1',day,[]);assert.equal(x.request.approvalEvidence.id,'approval');assert.equal(x.request.fundingEvents[0].proof.id,'funds');fails(()=>f.receiveRelease(x.request,actor('expense','expense_record'),now,50n,ev('funds'),'rel2',day,[]),'FUNDING_EVIDENCE_DUPLICATE')});
++test('A22 duplicate invoice under different reference is rejected within release',()=>{let a=ap();let x=f.receiveRelease(a.request,actor('expense','expense_record'),now,100n,ev('funds'),'rel1',day,[]);let y=f.recordExpense(x.release,a.budget,x.request,actor('expense','expense_record'),now,30n,ev('invoice'),'inv1',day,[]);assert.equal(y.release.events[1].proof.id,'invoice');fails(()=>f.recordExpense(y.release,y.budget,x.request,actor('expense','expense_record'),now,30n,ev('invoice'),'inv2',day,[]),'RELEASE_EVIDENCE_DUPLICATE')});
++test('A23 unlinked release snapshot cannot consume another budget commitment',()=>{let a=ap();let x=f.receiveRelease(a.request,actor('expense','expense_record'),now,50n,ev('funds'),'rel1',day,[]);fails(()=>f.recordExpense({...x.release,id:'not-linked'},a.budget,x.request,actor('expense','expense_record'),now,1n,ev('invoice'),'inv1',day,[]),'REQUEST_MISMATCH')});
++test('A24 valid partial acknowledgments do not net away unresolved custody',()=>{let r=rem();r=apply(r,dec('a','acknowledge',40n)).remittance;assert.equal(f.reconciliation(r).inTransit,60n);assert.equal(r.validated,0n)});
++test('A25 reporting rejects duplicate postings in preexisting journal history',()=>{const e=post().entry;fails(()=>f.balances({scope,closedThrough:null,entries:[e,e]}),'DUPLICATE_JOURNAL_EVENT')});
++test('A26 journal rejects orphan reversal in historical projection',()=>{const e={...post().entry,reverses:'not-present'};fails(()=>f.balances({scope,closedThrough:null,entries:[e]}),'REVERSAL_INVALID')});
++test('A27 funded request cannot have unaccounted release history',()=>{let a=ap();let x=f.receiveRelease(a.request,actor('expense','expense_record'),now,50n,ev('funds'),'rel1',day,[]);fails(()=>f.receiveRelease({...x.request,fundingEvents:[]},actor('expense','expense_record'),now,1n,ev('another'),'rel2',day,[]),'REQUEST_STATE_INVALID')});
++test('A28 typed canonical encoding distinguishes numbers, strings, bigints and arrays',()=>{const a=[1,1n,'1',[],[null],{},false,null];assert.equal(new Set(a.map(f.canonical)).size,a.length);assert.equal(f.canonical({b:1,a:2}),f.canonical({a:2,b:1}))});
+--- original/tests/domain.test.cjs
++++ audited/tests/domain.test.cjs
+@@ -11,7 +11,7 @@
+ const post = (opts = {}) => f.postCollection({ claim: claim(), obligation: o(), proof: { reference: 'cash-count-1', amount: 500000n, channel: 'otc', evidence: ev('count') }, actor: actor('verifier', 'verify_collection'), now, date: day, existing: [], allocatedToObligation: 0n, ...opts });
+ const stock = () => ({ scope, series: 'SER', serial: '000104', custodian: 'issuer', acknowledged: true, status: 'available' });
+ const issue = (opts = {}) => { const { collection } = post(); return f.issue({ stock: f.reserve(stock(), collection, actor('issuer', 'receipt_issue'), now), collection, actor: actor('issuer', 'receipt_issue'), now, date: day, payer: 'Fixture Parish', lines: [{ description: 'Fixture service', quantity: 100, rate: 5000n }], calibrationVersion: 'draft-1', existing: [], ...opts }); };
+-const rem = () => { const { collection } = post(); const { receipt } = issue(); const r = f.prepare({ id: 'rem1', scope, items: [{ collection, receipt, amount: 500000n }], actor: actor('preparer', 'remit'), now, alreadyAllocated: [] }); return f.handover(f.submit(r, actor('preparer', 'remit'), now, ev('packet')), actor('preparer', 'remit'), now, ev('handover'), 'transfer-1', day); };
++const rem = () => { const { collection } = post(); const receipt = f.recordPrint(issue().receipt,'printed',actor('issuer','receipt_issue'),now,ev('print')); const r = f.prepare({ id: 'rem1', scope, items: [{ collection, receipt, amount: 500000n }], actor: actor('preparer', 'remit'), now, alreadyAllocated: [] }); return f.handover(f.submit(r, actor('preparer', 'remit'), now, ev('packet')), actor('preparer', 'remit'), now, ev('handover'), 'transfer-1', day); };
+ const decision = (reference, kind, amount, extra = {}) => ({ remittanceId: 'rem1', reference, kind, amount, ...(kind === 'validate' ? { inspectedReceiptIds: ['SER:000104'] } : {}), document: ev(reference), issuer: 'curia-office', channel: 'approved-fixture-channel', ...extra });
+ const apply = (r, d) => f.verifyExternal(r, f.recordExternal(r, actor('recorder', 'record_external'), now, d), actor('reviewer', 'review_external'), now, day);
+ const budget = () => ({ id: 'b1', scope, approved: 300000n, committed: 0n, actual: 0n });
+@@ -41,16 +41,16 @@
+ test('foreign evidence denied', () => err(() => post({ proof: { reference: 'x', amount: 500000n, channel: 'otc', evidence: ev('count', other) } }), 'EVIDENCE_SCOPE'));
+ test('direct Curia payment generates no COWL custody', () => { let p = post({ claim: { ...claim(), channel: 'direct_curia' }, proof: { reference: 'direct', amount: 500000n, channel: 'direct_curia', evidence: ev('curia-proof'), accountAuthority: 'approval-fixture' } }); assert.equal(p.entry, null); err(() => f.reserve(stock(), p.collection, actor('issuer', 'receipt_issue'), now), 'STOCK_UNAVAILABLE'); });
+ test('bank authority reference required', () => assert.throws(() => post({ claim: { ...claim(), channel: 'bank' }, proof: { reference: 'bank', amount: 500000n, channel: 'bank', evidence: ev('bank-proof') } })));
+-test('allocation limits', () => { let c = post().collection; let a = f.allocate(c, o(), 250000n, []); assert.equal(a.amount, 250000n); err(() => f.allocate(c, o(), 250001n, [a]), 'COLLECTION_OVERALLOCATED'); });
++test('allocation limits', () => { let c = post().collection; let a = f.allocate(c, o(), 250000n, [],actor('allocator','allocate'),now); assert.equal(a.amount, 250000n); err(() => f.allocate(c, o(), 250001n, [a],actor('allocator','allocate'),now), 'COLLECTION_OVERALLOCATED'); });
+ test('receipt preserves leading zeros and COWL duplicate custody', () => { let x = issue(); assert.equal(x.receipt.serial, '000104'); assert.equal(x.receipt.duplicateCustody, 'cowl'); assert.equal(x.stock.status, 'issued'); assert.equal(x.receipt.print, 'pending'); });
+ test('unassigned stock denied', () => err(() => f.reserve(stock(), post().collection, actor('other', 'receipt_issue'), now), 'STOCK_NOT_ASSIGNED'));
+ test('unacknowledged stock denied', () => err(() => f.reserve({ ...stock(), acknowledged: false }, post().collection, actor('issuer', 'receipt_issue'), now), 'STOCK_NOT_ASSIGNED'));
+ test('void serial unavailable', () => err(() => f.reserve({ ...stock(), status: 'void' }, post().collection, actor('issuer', 'receipt_issue'), now), 'STOCK_UNAVAILABLE'));
+ test('receipt wrong totals rejected', () => err(() => issue({ lines: [{ description: 'x', quantity: 1, rate: 1n }] }), 'RECEIPT_TOTAL_MISMATCH'));
+ test('duplicate issue rejected', () => err(() => issue({ existing: [issue().receipt] }), 'RECEIPT_DUPLICATE'));
+-test('uncertain print does not consume another serial', () => { let x = issue(); let y = f.recordPrint(x.receipt, 'uncertain'); assert.equal(y.serial, x.receipt.serial); assert.equal(x.stock.status, 'issued'); assert.equal(f.recordPrint(y, 'printed').id, y.id); err(() => f.recordPrint(f.recordPrint(y, 'printed'), 'printed'), 'PRINT_ALREADY_RECORDED'); });
++test('uncertain print does not consume another serial', () => { let x = issue(); let y = f.recordPrint(x.receipt, 'uncertain',actor('issuer','receipt_issue'),now,ev('uncertain')); assert.equal(y.serial, x.receipt.serial); assert.equal(x.stock.status, 'issued'); assert.equal(f.recordPrint(y, 'printed',actor('issuer','receipt_issue'),now,ev('print')).id, y.id); err(() => f.recordPrint(f.recordPrint(y, 'printed',actor('issuer','receipt_issue'),now,ev('print')), 'printed',actor('issuer','receipt_issue'),now,ev('print2')), 'PRINT_ALREADY_RECORDED'); });
+ test('submission no journal; handover moves custody', () => { let p = post(); let r = rem(); assert.equal(r.remittance.handedOver, 500000n); let j = f.append(j0(), p.entry); j = f.append(j, r.entries[0]); assert.equal(f.balances(j)['1100'], 0n); assert.equal(f.balances(j)['1200'], 500000n); });
+-test('remittance cannot allocate collection twice', () => { let c = post().collection; err(() => f.prepare({ id: 'x', scope, items: [{ collection: c, receipt: issue().receipt, amount: c.amount }], actor: actor('preparer', 'remit'), now, alreadyAllocated: [{ collectionId: c.id, amount: 1n }] }), 'ALREADY_REMITTED'); });
++test('remittance cannot allocate collection twice', () => { let c = post().collection; err(() => f.prepare({ id: 'x', scope, items: [{ collection: c, receipt: f.recordPrint(issue().receipt,'printed',actor('issuer','receipt_issue'),now,ev('print')), amount: c.amount }], actor: actor('preparer', 'remit'), now, alreadyAllocated: [{ collectionId: c.id, amount: 1n }] }), 'ALREADY_REMITTED'); });
+ test('document transcription alone does not acknowledge', () => { let r = rem().remittance; f.recordExternal(r, actor('recorder', 'record_external'), now, decision('ack', 'acknowledge', 480000n)); assert.equal(r.acknowledged, 0n); });
+ test('document reviewer must differ from recorder and preparer', () => { let r = rem().remittance, d = f.recordExternal(r, actor('recorder', 'record_external'), now, decision('ack', 'acknowledge', 480000n)); for (let who of ['recorder', 'preparer', 'verifier', 'issuer', 'cashier'])
+     err(() => f.verifyExternal(r, d, actor(who, 'review_external'), now, day), 'SELF_REVIEW_DENIED'); });
+@@ -70,7 +70,7 @@
+ test('expense over release denied', () => { let a = approved(), r = release(); err(() => f.recordExpense(r.release, a.budget, r.request, actor('expense', 'expense_record'), now, 200001n, ev('invoice'), 'expense1', day, []), 'RELEASE_OVERSPENT'); });
+ test('liquidation independent', () => { let a = approved(), r = release(); let x = f.recordExpense(r.release, a.budget, r.request, actor('expense', 'expense_record'), now, 100n, ev('invoice'), 'expense1', day, []); err(() => f.acceptLiquidation(x.release, actor('expense', 'liquidation_review'), now, 100n, ev('liquidation'), 'liq1', day), 'SELF_REVIEW_DENIED'); });
+ test('Curia statement unavailable vs dated external value', () => { assert.equal(f.reportedBalance(null, scope), null); let s = { scope, asOf: day, issuer: 'curia', amount: 500000n, document: ev('statement'), reference: 'stmt1' }; assert.equal(f.reportedBalance(s, scope).amount, 500000n); err(() => f.reportedBalance(s, other), 'SCOPE_MISMATCH'); });
+-test('idempotency same payload and conflict; revoked actor denied replay', () => { let a = actor('x', 'remit'), base = { state: { n: 0 }, revision: 0, expectedRevision: 0, actor: a, scope, capability: 'remit', now, key: 'request-1', payload: { a: 1n, b: 'x' }, records: [], apply: s => ({ state: { n: s.n + 1 }, result: 'ok' }) }; let x = f.plan(base); assert.equal(x.revision, 1); assert.equal(base.state.n, 0); let replay = { ...base, state: x.state, revision: 1, records: [x.record], payload: { b: 'x', a: 1n } }; assert.equal(f.plan(replay).replay, true); err(() => f.plan({ ...replay, payload: { a: 2n, b: 'x' } }), 'IDEMPOTENCY_CONFLICT'); err(() => f.plan({ ...replay, actor: { ...a, grants: [] } }), 'FORBIDDEN'); err(() => f.plan({ ...replay, key: 'request-2' }), 'STALE_REVISION'); });
++test('idempotency same payload and conflict; revoked actor denied replay', () => { let a = actor('x', 'remit'), base = { state: { n: 0 }, revision: 0, expectedRevision: 0, actor: a, scope, capability: 'remit', command:'prepare',target:'rem1', now, key: 'request-1', payload: { a: 1n, b: 'x' }, records: [], apply: s => ({ state: { n: s.n + 1 }, result: 'ok' }) }; let x = f.plan(base); assert.equal(x.revision, 1); assert.equal(base.state.n, 0); let replay = { ...base, state: x.state, revision: 1, records: [x.record], payload: { b: 'x', a: 1n } }; assert.equal(f.plan(replay).replay, true); err(() => f.plan({ ...replay, payload: { a: 2n, b: 'x' } }), 'IDEMPOTENCY_CONFLICT'); err(() => f.plan({ ...replay, actor: { ...a, grants: [] } }), 'FORBIDDEN'); err(() => f.plan({ ...replay, key: 'request-2' }), 'STALE_REVISION'); });
+ test('1,000 deterministic partial handover and acknowledgment arithmetic checks', () => { for (let i = 1; i <= 1000; i++) {
+     const r = rem().remittance;
+     let a = BigInt(i) * 499n;
+@@ -81,7 +81,7 @@
+ } });
+ test('external decision cannot be replayed against another remittance', () => { let r = rem().remittance, d = f.recordExternal(r, actor('recorder', 'record_external'), now, decision('ack', 'acknowledge', 100n)); err(() => f.verifyExternal({ ...r, id: 'rem-other' }, d, actor('reviewer', 'review_external'), now, day), 'DECISION_TARGET_MISMATCH'); });
+ test('validation requires exact retained-copy inspection evidence coverage', () => { let r = apply(rem().remittance, decision('ack', 'acknowledge', 500000n)).remittance; err(() => apply(r, decision('val', 'validate', 500000n, { inspectedReceiptIds: [] })), 'INSPECTION_EVIDENCE_REQUIRED'); err(() => apply(r, decision('val', 'validate', 500000n, { inspectedReceiptIds: ['wrong'] })), 'INSPECTION_EVIDENCE_REQUIRED'); });
+-test('distinct handover actor cannot later approve same remittance', () => { let c = post().collection; let r = f.prepare({ id: 'rem1', scope, items: [{ collection: c, receipt: issue().receipt, amount: c.amount }], actor: actor('preparer', 'remit'), now, alreadyAllocated: [] }); r = f.submit(r, actor('submitter', 'remit'), now, ev('packet')); r = f.handover(r, actor('handover-person', 'remit'), now, ev('handover'), 'handover1', day).remittance; for (let who of ['submitter', 'handover-person'])
++test('distinct handover actor cannot later approve same remittance', () => { let c = post().collection; let r = f.prepare({ id: 'rem1', scope, items: [{ collection: c, receipt: f.recordPrint(issue().receipt,'printed',actor('issuer','receipt_issue'),now,ev('print')), amount: c.amount }], actor: actor('preparer', 'remit'), now, alreadyAllocated: [] }); r = f.submit(r, actor('submitter', 'remit'), now, ev('packet')); r = f.handover(r, actor('handover-person', 'remit'), now, ev('handover'), 'handover1', day).remittance; for (let who of ['submitter', 'handover-person'])
+     err(() => f.portalDecision(r, actor(who, 'curia_treasury'), now, decision('ack', 'acknowledge', 100n), day), 'SELF_REVIEW_DENIED'); });
+ test('new claim cannot overpay an obligation already posted', () => err(() => post({ claim: { ...claim(), id: 'c2' }, proof: { reference: 'cash-count-2', amount: 500000n, channel: 'otc', evidence: ev('count2') }, existing: [post().collection] }), 'OVERPAYMENT_REVIEW_REQUIRED'));
+ test('tampered obligation total denied', () => err(() => post({ obligation: { ...o(), amount: 900000n } }), 'OBLIGATION_TOTAL_MISMATCH'));

@@ -1,0 +1,84 @@
+--- /tmp/fs06-base/lmr-fs05-review/adapter/ledger.cjs	2026-12-03 05:51:11.000000000 +0000
++++ adapter/ledger.cjs	2026-12-03 06:14:44.902048054 +0000
+@@ -10,8 +10,9 @@
+ const {check,id,positive,evidence,authorize,independent,canonical,copy,sameScope}=f;
+ const rem=require('./remittance.cjs');
+ const exp=require('./expenditure.cjs');
+-const schema=readFileSync(path.join(__dirname,'schema.sql'),'utf8')+'\n'+readFileSync(path.join(__dirname,'remittance-schema.sql'),'utf8')+'\n'+readFileSync(path.join(__dirname,'expenditure-schema.sql'),'utf8');
+-const immutable=['snapshots','evidence','consumed_evidence','obligations','claims','collections','allocations','entries','lines','commands','audit',...rem.tables,...exp.tables];
++const assurance=require('./assurance.cjs');
++const schema=readFileSync(path.join(__dirname,'schema.sql'),'utf8')+'\n'+readFileSync(path.join(__dirname,'remittance-schema.sql'),'utf8')+'\n'+readFileSync(path.join(__dirname,'expenditure-schema.sql'),'utf8')+'\n'+readFileSync(path.join(__dirname,'assurance-schema.sql'),'utf8');
++const immutable=['snapshots','evidence','consumed_evidence','obligations','claims','collections','allocations','entries','lines','commands','audit',...rem.tables,...exp.tables,'period_closures'];
+ const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+ const shapes={open_obligation:['kind','sourceId'],submit_claim:['kind','obligationId','evidenceId','claimId'],post_collection:['kind','claimId','proofId'],close_period:['kind','parish','through'],receipt:['kind','command'],remittance:['kind','command'],expenditure:['kind','command']};
+ const receiptShapes={register:['kind','bookletId','scope','series','first','last','proofId'],assign:['kind','bookletId','custodian','proofId'],acknowledge:['kind','bookletId','proofId'],reserve:['kind','bookletId','serial','collectionId'],flag:['kind','bookletId','serial','reason','note','proofId'],draft_calibration:['kind','version','device','layout'],approve_calibration:['kind','version','fingerprint','device','proofId','detachedStock','originalLegible','duplicateLegible','actualScale'],retire_calibration:['kind','version','note','proofId'],issue:['kind','bookletId','serial','collectionId','receiptDate','version','note'],print_intent:['kind','receiptId','intentId','device'],print_observation:['kind','receiptId','intentId','outcome','originalDelivered','duplicateRetained','proofId'],resolve_print:['kind','receiptId','intentId','outcome','originalDelivered','duplicateRetained','note','proofId'],count:['kind','bookletId','countId','observations','proofId'],review_count:['kind','countId','decision','note','proofId'],resolve_count:['kind','countId','observations','note','proofId']};
+@@ -20,17 +21,18 @@
+ function create(file,seed){ // Exclusive path, never open an existing file for initialization.
+  const fd=openSync(file,'wx',0o600);closeSync(fd);let db;
+  try{db=connect(file);db.exec('PRAGMA journal_mode=WAL; BEGIN IMMEDIATE;');db.exec(schema);for(const t of immutable){for(const op of ['UPDATE','DELETE'])db.exec(`CREATE TRIGGER immutable_${t}_${op} BEFORE ${op} ON ${t} BEGIN SELECT RAISE(ABORT,'IMMUTABLE_RECORD'); END;`);}
+-  id(seed.institution);const staff=seed.staff.map(x=>({id:x.actor.id,name:x.name}));const rs=f.initialReceiptState(seed.institution,[],staff);db.prepare('INSERT INTO meta VALUES(1,?,0,?,?)').run(seed.institution,pack(rs),'fs05-local-v1');
++  id(seed.institution);const staff=seed.staff.map(x=>({id:x.actor.id,name:x.name}));const rs=f.initialReceiptState(seed.institution,[],staff);db.prepare('INSERT INTO meta VALUES(1,?,0,?,?)').run(seed.institution,pack(rs),'fs06-local-v1');
+   for(const x of seed.staff){id(x.actor.id);f.text(x.name);check(x.actor.verified===true&&!x.actor.anonymous,'INVALID_FIXTURE_ACTOR');db.prepare('INSERT INTO staff VALUES(?,?,?)').run(x.actor.id,x.name,pack(x.actor));}
+   for(const s of seed.snapshots){id(s.id);id(s.parish);id(s.sourceRevision);id(s.feeVersion);id(s.ministryId);f.text(s.parishName);f.text(s.ministryName);check(Number.isSafeInteger(s.serviceYear)&&s.serviceYear>=2020&&s.serviceYear<=2100,'SERVICE_YEAR');positive(f.multiply(s.quantity,s.rate));db.prepare('INSERT INTO snapshots VALUES(?,?,?,?,?,?)').run(s.id,s.parish,s.sourceRevision,s.ministryId,s.serviceYear,pack(s));}
+   exp.seedAuthorities(seed,db,pack);
++  for(const g of seed.reportGrants??[]){id(g.actor);id(g.parish);check(seed.snapshots.some(s=>s.parish===g.parish),'REPORT_GRANT_SCOPE');check([g.startsAt,g.expiresAt??0,g.revokedAt??0].every(v=>Number.isSafeInteger(v)&&v>=0),'REPORT_GRANT_DATE');db.prepare('INSERT INTO financial_report_grants VALUES(?,?,?,?,?)').run(g.actor,g.parish,g.startsAt,g.expiresAt,g.revokedAt);}
+   for(const e of seed.evidence){check(e.evidence.scope.institution===seed.institution,'EVIDENCE_SCOPE');evidence(e.evidence,e.evidence.scope);id(e.owner);check(typeof e.target==='string'&&e.target.length>0&&e.target.length<=1000000,'EVIDENCE_TARGET');if(['claim','funds'].includes(e.kind)){positive(e.amount);id(e.reference);}if(e.kind==='decision')rem.validateDecisionFixture(e);if(e.kind==='expenditure_decision')exp.validateDecisionFixture(e);db.prepare('INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?)').run(e.evidence.id,e.evidence.sha256,e.evidence.scope.parish??'',e.kind,['claim','funds'].includes(e.kind)?e.amount:null,['claim','funds'].includes(e.kind)?e.reference:null,e.owner,pack(e));}
+   db.exec('COMMIT');
+  }catch(e){if(db){try{db.exec('ROLLBACK')}catch{}db.close();db=undefined;}for(const ext of ['','-wal','-shm'])try{unlinkSync(file+ext)}catch{}throw e;}finally{db?.close();}
+ }
+ class Ledger{
+  #db;#clock;
+- constructor(file,{clock=Date.now}={}){check(require('node:fs').existsSync(file),'FIXTURE_NOT_FOUND');this.#db=connect(file);this.#clock=clock;try{check(this.#db.prepare('SELECT format FROM meta WHERE id=1').get()?.format==='fs05-local-v1','WRONG_FIXTURE_FORMAT')}catch(e){this.#db.close();throw e;}}
++ constructor(file,{clock=Date.now}={}){check(require('node:fs').existsSync(file),'FIXTURE_NOT_FOUND');this.#db=connect(file);this.#clock=clock;try{check(this.#db.prepare('SELECT format FROM meta WHERE id=1').get()?.format==='fs06-local-v1','WRONG_FIXTURE_FORMAT')}catch(e){this.#db.close();throw e;}}
+  close(){this.#db.close()}
+  #get(sql,...args){return this.#db.prepare(sql).get(...args)}
+  #all(sql,...args){return this.#db.prepare(sql).all(...args)}
+@@ -50,7 +52,7 @@
+  case 'open_obligation':{const r=this.#read('SELECT * FROM snapshots WHERE id=?',command.sourceId,'SOURCE_NOT_FOUND'),s=unpack(r.payload);guard(this.#scope(m,r.parish),'intake');check(!this.#get('SELECT 1 FROM obligations WHERE source_id=?',s.id),'OBLIGATION_EXISTS');const o=f.obligation({id:'obl-'+s.id,scope,sourceRevision:s.sourceRevision,feeVersion:s.feeVersion,quantity:s.quantity,rate:s.rate});positive(o.amount);this.#run('INSERT INTO obligations VALUES(?,?,?,?,?)',o.id,s.id,r.parish,o.amount,pack(o));result=o.id;break;}
+  case 'submit_claim':{const r=this.#read('SELECT parish,payload FROM obligations WHERE id=?',command.obligationId,'OBLIGATION_NOT_FOUND'),o=unpack(r.payload);guard(o.scope,'intake');id(command.claimId);const e=this.#proof(command.evidenceId,'claim',a,scope,today,o.id);check(e.amount===o.amount,'FULL_PAYMENT_REQUIRED');check(!this.#get('SELECT 1 FROM collections WHERE obligation_id=?',o.id),'OBLIGATION_ALREADY_PAID');const c={id:command.claimId,scope,obligationId:o.id,amount:e.amount,channel:'otc',maker:a.id,evidence:e.evidence};this.#consume(e,a,key);this.#run('INSERT INTO claims VALUES(?,?,?,?,?,?,?)',c.id,o.id,r.parish,a.id,e.evidence.id,c.amount,pack(c));result=c.id;break;}
+  case 'post_collection':{const r=this.#read('SELECT parish,payload FROM claims WHERE id=?',command.claimId,'CLAIM_NOT_FOUND'),c=unpack(r.payload);guard(c.scope,'verify_collection','allocate');independent(a.id,[c.maker]);const o=unpack(this.#read('SELECT parish,payload FROM obligations WHERE id=?',c.obligationId,'OBLIGATION_NOT_FOUND').payload);const e=this.#proof(command.proofId,'funds',a,scope,today,c.id);check(e.amount===o.amount&&c.amount===o.amount,'FULL_PAYMENT_REQUIRED');check(!this.#get('SELECT 1 FROM collections WHERE obligation_id=?',o.id),'OBLIGATION_ALREADY_PAID');const existing=this.#all('SELECT payload FROM collections').map(r=>unpack(r.payload));const p=f.postCollection({claim:c,obligation:o,proof:{reference:e.reference,amount:e.amount,channel:'otc',evidence:e.evidence},actor:a,now,date:today,existing,allocatedToObligation:0n});check(p.entry,'JOURNAL_REQUIRED');const allocation=f.allocate(p.collection,o,o.amount,[],a,now);this.#consume(e,a,key);this.#run('INSERT INTO collections VALUES(?,?,?,?,?,?,?,?,?,?)',p.collection.id,c.id,o.id,scope.parish,a.id,e.evidence.id,e.reference,p.collection.amount,today,pack(p.collection));this.#run('INSERT INTO allocations VALUES(?,?,?)',allocation.collectionId,allocation.obligationId,allocation.amount);this.#insertEntry(p.entry);result=p.collection.id;break;}
+- case 'close_period':{id(command.parish);guard(this.#scope(m,command.parish),'period_close');check(this.#get('SELECT 1 FROM snapshots WHERE parish=?',command.parish),'PARISH_UNKNOWN');f.date(command.through);check(command.through<today,'PERIOD_NOT_ELAPSED');f.closeThrough(this.#journal(scope),command.through);this.#run('INSERT INTO periods VALUES(?,?) ON CONFLICT(parish) DO UPDATE SET closed_through=excluded.closed_through',command.parish,command.through);result=command.through;break;}
++ case 'close_period':{id(command.parish);guard(this.#scope(m,command.parish),'period_close');check(this.#get('SELECT 1 FROM snapshots WHERE parish=?',command.parish),'PARISH_UNKNOWN');f.date(command.through);check(command.through<today,'PERIOD_NOT_ELAPSED');f.closeThrough(this.#journal(scope),command.through);const ax={m,scope,all:(...x)=>this.#all(...x),get:(...x)=>this.#get(...x)};assurance.auditChain(ax);const verified=assurance.reconcile(ax);this.#run('INSERT INTO period_closures VALUES(?,?,?,?,?,?,?)',m.revision+1,scope.parish,command.through,verified.closedThrough,a.id,assurance.journalDigest(verified.entries,command.through),verified.entries.filter(e=>e.date<=command.through).length);this.#run('INSERT INTO periods VALUES(?,?) ON CONFLICT(parish) DO UPDATE SET closed_through=excluded.closed_through',command.parish,command.through);result=command.through;break;}
+  case 'remittance':{result=rem.execute({c:command.command,m,a,now,today,key,guard,get:(...x)=>this.#get(...x),all:(...x)=>this.#all(...x),run:(...x)=>this.#run(...x),proof:(...x)=>this.#proof(...x),consume:(...x)=>this.#consume(...x),journal:s=>this.#journal(s),insertEntry:e=>this.#insertEntry(e),facts:()=>this.#facts(m),pack,unpack});break;}
+  case 'expenditure':{result=exp.execute({c:command.command,m,a,now,today,key,guard,get:(...x)=>this.#get(...x),all:(...x)=>this.#all(...x),run:(...x)=>this.#run(...x),proof:(...x)=>this.#proof(...x),consume:(...x)=>this.#consume(...x),journal:s=>this.#journal(s),insertEntry:e=>this.#insertEntry(e),facts:()=>this.#facts(m),pack,unpack});break;}
+  case 'receipt':{const c=copy(command.command);if(c.kind==='register'){id(c.scope.parish);check(this.#get('SELECT 1 FROM snapshots WHERE parish=?',c.scope.parish),'PARISH_UNKNOWN');}const rs=unpack(m.receipt_state);rs.facts=this.#facts(m);let p;if(own(c,'proofId')){const r=this.#read('SELECT kind,owner,payload FROM evidence WHERE id=?',c.proofId,'EVIDENCE_NOT_FOUND');const e=unpack(r.payload); // scope is validated by FS02 against its resolved target, not a caller assertion.
+@@ -63,6 +65,7 @@
+  view(actorId,parish){id(parish);this.#db.exec('BEGIN');try{const m=this.#meta(),scope=this.#scope(m,parish),a=this.#actor(actorId),now=this.#clockNow();authorize(a,'verify_collection',scope,now);const j=this.#journal(scope);const obligations=this.#all('SELECT payload FROM obligations WHERE parish=?',parish).map(r=>{const o=unpack(r.payload);return {id:o.id,amount:o.amount,paid:!!this.#get('SELECT 1 FROM collections WHERE obligation_id=?',o.id)};});const collections=this.#all('SELECT payload FROM collections WHERE parish=?',parish).map(r=>{const c=unpack(r.payload);return {id:c.id,obligationId:c.obligationId,amount:c.amount};});const out={revision:m.revision,obligations,collections,balances:f.balances(j),journal:j.entries.map(e=>({id:e.id,date:e.date,event:e.event,lines:e.lines})),closedThrough:j.closedThrough};this.#db.exec('COMMIT');return out;}catch(e){this.#db.exec('ROLLBACK');throw e;}}
+  remittanceView(actorId,parish){id(parish);this.#db.exec('BEGIN');try{const m=this.#meta(),a=this.#actor(actorId),scope=this.#scope(m,parish),now=this.#clockNow();const out=rem.view({m,a,scope,now,all:(...x)=>this.#all(...x),get:(...x)=>this.#get(...x),unpack});this.#db.exec('COMMIT');return out;}catch(e){this.#db.exec('ROLLBACK');throw e;}}
+  expenditureView(actorId,parish){id(parish);this.#db.exec('BEGIN');try{const m=this.#meta(),a=this.#actor(actorId),scope=this.#scope(m,parish),now=this.#clockNow();const out=exp.view({m,a,scope,now,all:(...x)=>this.#all(...x),get:(...x)=>this.#get(...x),unpack});this.#db.exec('COMMIT');return out;}catch(e){this.#db.exec('ROLLBACK');throw e;}}
++ financialReport(actorId,parish,from,through){id(parish);this.#db.exec('BEGIN');try{const m=this.#meta(),a=this.#actor(actorId),scope=this.#scope(m,parish),now=this.#clockNow();assurance.authorizeReport(a,scope,now,this.#get('SELECT * FROM financial_report_grants WHERE actor=? AND parish=?',a.id,parish));const out=assurance.report({m,scope,today:f.manilaDate(new Date(now).toISOString()),all:(...x)=>this.#all(...x),get:(...x)=>this.#get(...x)},from,through);this.#db.exec('COMMIT');return out;}catch(e){this.#db.exec('ROLLBACK');throw e;}}
+  receiptView(actorId,parish){id(parish);this.#db.exec('BEGIN');try{const m=this.#meta(),s=unpack(m.receipt_state);const r=f.registerView(s,this.#actor(actorId),this.#scope(m,parish),this.#clockNow());this.#db.exec('COMMIT');return {revision:m.revision,...r};}catch(e){this.#db.exec('ROLLBACK');throw e;}}
+ }
+ module.exports={create,Ledger};
+--- /tmp/fs06-base/lmr-fs05-review/adapter/schema.sql	2026-12-03 05:50:03.000000000 +0000
++++ adapter/schema.sql	2026-12-03 06:14:44.901828201 +0000
+@@ -1,6 +1,6 @@
+ -- LOCAL SYNTHETIC SQLITE REVIEW ONLY. Not a PostgreSQL/Supabase migration.
+ PRAGMA foreign_keys=ON;
+-CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK(id=1), institution TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=0), receipt_state BLOB NOT NULL, format TEXT NOT NULL CHECK(format='fs05-local-v1')) STRICT;
++CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK(id=1), institution TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=0), receipt_state BLOB NOT NULL, format TEXT NOT NULL CHECK(format='fs06-local-v1')) STRICT;
+ CREATE TABLE staff(id TEXT PRIMARY KEY, name TEXT NOT NULL, actor BLOB NOT NULL) STRICT;
+ CREATE TABLE snapshots(id TEXT PRIMARY KEY, parish TEXT NOT NULL, source_revision TEXT NOT NULL, ministry TEXT NOT NULL, service_year INTEGER NOT NULL, payload BLOB NOT NULL, UNIQUE(parish,ministry,service_year)) STRICT;
+ CREATE TABLE evidence(id TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE, parish TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN('claim','funds','receipt','remittance','decision','expenditure','expenditure_decision')), amount INTEGER, reference TEXT, owner TEXT NOT NULL REFERENCES staff(id), payload BLOB NOT NULL, CHECK((kind IN('receipt','remittance','decision','expenditure','expenditure_decision') AND amount IS NULL AND reference IS NULL) OR (kind IN('claim','funds') AND amount>0 AND reference IS NOT NULL))) STRICT;
+--- /tmp/fs06-base/lmr-fs05-review/package.json	2026-12-03 05:55:37.000000000 +0000
++++ package.json	2026-12-03 06:10:52.231414772 +0000
+@@ -1,6 +1,6 @@
+ {
+-  "name": "lmr-financial-stewardship-fs05-review",
+-  "version": "0.6.0",
++  "name": "lmr-financial-stewardship-fs06-review",
++  "version": "0.7.0",
+   "private": true,
+   "type": "commonjs",
+   "scripts": {
+@@ -12,7 +12,9 @@
+     "demo:fs04": "npm run build && node demo/fs04-run.cjs",
+     "test:fs04": "npm run build && node --test tests/fs04.test.cjs",
+     "demo:fs05": "npm run build && node demo/fs05-run.cjs",
+-    "test:fs05": "npm run build && node --test tests/fs05.test.cjs"
++    "test:fs05": "npm run build && node --test tests/fs05.test.cjs",
++    "test:fs06": "npm run build && node --test tests/fs06.test.cjs",
++    "demo:fs06": "npm run build && node demo/fs06-run.cjs"
+   },
+   "devDependencies": {
+     "typescript": "5.8.3"

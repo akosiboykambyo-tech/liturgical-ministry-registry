@@ -1,0 +1,23 @@
+{
+  "name": "lmr-financial-stewardship-fs05-review",
+  "version": "0.6.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.cjs",
+    "demo": "npm run build && node demo/run.cjs",
+    "demo:fs03": "npm run build && node demo/fs03-run.cjs",
+    "test:fs03": "npm run build && node --test tests/fs03.test.cjs",
+    "demo:fs04": "npm run build && node demo/fs04-run.cjs",
+    "test:fs04": "npm run build && node --test tests/fs04.test.cjs",
+    "demo:fs05": "npm run build && node demo/fs05-run.cjs",
+    "test:fs05": "npm run build && node --test tests/fs05.test.cjs"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

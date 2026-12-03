@@ -1,0 +1,79 @@
+/** Pure domain rules. No database, network, printing, or real authorization. */
+export class DomainError extends Error {
+    constructor(public readonly code: string) { super(code); this.name = 'DomainError'; }
+}
+export function check(condition: unknown, code: string): asserts condition { if (!condition)
+    throw new DomainError(code); }
+export const MAX_CENTS = 9223372036854775807n;
+export function cents(v: bigint): bigint { check(typeof v === 'bigint' && v >= 0n && v <= MAX_CENTS, 'INVALID_AMOUNT'); return v; }
+export function positive(v: bigint): bigint { check(cents(v) > 0n, 'POSITIVE_AMOUNT_REQUIRED'); return v; }
+/** Decimal PESO input; no rounding, whitespace, exponent, grouping or float. */
+export function parsePeso(s: string): bigint { check(typeof s === 'string' && s.length <= 22 && /^(0|[1-9]\d*)(\.\d{1,2})?$/.test(s), 'INVALID_DECIMAL'); const [w, f = ''] = s.split('.'); return cents(BigInt(w!) * 100n + BigInt(f.padEnd(2, '0'))); }
+export function formatPeso(v: bigint): string { cents(v); return `${v / 100n}.${(v % 100n).toString().padStart(2, '0')}`; }
+export function sum(values: readonly bigint[]): bigint { return values.reduce((a, b) => cents(a + cents(b)), 0n); }
+export function multiply(q: number, rate: bigint): bigint { check(Number.isSafeInteger(q) && q >= 0, 'INVALID_QUANTITY'); return cents(BigInt(q) * cents(rate)); }
+export function id(s: string): string { check(typeof s === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/.test(s), 'INVALID_REFERENCE'); return s; }
+export function text(s: string): string { check(typeof s === 'string' && s.trim().length > 0 && s.length <= 1000, 'INVALID_TEXT'); return s; }
+export function date(s: string): string { check(typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && s.slice(0, 4) !== '0000', 'INVALID_DATE'); let d = new Date(s + 'T00:00:00Z'); check(Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s, 'INVALID_DATE'); return s; }
+export function manilaDate(instant: string): string { check(typeof instant === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(instant), 'INVALID_INSTANT'); date(instant.slice(0, 10)); let d = new Date(instant); check(Number.isFinite(d.getTime()) && d.toISOString().slice(0, 19) === instant.slice(0, 19), 'INVALID_INSTANT'); return date(new Date(d.getTime() + 8 * 3600000).toISOString().slice(0, 10)); }
+export type Capability = 'intake' | 'verify_collection' | 'allocate' | 'receipt_stock' | 'receipt_issue' | 'remit' | 'record_external' | 'review_external' | 'curia_treasury' | 'budget_prepare' | 'budget_approve' | 'expense_record' | 'liquidation_review' | 'curia_expenditure' | 'period_close';
+export type Grant = {
+    capability: Capability;
+    institution: string;
+    parish?: string;
+    startsAt: number;
+    expiresAt: number | null;
+    revokedAt: number | null;
+};
+/** Only an authenticated server adapter may supply these fields in future. Fixtures here are NOT actual identity verification. */
+export type Actor = {
+    id: string;
+    verified: boolean;
+    anonymous: boolean;
+    grants: readonly Grant[];
+};
+export type Scope = {
+    institution: string;
+    parish?: string;
+};
+export function authorize(a: Actor, cap: Capability, scope: Scope, now: number): void { id(a.id); validateScope(scope); check(a.verified === true && a.anonymous === false && Number.isFinite(now), 'UNAUTHENTICATED'); check(a.grants.some(g => g.capability === cap && g.institution === scope.institution && (g.parish === undefined || g.parish === scope.parish) && g.revokedAt === null && Number.isFinite(g.startsAt) && g.startsAt <= now && (g.expiresAt === null || (Number.isFinite(g.expiresAt) && g.expiresAt > now))), 'FORBIDDEN'); }
+export function independent(actor: string, prior: readonly string[]): void { id(actor); check(!prior.includes(actor), 'SELF_REVIEW_DENIED'); }
+export type Evidence = {
+    id: string;
+    sha256: string;
+    source: string;
+    date: string;
+    scope: Scope;
+    screened: boolean;
+};
+export function evidence(e: Evidence, scope: Scope): void { validateScope(scope); validateScope(e.scope); id(e.id); text(e.source); date(e.date); check(typeof e.sha256 === 'string' && /^[a-f0-9]{64}$/.test(e.sha256) && e.screened === true, 'EVIDENCE_UNVERIFIED'); check(e.scope.institution === scope.institution && e.scope.parish === scope.parish, 'EVIDENCE_SCOPE'); }
+export function validateScope(s: Scope): void { id(s.institution); if (s.parish !== undefined) id(s.parish); }
+export function sameScope(a: Scope, b: Scope): void { validateScope(a); validateScope(b); check(a.institution === b.institution && a.parish === b.parish, 'SCOPE_MISMATCH'); }
+/** Deterministic canonical encoding for fixture replay comparison. NOT a cryptographic hash. */
+export function canonical(v: unknown): string {
+    const active = new Set<object>(); let nodes = 0; let units = 0; const charge=(n:number)=>{units+=n; check(units<=1000000,'INVALID_PAYLOAD');};
+    function encode(x: unknown, depth: number): string {
+        check(++nodes <= 10000 && depth <= 32, 'INVALID_PAYLOAD');
+        if (typeof x === 'bigint') { check(x>=-MAX_CENTS && x<=MAX_CENTS,'INVALID_PAYLOAD'); charge(24); return `b:${x}`; }
+        if (x === null) return 'null';
+        if (typeof x === 'string') { check(x.length <= 65536, 'INVALID_PAYLOAD'); charge(x.length*6+2); return JSON.stringify(x); }
+        if (typeof x === 'boolean') return JSON.stringify(x);
+        if (typeof x === 'number') { check(Number.isSafeInteger(x) && !Object.is(x,-0), 'INVALID_NUMBER'); return `n:${x}`; }
+        check(typeof x === 'object' && x !== null && !active.has(x), 'INVALID_PAYLOAD'); active.add(x);
+        let out: string;
+        if (Array.isArray(x)) {
+            check(x.length <= 10000 && Reflect.ownKeys(x).length === x.length + 1, 'INVALID_PAYLOAD');
+            const parts: string[] = [];
+            for(let i=0;i<x.length;i++){ const d=Object.getOwnPropertyDescriptor(x,String(i)); check(d && 'value' in d && d.enumerable, 'INVALID_PAYLOAD'); parts.push(encode(d.value,depth+1)); }
+            out='['+parts.join(',')+']';
+        } else {
+            check(Object.getPrototypeOf(x) === Object.prototype, 'INVALID_PAYLOAD');
+            const keys=Reflect.ownKeys(x); check(keys.every(k=>typeof k==='string'), 'INVALID_PAYLOAD');
+            out='{'+(keys as string[]).sort().map(k=>{ const d=Object.getOwnPropertyDescriptor(x,k); check(d && 'value' in d && d.enumerable && k.length<=256,'INVALID_PAYLOAD'); charge(k.length*6+3); return JSON.stringify(k)+':'+encode(d.value,depth+1); }).join(',')+'}';
+        }
+        active.delete(x); check(out.length <= 1000000,'INVALID_PAYLOAD'); return out;
+    }
+    return encode(v,0);
+}
+/** Clone data to prevent accidental mutation of returned input references. */
+export function copy<T>(x: T): T { return structuredClone(x); }

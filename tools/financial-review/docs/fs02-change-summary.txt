@@ -1,0 +1,41 @@
+Baseline module and inherited test comparisons: byte-for-byte identical.
+UNCHANGED src/core.ts
+UNCHANGED src/collection.ts
+UNCHANGED src/journal.ts
+UNCHANGED src/receipt.ts
+UNCHANGED src/remittance.ts
+UNCHANGED src/expenditure.ts
+UNCHANGED src/replay.ts
+UNCHANGED tests/domain.test.cjs
+UNCHANGED tests/adversarial.test.cjs
+NEW src/receipt-calibration.ts
+NEW src/receipt-management.ts
+NEW tests/fs02.test.cjs and fixtures
+NEW demo/
+--- ../lmr-fs01-audited/src/index.ts	2026-12-03 04:56:25.895654993 +0000
++++ src/index.ts	2026-12-03 05:18:02.651953878 +0000
+@@ -5,3 +5,6 @@
+ export * from './remittance';
+ export * from './expenditure';
+ export * from './replay';
++
++export * from './receipt-calibration';
++export * from './receipt-management';
+--- ../lmr-fs01-audited/package.json	2026-12-03 05:04:18.356082831 +0000
++++ package.json	2026-12-03 05:18:02.402784777 +0000
+@@ -1,11 +1,12 @@
+ {
+-  "name": "lmr-financial-stewardship-fs01-review",
+-  "version": "0.2.0",
++  "name": "lmr-financial-stewardship-fs02-review",
++  "version": "0.3.0",
+   "private": true,
+   "type": "commonjs",
+   "scripts": {
+     "build": "tsc -p tsconfig.json",
+-    "test": "npm run build && node --test tests/*.test.cjs"
++    "test": "npm run build && node --test tests/*.test.cjs",
++    "demo": "npm run build && node demo/run.cjs"
+   },
+   "devDependencies": {
+     "typescript": "5.8.3"

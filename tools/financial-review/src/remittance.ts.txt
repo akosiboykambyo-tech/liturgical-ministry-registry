@@ -1,0 +1,131 @@
+import { Actor, Scope, Evidence, authorize, check, positive, sum, cents, id, date, evidence, independent, copy, sameScope } from './core';
+import { PostedCollection } from './collection';
+import { Receipt } from './receipt';
+import { Entry, transfer } from './journal';
+export type Item = {
+    collection: PostedCollection;
+    receipt: Receipt;
+    amount: bigint;
+};
+export type DecisionKind = 'acknowledge' | 'validate' | 'dispute' | 'resolve';
+/** External document describes the actual Curia decision, not an operator-created decision. */
+export type Decision = {
+    remittanceId: string;
+    reference: string;
+    kind: DecisionKind;
+    amount: bigint;
+    caseId?: string;
+    inspectedReceiptIds?: readonly string[];
+    document: Evidence;
+    issuer: string;
+    channel: string;
+};
+export type DecisionProof = {
+    decision: Decision;
+    mode: 'external';
+    recorder: string;
+    reviewer: string;
+} | {
+    decision: Decision;
+    mode: 'portal';
+    reviewer: string;
+};
+export type ExternalDraft = {
+    decision: Decision;
+    recorder: string;
+};
+export type Discrepancy = {
+    id: string;
+    amount: bigint;
+    open: boolean;
+    reference: string;
+};
+export type Remittance = {
+    id: string;
+    scope: Scope;
+    items: readonly Item[];
+    total: bigint;
+    preparer: string;
+    stage: 'prepared' | 'submitted' | 'handed_over';
+    handoverReference?: string;
+    packetEvidence?: Evidence;
+    handoverEvidence?: Evidence;
+    submittedBy?: string;
+    handoverBy?: string;
+    handedOver: bigint;
+    acknowledged: bigint;
+    validated: bigint;
+    decisions: readonly DecisionProof[];
+    discrepancies: readonly Discrepancy[];
+};
+export function prepare(input: {
+    id: string;
+    scope: Scope;
+    items: readonly Item[];
+    actor: Actor;
+    now: number;
+    alreadyAllocated: readonly {
+        collectionId: string;
+        amount: bigint;
+    }[];
+}): Remittance { authorize(input.actor, 'remit', input.scope, input.now); id(input.id); check(input.items.length > 0, 'EMPTY_REMITTANCE'); const ids = new Set<string>(); const receiptIds=new Set<string>(); for (const i of input.items) {
+    sameScope(input.scope, i.collection.scope);
+    sameScope(input.scope, i.receipt.scope);
+    check(i.collection.channel !== 'direct_curia' && i.receipt.collectionId === i.collection.id && i.receipt.amount === i.collection.amount && i.receipt.duplicateCustody === 'cowl', 'REMITTANCE_INELIGIBLE');
+    positive(i.amount); positive(i.collection.amount); check(i.amount === i.collection.amount,'PARTIAL_REMITTANCE_DISABLED'); check(i.receipt.print === 'printed' && !!i.receipt.printEvidence?.length,'RECEIPT_PRINT_UNCONFIRMED'); for(const e of i.receipt.printEvidence) evidence(e,input.scope); check(!receiptIds.has(i.receipt.id),'REPEATED_RECEIPT'); receiptIds.add(i.receipt.id); check(i.collection.channel === 'otc' || i.collection.channel === 'bank','REMITTANCE_INELIGIBLE');
+    check(!ids.has(i.collection.id), 'REPEATED_COLLECTION');
+    ids.add(i.collection.id);
+    check(sum(input.alreadyAllocated.filter(x => x.collectionId === i.collection.id).map(x => x.amount)) + i.amount <= i.collection.amount, 'ALREADY_REMITTED');
+} return { id: input.id, scope: copy(input.scope), items: copy(input.items), total: sum(input.items.map(i => i.amount)), preparer: input.actor.id, stage: 'prepared', handedOver: 0n, acknowledged: 0n, validated: 0n, decisions: [], discrepancies: [] }; }
+export function submit(r: Remittance, a: Actor, now: number, packet: Evidence): Remittance { authorize(a, 'remit', r.scope, now); check(r.stage === 'prepared', 'INVALID_TRANSITION'); evidence(packet, r.scope); return { ...copy(r), stage: 'submitted', submittedBy: a.id, packetEvidence: copy(packet) }; }
+/** One full batch handover; partial acknowledgment supported; split handovers use separate batches. */
+export function handover(r: Remittance, a: Actor, now: number, proof: Evidence, reference: string, d: string): {
+    remittance: Remittance;
+    entries: Entry[];
+} { authorize(a, 'remit', r.scope, now); check(r.stage === 'submitted', 'INVALID_TRANSITION'); evidence(proof, r.scope); check(r.packetEvidence && proof.id !== r.packetEvidence.id && proof.sha256 !== r.packetEvidence.sha256,'HANDOVER_EVIDENCE_REQUIRED'); id(reference); date(d); const entries: Entry[] = []; for (const [channel, account] of [['otc', '1100'], ['bank', '1110']] as const) {
+    let amount = sum(r.items.filter(i => i.collection.channel === channel).map(i => i.amount));
+    if (amount > 0n)
+        entries.push(transfer({ id: `j-${r.id}-${channel}`, event: `handover-${r.id}-${channel}`, scope: r.scope, date: d }, '1200', account, amount));
+} return { remittance: { ...copy(r), stage: 'handed_over', handedOver: r.total, handoverReference: reference, handoverBy: a.id, handoverEvidence: copy(proof) }, entries }; }
+function decisionCheck(d: Decision, r: Remittance): void { id(d.reference); check(d.remittanceId === r.id, 'DECISION_TARGET_MISMATCH'); id(d.issuer); id(d.channel); evidence(d.document, r.scope); cents(d.amount); check(['acknowledge', 'validate', 'dispute', 'resolve'].includes(d.kind), 'DECISION_KIND'); if (d.kind === 'dispute' || d.kind === 'resolve')
+    id(d.caseId!);
+else
+    check(d.caseId === undefined, 'CASE_NOT_APPLICABLE'); }
+function parties(r: Remittance): string[] { return [r.preparer, ...(r.submittedBy ? [r.submittedBy] : []), ...(r.handoverBy ? [r.handoverBy] : []), ...r.items.flatMap(i => [i.collection.maker, i.collection.verifier, i.receipt.issuer])]; }
+export function recordExternal(r: Remittance, a: Actor, now: number, d: Decision): ExternalDraft { authorize(a, 'record_external', r.scope, now); decisionCheck(d, r); return { decision: copy(d), recorder: a.id }; }
+function applyDecision(r: Remittance, p: DecisionProof, d: string, otherReferences: readonly string[]): {
+    remittance: Remittance;
+    entry: Entry | null;
+} { const q = p.decision; decisionCheck(q, r); date(d); check(r.stage === 'handed_over', 'NO_HANDOVER'); check(!r.decisions.some(x => x.decision.reference === q.reference), 'DECISION_DUPLICATE'); check(!otherReferences.includes(q.reference), 'DECISION_DUPLICATE'); check(![r.packetEvidence,r.handoverEvidence,...r.decisions.map(x=>x.decision.document)].some(x=>x && (x.id===q.document.id || x.sha256===q.document.sha256)),'DECISION_EVIDENCE_DUPLICATE'); let next = copy(r); let entry: Entry | null = null; switch (q.kind) {
+    case 'acknowledge':
+        positive(q.amount);
+        check(next.acknowledged + q.amount <= next.handedOver, 'ACK_EXCEEDS_HANDOVER');
+        next.acknowledged += q.amount;
+        entry = transfer({ id: `j-${r.id}-${r.decisions.length + 1}`, event: `ack-${r.id}-${r.decisions.length + 1}`, scope: r.scope, date: d }, '2100', '1200', q.amount);
+        break;
+    case 'validate':
+        positive(q.amount);
+        check(Array.isArray(q.inspectedReceiptIds) && q.inspectedReceiptIds.length > 0 && new Set(q.inspectedReceiptIds).size === q.inspectedReceiptIds.length && q.inspectedReceiptIds.every(id=>r.items.some(i=>i.receipt.id===id)), 'INSPECTION_EVIDENCE_REQUIRED');
+        check(next.validated + q.amount <= next.acknowledged, 'VALIDATION_EXCEEDS_ACK');
+        check(!next.discrepancies.some(x => x.open), 'DISCREPANCY_OPEN'); const previouslyValidated=new Set(r.decisions.filter(x=>x.decision.kind==='validate').flatMap(x=>x.decision.inspectedReceiptIds??[]));
+        check(!q.inspectedReceiptIds!.some(id=>previouslyValidated.has(id)),'RECEIPT_ALREADY_VALIDATED');
+        check(sum(r.items.filter(i=>q.inspectedReceiptIds!.includes(i.receipt.id)).map(i=>i.amount))===q.amount,'VALIDATION_RECEIPT_AMOUNT_MISMATCH');
+        next.validated += q.amount;
+        break;
+    case 'dispute':
+        check(q.amount <= r.total,'DISCREPANCY_AMOUNT_INVALID');
+        check(!next.discrepancies.some(x => x.id === q.caseId), 'CASE_DUPLICATE');
+        next.discrepancies = [...next.discrepancies, { id: q.caseId!, amount: q.amount, open: true, reference: q.reference }];
+        break;
+    case 'resolve': {
+        const x = next.discrepancies.find(x => x.id === q.caseId);
+        check(x?.open, 'CASE_NOT_OPEN');
+        check(q.amount === x.amount, 'CASE_AMOUNT_MISMATCH');
+        next.discrepancies = next.discrepancies.map(y => y.id === x.id ? { ...y, open: false } : y);
+        break;
+    }
+} next.decisions = [...next.decisions, copy(p)]; return { remittance: next, entry }; }
+/** Caller must obtain actual approved-channel verification from future trusted adapter. No Curia impersonation. */
+export function verifyExternal(r: Remittance, draft: ExternalDraft, a: Actor, now: number, postingDate: string, otherReferences: readonly string[] = []): ReturnType<typeof applyDecision> { authorize(a, 'review_external', r.scope, now); id(draft.recorder); independent(a.id, [...parties(r), draft.recorder]); return applyDecision(r, { decision: draft.decision, mode: 'external', recorder: draft.recorder, reviewer: a.id }, postingDate, otherReferences); }
+export function portalDecision(r: Remittance, a: Actor, now: number, decision: Decision, postingDate: string, otherReferences: readonly string[] = []): ReturnType<typeof applyDecision> { authorize(a, 'curia_treasury', r.scope, now); independent(a.id, parties(r)); return applyDecision(r, { decision, mode: 'portal', reviewer: a.id }, postingDate, otherReferences); }
+export function reconciliation(r: Remittance) { return { declared: r.total, inTransit: r.handedOver - r.acknowledged, acknowledged: r.acknowledged, validated: r.validated, openDiscrepancies: r.discrepancies.filter(x => x.open).length, fullyValidated: r.stage === 'handed_over' && r.validated === r.total && r.acknowledged === r.total && !r.discrepancies.some(x => x.open) }; }

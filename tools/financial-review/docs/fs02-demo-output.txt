@@ -1,0 +1,48 @@
+SYNTHETIC LOCAL REVIEW — no paper printing, real staff, or financial records
+ 1  register              curator
+ 2  assign                curator
+ 3  acknowledge           issuer
+ 4  draft_calibration     issuer
+ 5  approve_calibration   curator
+ 6  reserve               issuer
+ 7  issue                 issuer
+ 8  print_intent          issuer
+ 9  print_observation     issuer
+    Remittance correctly blocked during uncertainty.
+10  resolve_print         reviewer
+    Remittance projection ready for synthetic amount: 5000.00
+12  review_count          reviewer
+13  resolve_count         reviewer
+{
+  "books": [
+    {
+      "id": "book1",
+      "series": "SER",
+      "first": "000104",
+      "last": "000108",
+      "custodian": "issuer",
+      "counts": {
+        "available": 3,
+        "reserved": 0,
+        "issued": 1,
+        "void": 0,
+        "missing": 1
+      },
+      "hold": false
+    }
+  ],
+  "receipts": [
+    {
+      "id": "SER:000104",
+      "series": "SER",
+      "serial": "000104",
+      "date": "2026-12-03",
+      "payer": "Fixture Parish parish-a",
+      "amount": "500000",
+      "particulars": "Ministry of Liturgical Music",
+      "status": "confirmed",
+      "duplicateRetained": true
+    }
+  ]
+}
+PASS — synthetic lifecycle; no real printer job dispatched.

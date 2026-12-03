@@ -1,0 +1,390 @@
+
+> lmr-financial-stewardship-fs01-review@0.1.0 test
+> npm run build && node --test tests/*.test.cjs
+
+
+> lmr-financial-stewardship-fs01-review@0.1.0 build
+> tsc -p tsconfig.json
+
+TAP version 13
+# Subtest: exact peso cents and formatting
+ok 1 - exact peso cents and formatting
+  ---
+  duration_ms: 1.581258
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "1e3"
+ok 2 - reject invalid peso "1e3"
+  ---
+  duration_ms: 1.121337
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "-1"
+ok 3 - reject invalid peso "-1"
+  ---
+  duration_ms: 0.154677
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "0.001"
+ok 4 - reject invalid peso "0.001"
+  ---
+  duration_ms: 0.073552
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "01"
+ok 5 - reject invalid peso "01"
+  ---
+  duration_ms: 0.194858
+  type: 'test'
+  ...
+# Subtest: reject invalid peso " 1"
+ok 6 - reject invalid peso " 1"
+  ---
+  duration_ms: 0.061431
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "1,000"
+ok 7 - reject invalid peso "1,000"
+  ---
+  duration_ms: 0.112104
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "NaN"
+ok 8 - reject invalid peso "NaN"
+  ---
+  duration_ms: 0.056752
+  type: 'test'
+  ...
+# Subtest: reject invalid peso ""
+ok 9 - reject invalid peso ""
+  ---
+  duration_ms: 0.229115
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "92233720368547758.08"
+ok 10 - reject invalid peso "92233720368547758.08"
+  ---
+  duration_ms: 0.300508
+  type: 'test'
+  ...
+# Subtest: bigint maximum and overflow
+ok 11 - bigint maximum and overflow
+  ---
+  duration_ms: 0.335201
+  type: 'test'
+  ...
+# Subtest: 10,000 exact arithmetic round trips (deterministic)
+ok 12 - 10,000 exact arithmetic round trips (deterministic)
+  ---
+  duration_ms: 15.639441
+  type: 'test'
+  ...
+# Subtest: date leap validity and Manila boundary
+ok 13 - date leap validity and Manila boundary
+  ---
+  duration_ms: 0.811473
+  type: 'test'
+  ...
+# Subtest: scope grant checks
+ok 14 - scope grant checks
+  ---
+  duration_ms: 0.263558
+  type: 'test'
+  ...
+# Subtest: expired grant denied
+ok 15 - expired grant denied
+  ---
+  duration_ms: 0.077915
+  type: 'test'
+  ...
+# Subtest: future grant denied
+ok 16 - future grant denied
+  ---
+  duration_ms: 0.044082
+  type: 'test'
+  ...
+# Subtest: revoked grant denied
+ok 17 - revoked grant denied
+  ---
+  duration_ms: 0.095327
+  type: 'test'
+  ...
+# Subtest: anonymous and unverified denied
+ok 18 - anonymous and unverified denied
+  ---
+  duration_ms: 0.090059
+  type: 'test'
+  ...
+# Subtest: collection verified only with independent proof
+ok 19 - collection verified only with independent proof
+  ---
+  duration_ms: 1.038168
+  type: 'test'
+  ...
+# Subtest: collection maker cannot verify
+ok 20 - collection maker cannot verify
+  ---
+  duration_ms: 0.208189
+  type: 'test'
+  ...
+# Subtest: same evidence cannot verify itself
+ok 21 - same evidence cannot verify itself
+  ---
+  duration_ms: 0.145765
+  type: 'test'
+  ...
+# Subtest: amount mismatch rejected
+ok 22 - amount mismatch rejected
+  ---
+  duration_ms: 0.413029
+  type: 'test'
+  ...
+# Subtest: duplicate proof/claim rejected
+ok 23 - duplicate proof/claim rejected
+  ---
+  duration_ms: 0.272108
+  type: 'test'
+  ...
+# Subtest: overpayment held for review
+ok 24 - overpayment held for review
+  ---
+  duration_ms: 0.130172
+  type: 'test'
+  ...
+# Subtest: foreign evidence denied
+ok 25 - foreign evidence denied
+  ---
+  duration_ms: 0.199059
+  type: 'test'
+  ...
+# Subtest: direct Curia payment generates no COWL custody
+ok 26 - direct Curia payment generates no COWL custody
+  ---
+  duration_ms: 0.246278
+  type: 'test'
+  ...
+# Subtest: bank authority reference required
+ok 27 - bank authority reference required
+  ---
+  duration_ms: 0.11735
+  type: 'test'
+  ...
+# Subtest: allocation limits
+ok 28 - allocation limits
+  ---
+  duration_ms: 0.28873
+  type: 'test'
+  ...
+# Subtest: receipt preserves leading zeros and COWL duplicate custody
+ok 29 - receipt preserves leading zeros and COWL duplicate custody
+  ---
+  duration_ms: 0.342786
+  type: 'test'
+  ...
+# Subtest: unassigned stock denied
+ok 30 - unassigned stock denied
+  ---
+  duration_ms: 0.265485
+  type: 'test'
+  ...
+# Subtest: unacknowledged stock denied
+ok 31 - unacknowledged stock denied
+  ---
+  duration_ms: 0.145384
+  type: 'test'
+  ...
+# Subtest: void serial unavailable
+ok 32 - void serial unavailable
+  ---
+  duration_ms: 0.108376
+  type: 'test'
+  ...
+# Subtest: receipt wrong totals rejected
+ok 33 - receipt wrong totals rejected
+  ---
+  duration_ms: 0.205693
+  type: 'test'
+  ...
+# Subtest: duplicate issue rejected
+ok 34 - duplicate issue rejected
+  ---
+  duration_ms: 0.242261
+  type: 'test'
+  ...
+# Subtest: uncertain print does not consume another serial
+ok 35 - uncertain print does not consume another serial
+  ---
+  duration_ms: 0.264179
+  type: 'test'
+  ...
+# Subtest: submission no journal; handover moves custody
+ok 36 - submission no journal; handover moves custody
+  ---
+  duration_ms: 0.641997
+  type: 'test'
+  ...
+# Subtest: remittance cannot allocate collection twice
+ok 37 - remittance cannot allocate collection twice
+  ---
+  duration_ms: 0.284028
+  type: 'test'
+  ...
+# Subtest: document transcription alone does not acknowledge
+ok 38 - document transcription alone does not acknowledge
+  ---
+  duration_ms: 0.517784
+  type: 'test'
+  ...
+# Subtest: document reviewer must differ from recorder and preparer
+ok 39 - document reviewer must differ from recorder and preparer
+  ---
+  duration_ms: 0.589128
+  type: 'test'
+  ...
+# Subtest: partial ack + discrepancy + final settlement balances to zero without Curia login
+ok 40 - partial ack + discrepancy + final settlement balances to zero without Curia login
+  ---
+  duration_ms: 1.326338
+  type: 'test'
+  ...
+# Subtest: ack cannot exceed handed over amount
+ok 41 - ack cannot exceed handed over amount
+  ---
+  duration_ms: 0.43618
+  type: 'test'
+  ...
+# Subtest: validation cannot exceed acknowledgment
+ok 42 - validation cannot exceed acknowledgment
+  ---
+  duration_ms: 0.295753
+  type: 'test'
+  ...
+# Subtest: portal and documentary same reference cannot duplicate decision
+ok 43 - portal and documentary same reference cannot duplicate decision
+  ---
+  duration_ms: 0.528492
+  type: 'test'
+  ...
+# Subtest: Curia role cannot self-review
+ok 44 - Curia role cannot self-review
+  ---
+  duration_ms: 0.279591
+  type: 'test'
+  ...
+# Subtest: unverified document rejected
+ok 45 - unverified document rejected
+  ---
+  duration_ms: 0.227743
+  type: 'test'
+  ...
+# Subtest: journal rejects unbalanced and unknown account
+ok 46 - journal rejects unbalanced and unknown account
+  ---
+  duration_ms: 0.149351
+  type: 'test'
+  ...
+# Subtest: journal duplicate and closed period denied
+ok 47 - journal duplicate and closed period denied
+  ---
+  duration_ms: 1.4031
+  type: 'test'
+  ...
+# Subtest: exact compensating reversal and duplicate reversal denied
+ok 48 - exact compensating reversal and duplicate reversal denied
+  ---
+  duration_ms: 0.628006
+  type: 'test'
+  ...
+# Subtest: approval no cash; budget cannot overcommit
+ok 49 - approval no cash; budget cannot overcommit
+  ---
+  duration_ms: 0.339469
+  type: 'test'
+  ...
+# Subtest: requester may not endorse own request
+ok 50 - requester may not endorse own request
+  ---
+  duration_ms: 0.070941
+  type: 'test'
+  ...
+# Subtest: partial releases and direct pay, budget actual not double-counted
+ok 51 - partial releases and direct pay, budget actual not double-counted
+  ---
+  duration_ms: 0.311484
+  type: 'test'
+  ...
+# Subtest: expense / return / liquidation balanced and no netting
+ok 52 - expense / return / liquidation balanced and no netting
+  ---
+  duration_ms: 0.766443
+  type: 'test'
+  ...
+# Subtest: expense over release denied
+ok 53 - expense over release denied
+  ---
+  duration_ms: 0.180282
+  type: 'test'
+  ...
+# Subtest: liquidation independent
+ok 54 - liquidation independent
+  ---
+  duration_ms: 0.238773
+  type: 'test'
+  ...
+# Subtest: Curia statement unavailable vs dated external value
+ok 55 - Curia statement unavailable vs dated external value
+  ---
+  duration_ms: 0.188508
+  type: 'test'
+  ...
+# Subtest: idempotency same payload and conflict; revoked actor denied replay
+ok 56 - idempotency same payload and conflict; revoked actor denied replay
+  ---
+  duration_ms: 0.432406
+  type: 'test'
+  ...
+# Subtest: 1,000 deterministic partial handover and acknowledgment arithmetic checks
+ok 57 - 1,000 deterministic partial handover and acknowledgment arithmetic checks
+  ---
+  duration_ms: 153.766879
+  type: 'test'
+  ...
+# Subtest: external decision cannot be replayed against another remittance
+ok 58 - external decision cannot be replayed against another remittance
+  ---
+  duration_ms: 0.265951
+  type: 'test'
+  ...
+# Subtest: validation requires exact retained-copy inspection evidence coverage
+ok 59 - validation requires exact retained-copy inspection evidence coverage
+  ---
+  duration_ms: 0.603304
+  type: 'test'
+  ...
+# Subtest: distinct handover actor cannot later approve same remittance
+ok 60 - distinct handover actor cannot later approve same remittance
+  ---
+  duration_ms: 0.437885
+  type: 'test'
+  ...
+# Subtest: new claim cannot overpay an obligation already posted
+ok 61 - new claim cannot overpay an obligation already posted
+  ---
+  duration_ms: 0.316476
+  type: 'test'
+  ...
+# Subtest: tampered obligation total denied
+ok 62 - tampered obligation total denied
+  ---
+  duration_ms: 0.182245
+  type: 'test'
+  ...
+1..62
+# tests 62
+# suites 0
+# pass 62
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 309.548638

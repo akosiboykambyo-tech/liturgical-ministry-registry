@@ -1,0 +1,40 @@
+import { Actor, Scope, Capability, authorize, check, id, canonical, copy } from './core';
+export type Recorded<R> = {
+    actor: string;
+    scope: Scope;
+    key: string;
+    capability: Capability;
+    command: string;
+    target: string;
+    payload: string;
+    revision: number;
+    result: R;
+};
+/** Single-process planning helper, not persistent idempotency or concurrency control. */
+export function plan<S, R>(input: {
+    state: S;
+    revision: number;
+    expectedRevision: number;
+    actor: Actor;
+    scope: Scope;
+    capability: Capability;
+    command: string;
+    target: string;
+    now: number;
+    key: string;
+    payload: unknown;
+    records: readonly Recorded<R>[];
+    apply: (state: S) => {
+        state: S;
+        result: R;
+    };
+}): {
+    state: S;
+    revision: number;
+    result: R;
+    record: Recorded<R>;
+    replay: boolean;
+} { authorize(input.actor, input.capability, input.scope, input.now); id(input.key); id(input.command); id(input.target); check(Number.isSafeInteger(input.revision) && input.revision >= 0 && input.revision < Number.MAX_SAFE_INTEGER, 'STALE_REVISION'); const payload = canonical(input.payload); const old = input.records.find(x => x.actor === input.actor.id && x.scope.institution === input.scope.institution && x.scope.parish === input.scope.parish && x.key === input.key); if (old) {
+    check(old.payload === payload && old.capability === input.capability && old.command === input.command && old.target === input.target, 'IDEMPOTENCY_CONFLICT'); check(Number.isSafeInteger(old.revision) && old.revision > 0 && old.revision <= input.revision, 'STALE_REVISION');
+    return { state: copy(input.state), revision: input.revision, result: copy(old.result), record: copy(old), replay: true };
+} check(Number.isSafeInteger(input.revision) && input.revision >= 0 && input.revision < Number.MAX_SAFE_INTEGER && input.expectedRevision === input.revision, 'STALE_REVISION'); const result = input.apply(copy(input.state)); const record = { actor: input.actor.id, scope: copy(input.scope), key: input.key, capability: input.capability, command: input.command, target: input.target, payload, revision: input.revision + 1, result: copy(result.result) }; return { ...result, revision: record.revision, record, replay: false }; }

@@ -1,0 +1,3 @@
+Attempt 1: headless Chromium --dump-dom local file, timed out after 30 seconds; zero DOM bytes.
+Attempt 2: timeout 12s, single-process and virtual time budget, exit 124; zero DOM bytes.
+Generated JS bundle node --check: PASS. Browser runtime acceptance: INCONCLUSIVE.

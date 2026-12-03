@@ -1,0 +1,35 @@
+/** PR #84's scan-derived layout in integer hundredths of a millimetre.
+ * No paper scan or actual printer is available; this module never prints. */
+import { check, copy, canonical, positive, formatPeso, text } from './core';
+export const PAPER = { width: 11176, height: 17018, orientation: 'portrait', units: '0.01mm' } as const;
+export const FIELD_IDS = ['date','receivedFrom','amountInWords','amountInline','description','lineAmount','total','cashMark','cashAmount','checkMark','checkNumber','bank','checkAmount','receivedBy'] as const;
+export type FieldId = typeof FIELD_IDS[number];
+export type Field = { id: FieldId; x: number; y: number; width: number; height: number };
+export type Layout = { dx: number; dy: number; fields: readonly Field[] };
+const rows: readonly [FieldId,number,number,number,number][] = [
+ ['date',5100,3850,4900,300],['receivedFrom',3200,4500,6900,300],['amountInWords',3000,5100,7000,300],['amountInline',2600,6200,3000,300],['description',1900,7900,5000,5100],['lineAmount',7700,7900,2000,300],['total',7700,13720,2100,300],['cashMark',1100,14470,400,300],['cashAmount',3500,14470,2400,300],['checkMark',1100,15070,400,300],['checkNumber',3200,15070,2700,300],['bank',3200,15720,2700,300],['checkAmount',3200,16350,2700,300],['receivedBy',6300,15700,3800,300]
+];
+export function provisionalLayout(): Layout { return {dx:0,dy:0,fields:rows.map(([id,x,y,width,height])=>({id,x,y,width,height}))}; }
+export function validateLayout(l: Layout): string {
+ check(l && Number.isSafeInteger(l.dx) && Number.isSafeInteger(l.dy) && Math.abs(l.dx)<=300 && Math.abs(l.dy)<=300,'CALIBRATION_OFFSET');
+ check(Array.isArray(l.fields) && l.fields.length===FIELD_IDS.length,'CALIBRATION_FIELDS');
+ const seen=new Set<string>(); const boxes:{x:number;y:number;w:number;h:number}[]=[];
+ for(const f of l.fields){check(f && FIELD_IDS.includes(f.id) && !seen.has(f.id),'CALIBRATION_FIELDS'); seen.add(f.id);
+  check(Object.keys(f).sort().join(',')==='height,id,width,x,y','CALIBRATION_FIELDS');
+  check([f.x,f.y,f.width,f.height].every(Number.isSafeInteger) && f.width>=300 && f.height>=300,'CALIBRATION_GEOMETRY');
+  const b={x:f.x+l.dx,y:f.y+l.dy,w:f.width,h:f.height};
+  check(b.x>=200 && b.y>=200 && b.x+b.w<=PAPER.width-200 && b.y+b.h<=PAPER.height-200,'CALIBRATION_BOUNDS');
+  check(!boxes.some(p=>b.x<p.x+p.w && p.x<b.x+b.w && b.y<p.y+p.h && p.y<b.y+b.h),'CALIBRATION_OVERLAP'); boxes.push(b);
+ }
+ check(Object.keys(l).sort().join(',')==='dx,dy,fields','CALIBRATION_FIELDS');
+ return canonical({dx:l.dx,dy:l.dy,fields:FIELD_IDS.map(id=>copy(l.fields.find(f=>f.id===id)!))});
+}
+const small=['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+const tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+function under(n:number):string { if(n<20)return small[n]!; if(n<100)return tens[Math.floor(n/10)]!+(n%10?' '+small[n%10]:''); return small[Math.floor(n/100)]+' Hundred'+(n%100?' '+under(n%100):''); }
+export function amountWords(c:bigint):string { positive(c); check(c<=9999999999n,'PAPER_AMOUNT_LIMIT'); let n=Number(c/100n),r=Number(c%100n); const parts:string[]=[]; for(const [div,label] of [[1000000,'Million'],[1000,'Thousand']] as const){if(n>=div){parts.push(under(Math.floor(n/div))+' '+label);n%=div;}} if(n||!parts.length)parts.push(under(n)); return parts.join(' ')+(c/100n===1n?' Peso':' Pesos')+(r?' and '+under(r)+(r===1?' Centavo':' Centavos'):' Only'); }
+export type OverlayValues = Record<FieldId,string>;
+export type OverlayField = Field & {value:string};
+/** Geometric placement only; no font metrics or printer output certification. */
+export function overlay(l:Layout, values:OverlayValues):readonly OverlayField[]{validateLayout(l); check(Object.keys(values).length===FIELD_IDS.length && Object.keys(values).every(k=>FIELD_IDS.includes(k as FieldId)),'OVERLAY_FIELDS'); return FIELD_IDS.map(id=>{const f=l.fields.find(x=>x.id===id)!;const v=values[id];check(typeof v==='string' && v.length<=1000 && !/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v),'OVERLAY_TEXT');if(v)text(v);return {...copy(f),x:f.x+l.dx,y:f.y+l.dy,value:v};}); }
+export const paperMoney=(v:bigint)=>'PHP '+formatPeso(v);

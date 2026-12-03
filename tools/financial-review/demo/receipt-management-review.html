@@ -1,0 +1,904 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>FS-02 | Receipt Management — offline review</title><style>
+:root{--red:#890022;--ink:#241b20;--muted:#5e4b52;--border:#e2d5d9;--pale:#faf5f6}*{box-sizing:border-box}body{margin:0;background:#f8f5f4;color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif}header{background:var(--red);color:white;padding:1.4rem max(1rem,calc((100% - 1160px)/2));}header small{letter-spacing:.13em;font-weight:700;text-transform:uppercase}h1,h2,h3{font-family:'EB Garamond',Georgia,serif;line-height:1.15;margin:.35em 0;font-weight:500}h1{font-size:2.25rem}h2{font-size:1.7rem}main{max-width:1160px;margin:auto;padding:1rem}section,.panel{background:white;border:1px solid var(--border);border-top:3px solid var(--red);padding:1.15rem;margin:1rem 0}.notice{background:#fff5dc;border-left:4px solid #7c4e00;padding:.8rem;color:#5b3c08}nav{display:flex;gap:.4rem;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-top:1rem}button,input{font:inherit}button{min-height:44px;border:1px solid var(--red);padding:.5rem .9rem;background:white;color:var(--red);font-weight:700;cursor:pointer}button.primary,[aria-selected=true]{background:var(--red);color:white}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:3px solid #890022;outline-offset:3px}input{min-height:44px;border:1px solid #9c858e;padding:.4rem;max-width:100%}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1rem}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem}dt{color:var(--muted);font-size:.85rem}dd{margin:0;font-weight:700}.actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:.9rem 0}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{padding:.55rem;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}th{background:var(--pale)}.paper{width:min(100%,340px);aspect-ratio:111.76/170.18;position:relative;margin:1rem auto;background:white;border:1px solid #bbaab0;box-shadow:0 2px 8px #0001;overflow:hidden}.paper:before{content:'SYNTHETIC • SCREEN ONLY';position:absolute;top:2%;left:5%;color:#8b263f;font-size:10px;font-weight:bold}.field{position:absolute;overflow:hidden;font-family:monospace;font-size:clamp(5px,1.2vw,8px);line-height:1.1;white-space:pre-wrap;border:1px dashed #c8aeb8;padding:0;word-break:break-word}.status{color:var(--red);font-weight:700}.hint{font-size:.9rem;color:var(--muted)}[hidden]{display:none!important}footer{max-width:1160px;margin:1rem auto;padding:1rem;font-size:.85rem;color:var(--muted)}@media print{body>*{display:none!important}body:after{content:'REVIEW ONLY — no official receipt or print output.';display:block}}
+</style></head><body><header><small>Liturgical Ministry Registry / Financial Stewardship v2</small><h1>Receipt Management</h1><div>FS-02 · Offline synthetic review</div></header><main><div class="notice"><strong>No real financial operations.</strong> All staff, amounts, paper evidence and approvals are synthetic. No printer, persistence, connection, official receipt or bank transaction. Font fallbacks are used if approved typefaces are not installed.</div><div class="actions"><button id="reset">Reset review</button><span id="rev" class="status" aria-live="polite"></span></div><nav role="tablist" aria-label="Receipt Management tools"><button role="tab" id="tab-issue" aria-controls="issue" aria-selected="true">Issue Receipt</button><button role="tab" id="tab-register" aria-controls="register" aria-selected="false" tabindex="-1">Receipt Register</button><button role="tab" id="tab-calibration" aria-controls="calibration" aria-selected="false" tabindex="-1">Print Calibration</button></nav><p role="status" id="status" class="status" aria-live="polite">Ready. Register and acknowledge a booklet, then prepare a calibration.</p><section id="issue" role="tabpanel" aria-labelledby="tab-issue"><div class="grid"><div><h2>Payment information</h2><dl class="facts"><div><dt>Preprinted serial</dt><dd>000104</dd></div><div><dt>Received from</dt><dd>Fixture Parish A</dd></div><div><dt>Ministry</dt><dd>Liturgical Music</dd></div><div><dt>Renewal count</dt><dd>100</dd></div><div><dt>Approved fixture rate</dt><dd>₱50.00</dd></div><div><dt>Verified fixture amount</dt><dd>₱5,000.00</dd></div></dl><p class="hint">Only matching verified OTC cash is supported in this candidate. Bank, check, partial payment and direct Curia are held for policy approval.</p><div class="actions" id="issue-actions"></div><h3>Print reconciliation</h3><p id="print-status"></p><div id="print-actions" class="actions"></div></div><div><h2>Paper overlay</h2><p class="hint">111.76 × 170.18 mm portrait. Provisional placement; not actual print fit. Serial is intentionally not an overlay field.</p><div class="paper" id="paper" aria-label="Provisional synthetic paper overlay"></div></div></div></section><section id="register" role="tabpanel" aria-labelledby="tab-register" hidden><h2>Receipt register and stock custody</h2><p>Originals go to payers; carbonless duplicates remain with COWL for Curia inspection.</p><div class="actions" id="stock-actions"></div><div class="tablewrap"><table><caption>Booklet stock</caption><thead><tr><th>Series</th><th>Serial</th><th>Custodian</th><th>Status</th></tr></thead><tbody id="stock"></tbody></table></div><div class="tablewrap"><table><caption>Issued receipt register</caption><thead><tr><th>Serial</th><th>Received from</th><th>Ministry</th><th>Amount</th><th>Print outcome</th></tr></thead><tbody id="receipts"></tbody></table></div><h3>Audit events</h3><div class="tablewrap"><table><thead><tr><th>Revision</th><th>Command</th><th>Fixture actor</th></tr></thead><tbody id="events"></tbody></table></div></section><section id="calibration" role="tabpanel" aria-labelledby="tab-calibration" hidden><h2>Print calibration</h2><p>Device: Epson LX-310 fixture · millimetres from top-left · 100% scale is a future physical test.</p><label for="unlock">Type CALIBRATE to unlock a temporary draft</label><div class="actions"><input id="unlock" autocomplete="off"><button id="unlock-btn">Unlock draft</button><button id="discard">Discard and lock</button></div><p class="hint">This phrase prevents accidental edits; it is not authentication. Saving and approving here are synthetic actor transitions only.</p><div id="cal-inputs"><div class="grid"><label>Global X offset (mm) <input type="number" id="dx" min="-3" max="3" step="0.01" value="0" disabled></label><label>Global Y offset (mm) <input type="number" id="dy" min="-3" max="3" step="0.01" value="0" disabled></label></div><div class="tablewrap"><table><thead><tr><th>Field</th><th>X (mm)</th><th>Y (mm)</th><th>Width (mm)</th><th>Height (mm)</th></tr></thead><tbody id="fields"></tbody></table></div></div><div class="actions" id="cal-actions"></div><p id="cal-state"></p></section></main><footer>Local pre-branch review · PR #84 design adapted in an isolated, non-printable browser prototype · data resets when closed or refreshed.</footer><script>const syntheticHash=id=>Array.from(new TextEncoder().encode('FIXTURE:'+id)).map(x=>x.toString(16).padStart(2,'0')).join('').padEnd(64,'0').slice(0,64);
+const modules={"./collection":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.obligation = obligation;
+exports.postCollection = postCollection;
+exports.allocate = allocate;
+const core_1 = require("./core");
+const journal_1 = require("./journal");
+function obligation(input) { (0, core_1.validateScope)(input.scope); (0, core_1.id)(input.id); (0, core_1.id)(input.sourceRevision); (0, core_1.id)(input.feeVersion); return { ...(0, core_1.copy)(input), amount: (0, core_1.multiply)(input.quantity, input.rate) }; }
+function postCollection(input) {
+    const { claim: c, obligation: o, proof: p, actor: a } = input;
+    (0, core_1.authorize)(a, 'verify_collection', c.scope, input.now);
+    (0, core_1.independent)(a.id, [c.maker]);
+    (0, core_1.sameScope)(c.scope, o.scope);
+    (0, core_1.check)(c.obligationId === o.id, 'OBLIGATION_MISMATCH');
+    (0, core_1.id)(c.id);
+    (0, core_1.id)(c.maker);
+    (0, core_1.id)(o.id);
+    (0, core_1.id)(o.sourceRevision);
+    (0, core_1.id)(o.feeVersion);
+    (0, core_1.id)(p.reference);
+    (0, core_1.positive)(c.amount);
+    (0, core_1.evidence)(c.evidence, c.scope);
+    (0, core_1.evidence)(p.evidence, c.scope);
+    (0, core_1.check)(c.evidence.id !== p.evidence.id && c.evidence.sha256 !== p.evidence.sha256, 'INDEPENDENT_PROOF_REQUIRED');
+    (0, core_1.check)(p.amount === c.amount && p.channel === c.channel, 'PROOF_MISMATCH');
+    (0, core_1.check)(!input.existing.some(x => x.scope.institution === c.scope.institution && (x.claimId === c.id || x.proofReference === p.reference || x.fundsEvidence.id === p.evidence.id || x.fundsEvidence.sha256 === p.evidence.sha256)), 'COLLECTION_DUPLICATE');
+    (0, core_1.check)(c.channel === 'otc' || c.channel === 'bank' || c.channel === 'direct_curia', 'CHANNEL_INVALID');
+    if (c.channel !== 'otc')
+        (0, core_1.id)(p.accountAuthority);
+    (0, core_1.date)(input.date);
+    (0, core_1.check)(o.amount === (0, core_1.multiply)(o.quantity, o.rate), 'OBLIGATION_TOTAL_MISMATCH');
+    const posted = (0, core_1.sum)(input.existing.filter(x => x.scope.institution === c.scope.institution && x.scope.parish === c.scope.parish && x.obligationId === o.id).map(x => x.amount));
+    (0, core_1.check)((0, core_1.cents)(input.allocatedToObligation) + c.amount <= o.amount && posted + c.amount <= o.amount, 'OVERPAYMENT_REVIEW_REQUIRED');
+    const collection = { id: `col-${c.id}`, claimId: c.id, obligationId: o.id, scope: (0, core_1.copy)(c.scope), amount: c.amount, channel: c.channel, maker: c.maker, verifier: a.id, proofReference: p.reference, claimEvidence: (0, core_1.copy)(c.evidence), fundsEvidence: (0, core_1.copy)(p.evidence), ...(p.accountAuthority === undefined ? {} : { accountAuthority: p.accountAuthority }) };
+    (0, core_1.id)(collection.id);
+    return { collection, entry: c.channel === 'direct_curia' ? null : (0, journal_1.transfer)({ id: `j-${collection.id}`, event: collection.id, date: input.date, scope: c.scope }, c.channel === 'otc' ? '1100' : '1110', '2100', c.amount) };
+}
+function allocate(c, o, amount, existing, actor, now) { (0, core_1.authorize)(actor, 'allocate', c.scope, now); (0, core_1.sameScope)(c.scope, o.scope); (0, core_1.check)(c.obligationId === o.id, 'OBLIGATION_MISMATCH'); (0, core_1.check)(o.amount === (0, core_1.multiply)(o.quantity, o.rate), 'OBLIGATION_TOTAL_MISMATCH'); (0, core_1.positive)(c.amount); (0, core_1.positive)(amount); (0, core_1.check)((0, core_1.sum)(existing.filter(a => a.collectionId === c.id).map(a => a.amount)) + amount <= c.amount, 'COLLECTION_OVERALLOCATED'); (0, core_1.check)((0, core_1.sum)(existing.filter(a => a.obligationId === o.id).map(a => a.amount)) + amount <= o.amount, 'OBLIGATION_OVERALLOCATED'); return { collectionId: c.id, obligationId: o.id, amount }; }
+
+},
+"./core":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.MAX_CENTS = exports.DomainError = void 0;
+exports.check = check;
+exports.cents = cents;
+exports.positive = positive;
+exports.parsePeso = parsePeso;
+exports.formatPeso = formatPeso;
+exports.sum = sum;
+exports.multiply = multiply;
+exports.id = id;
+exports.text = text;
+exports.date = date;
+exports.manilaDate = manilaDate;
+exports.authorize = authorize;
+exports.independent = independent;
+exports.evidence = evidence;
+exports.validateScope = validateScope;
+exports.sameScope = sameScope;
+exports.canonical = canonical;
+exports.copy = copy;
+/** Pure domain rules. No database, network, printing, or real authorization. */
+class DomainError extends Error {
+    code;
+    constructor(code) {
+        super(code);
+        this.code = code;
+        this.name = 'DomainError';
+    }
+}
+exports.DomainError = DomainError;
+function check(condition, code) {
+    if (!condition)
+        throw new DomainError(code);
+}
+exports.MAX_CENTS = 9223372036854775807n;
+function cents(v) { check(typeof v === 'bigint' && v >= 0n && v <= exports.MAX_CENTS, 'INVALID_AMOUNT'); return v; }
+function positive(v) { check(cents(v) > 0n, 'POSITIVE_AMOUNT_REQUIRED'); return v; }
+/** Decimal PESO input; no rounding, whitespace, exponent, grouping or float. */
+function parsePeso(s) { check(typeof s === 'string' && s.length <= 22 && /^(0|[1-9]\d*)(\.\d{1,2})?$/.test(s), 'INVALID_DECIMAL'); const [w, f = ''] = s.split('.'); return cents(BigInt(w) * 100n + BigInt(f.padEnd(2, '0'))); }
+function formatPeso(v) { cents(v); return `${v / 100n}.${(v % 100n).toString().padStart(2, '0')}`; }
+function sum(values) { return values.reduce((a, b) => cents(a + cents(b)), 0n); }
+function multiply(q, rate) { check(Number.isSafeInteger(q) && q >= 0, 'INVALID_QUANTITY'); return cents(BigInt(q) * cents(rate)); }
+function id(s) { check(typeof s === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/.test(s), 'INVALID_REFERENCE'); return s; }
+function text(s) { check(typeof s === 'string' && s.trim().length > 0 && s.length <= 1000, 'INVALID_TEXT'); return s; }
+function date(s) { check(typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && s.slice(0, 4) !== '0000', 'INVALID_DATE'); let d = new Date(s + 'T00:00:00Z'); check(Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s, 'INVALID_DATE'); return s; }
+function manilaDate(instant) { check(typeof instant === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(instant), 'INVALID_INSTANT'); date(instant.slice(0, 10)); let d = new Date(instant); check(Number.isFinite(d.getTime()) && d.toISOString().slice(0, 19) === instant.slice(0, 19), 'INVALID_INSTANT'); return date(new Date(d.getTime() + 8 * 3600000).toISOString().slice(0, 10)); }
+function authorize(a, cap, scope, now) { id(a.id); validateScope(scope); check(a.verified === true && a.anonymous === false && Number.isFinite(now), 'UNAUTHENTICATED'); check(a.grants.some(g => g.capability === cap && g.institution === scope.institution && (g.parish === undefined || g.parish === scope.parish) && g.revokedAt === null && Number.isFinite(g.startsAt) && g.startsAt <= now && (g.expiresAt === null || (Number.isFinite(g.expiresAt) && g.expiresAt > now))), 'FORBIDDEN'); }
+function independent(actor, prior) { id(actor); check(!prior.includes(actor), 'SELF_REVIEW_DENIED'); }
+function evidence(e, scope) { validateScope(scope); validateScope(e.scope); id(e.id); text(e.source); date(e.date); check(typeof e.sha256 === 'string' && /^[a-f0-9]{64}$/.test(e.sha256) && e.screened === true, 'EVIDENCE_UNVERIFIED'); check(e.scope.institution === scope.institution && e.scope.parish === scope.parish, 'EVIDENCE_SCOPE'); }
+function validateScope(s) { id(s.institution); if (s.parish !== undefined)
+    id(s.parish); }
+function sameScope(a, b) { validateScope(a); validateScope(b); check(a.institution === b.institution && a.parish === b.parish, 'SCOPE_MISMATCH'); }
+/** Deterministic canonical encoding for fixture replay comparison. NOT a cryptographic hash. */
+function canonical(v) {
+    const active = new Set();
+    let nodes = 0;
+    let units = 0;
+    const charge = (n) => { units += n; check(units <= 1000000, 'INVALID_PAYLOAD'); };
+    function encode(x, depth) {
+        check(++nodes <= 10000 && depth <= 32, 'INVALID_PAYLOAD');
+        if (typeof x === 'bigint') {
+            check(x >= -exports.MAX_CENTS && x <= exports.MAX_CENTS, 'INVALID_PAYLOAD');
+            charge(24);
+            return `b:${x}`;
+        }
+        if (x === null)
+            return 'null';
+        if (typeof x === 'string') {
+            check(x.length <= 65536, 'INVALID_PAYLOAD');
+            charge(x.length * 6 + 2);
+            return JSON.stringify(x);
+        }
+        if (typeof x === 'boolean')
+            return JSON.stringify(x);
+        if (typeof x === 'number') {
+            check(Number.isSafeInteger(x) && !Object.is(x, -0), 'INVALID_NUMBER');
+            return `n:${x}`;
+        }
+        check(typeof x === 'object' && x !== null && !active.has(x), 'INVALID_PAYLOAD');
+        active.add(x);
+        let out;
+        if (Array.isArray(x)) {
+            check(x.length <= 10000 && Reflect.ownKeys(x).length === x.length + 1, 'INVALID_PAYLOAD');
+            const parts = [];
+            for (let i = 0; i < x.length; i++) {
+                const d = Object.getOwnPropertyDescriptor(x, String(i));
+                check(d && 'value' in d && d.enumerable, 'INVALID_PAYLOAD');
+                parts.push(encode(d.value, depth + 1));
+            }
+            out = '[' + parts.join(',') + ']';
+        }
+        else {
+            check(Object.getPrototypeOf(x) === Object.prototype, 'INVALID_PAYLOAD');
+            const keys = Reflect.ownKeys(x);
+            check(keys.every(k => typeof k === 'string'), 'INVALID_PAYLOAD');
+            out = '{' + keys.sort().map(k => { const d = Object.getOwnPropertyDescriptor(x, k); check(d && 'value' in d && d.enumerable && k.length <= 256, 'INVALID_PAYLOAD'); charge(k.length * 6 + 3); return JSON.stringify(k) + ':' + encode(d.value, depth + 1); }).join(',') + '}';
+        }
+        active.delete(x);
+        check(out.length <= 1000000, 'INVALID_PAYLOAD');
+        return out;
+    }
+    return encode(v, 0);
+}
+/** Clone data to prevent accidental mutation of returned input references. */
+function copy(x) { return structuredClone(x); }
+
+},
+"./expenditure":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.budgetAvailable = budgetAvailable;
+exports.commitBudget = commitBudget;
+exports.realizeBudget = realizeBudget;
+exports.endorse = endorse;
+exports.approve = approve;
+exports.receiveRelease = receiveRelease;
+exports.directPay = directPay;
+exports.releaseRemaining = releaseRemaining;
+exports.recordExpense = recordExpense;
+exports.recordReturn = recordReturn;
+exports.acceptLiquidation = acceptLiquidation;
+exports.acknowledgeReturn = acknowledgeReturn;
+exports.releaseClosed = releaseClosed;
+exports.reportedBalance = reportedBalance;
+const core_1 = require("./core");
+const journal_1 = require("./journal");
+function budgetAvailable(b) { (0, core_1.cents)(b.approved); (0, core_1.cents)(b.committed); (0, core_1.cents)(b.actual); (0, core_1.check)(b.committed + b.actual <= b.approved, 'BUDGET_OVERSPENT'); return b.approved - b.committed - b.actual; }
+function commitBudget(b, amount) { (0, core_1.positive)(amount); (0, core_1.check)(amount <= budgetAvailable(b), 'BUDGET_LIMIT'); return { ...(0, core_1.copy)(b), committed: b.committed + amount }; }
+function realizeBudget(b, amount) { (0, core_1.positive)(amount); budgetAvailable(b); (0, core_1.check)(amount <= b.committed, 'UNCOMMITTED_EXPENSE'); return { ...(0, core_1.copy)(b), committed: b.committed - amount, actual: b.actual + amount }; }
+function validateRequest(r) {
+    (0, core_1.id)(r.id);
+    (0, core_1.id)(r.budgetId);
+    (0, core_1.id)(r.requester);
+    (0, core_1.positive)(r.requested);
+    (0, core_1.cents)(r.approved);
+    (0, core_1.cents)(r.released);
+    (0, core_1.cents)(r.directPaid);
+    (0, core_1.check)(r.approved <= r.requested && r.released + r.directPaid <= r.approved, 'REQUEST_STATE_INVALID');
+    if (r.approved > 0n) {
+        (0, core_1.check)(!!r.decisionRef && !!r.endorsedBy && !!r.approvedBy && !!r.approvalEvidence && Array.isArray(r.fundingEvents), 'REQUEST_NOT_APPROVED');
+        (0, core_1.id)(r.decisionRef);
+        (0, core_1.id)(r.endorsedBy);
+        (0, core_1.id)(r.approvedBy);
+        (0, core_1.independent)(r.endorsedBy, [r.requester]);
+        (0, core_1.independent)(r.approvedBy, [r.requester, r.endorsedBy]);
+        (0, core_1.evidence)(r.approvalEvidence, r.scope);
+        const refs = new Set(), docs = new Set(), hashes = new Set();
+        for (const e of r.fundingEvents) {
+            (0, core_1.id)(e.reference);
+            (0, core_1.id)(e.actor);
+            (0, core_1.positive)(e.amount);
+            (0, core_1.evidence)(e.proof, r.scope);
+            (0, core_1.check)(e.kind === 'release' || e.kind === 'direct_pay', 'REQUEST_STATE_INVALID');
+            (0, core_1.check)(!refs.has(e.reference) && !docs.has(e.proof.id) && !hashes.has(e.proof.sha256) && e.proof.id !== r.approvalEvidence.id && e.proof.sha256 !== r.approvalEvidence.sha256, 'FUNDING_EVIDENCE_DUPLICATE');
+            refs.add(e.reference);
+            docs.add(e.proof.id);
+            hashes.add(e.proof.sha256);
+        }
+        (0, core_1.check)((0, core_1.sum)(r.fundingEvents.filter(e => e.kind === 'release').map(e => e.amount)) === r.released && (0, core_1.sum)(r.fundingEvents.filter(e => e.kind === 'direct_pay').map(e => e.amount)) === r.directPaid, 'REQUEST_STATE_INVALID');
+    }
+    else
+        (0, core_1.check)(r.decisionRef === undefined && !r.fundingEvents?.length, 'REQUEST_STATE_INVALID');
+}
+function newFunding(r, proof, reference) { (0, core_1.check)(!r.fundingEvents?.some(e => e.reference === reference || e.proof.id === proof.id || e.proof.sha256 === proof.sha256) && (!r.approvalEvidence || (r.approvalEvidence.id !== proof.id && r.approvalEvidence.sha256 !== proof.sha256)), 'FUNDING_EVIDENCE_DUPLICATE'); }
+function endorse(r, a, now) { (0, core_1.authorize)(a, 'budget_approve', r.scope, now); validateRequest(r); (0, core_1.independent)(a.id, [r.requester]); (0, core_1.check)(!r.endorsedBy, 'ALREADY_ENDORSED'); (0, core_1.positive)(r.requested); return { ...(0, core_1.copy)(r), endorsedBy: a.id }; }
+/** Portal-only plan; documentary approval adapter deferred to FS-05. Approval has no cash entry. */
+function approve(r, b, a, now, amount, proof, reference) { (0, core_1.authorize)(a, 'curia_expenditure', r.scope, now); validateRequest(r); (0, core_1.sameScope)(r.scope, b.scope); (0, core_1.check)(r.budgetId === b.id && !!r.endorsedBy && !r.decisionRef, 'REQUEST_NOT_APPROVABLE'); (0, core_1.independent)(a.id, [r.requester, r.endorsedBy]); (0, core_1.evidence)(proof, r.scope); (0, core_1.id)(reference); (0, core_1.positive)(amount); (0, core_1.check)(amount <= r.requested, 'APPROVAL_EXCEEDS_REQUEST'); return { request: { ...(0, core_1.copy)(r), approved: amount, decisionRef: reference, approvedBy: a.id, approvalEvidence: (0, core_1.copy)(proof), fundingEvents: [] }, budget: commitBudget(b, amount) }; }
+function releaseEvent(r, kind, ref, amount, a, proof, d) { (0, core_1.date)(d); (0, core_1.check)(!r.events?.some(e => e.proof.id === proof.id || e.proof.sha256 === proof.sha256), 'RELEASE_EVIDENCE_DUPLICATE'); return [...(0, core_1.copy)(r.events ?? []), { kind, reference: ref, amount, actor: a.id, proof: (0, core_1.copy)(proof), date: d }]; }
+function entry(scope, ref, d, debit, credit, amount) { return (0, journal_1.transfer)({ id: `j-${ref}`, event: ref, scope, date: d }, debit, credit, amount); }
+/** Actual received funds only; no release on approval. */
+function receiveRelease(r, a, now, amount, proof, reference, d, usedReferences) { (0, core_1.authorize)(a, 'expense_record', r.scope, now); validateRequest(r); (0, core_1.check)(!!r.decisionRef, 'REQUEST_NOT_APPROVED'); (0, core_1.evidence)(proof, r.scope); (0, core_1.id)(reference); (0, core_1.check)(!usedReferences.includes(reference), 'RELEASE_DUPLICATE'); newFunding(r, proof, reference); (0, core_1.positive)(amount); (0, core_1.check)(r.released + r.directPaid + amount <= r.approved, 'RELEASE_LIMIT'); return { request: { ...(0, core_1.copy)(r), released: r.released + amount, fundingEvents: [...(0, core_1.copy)(r.fundingEvents ?? []), { kind: 'release', reference, amount, actor: a.id, proof: (0, core_1.copy)(proof) }] }, release: { id: reference, requestId: r.id, scope: (0, core_1.copy)(r.scope), amount, spent: 0n, returned: 0n, returnAcknowledged: 0n, liquidated: 0n, references: [reference], recorders: [a.id], events: [{ kind: 'release', reference, amount, actor: a.id, proof: (0, core_1.copy)(proof), date: d }] }, entry: entry(r.scope, reference, d, '1300', '2300', amount) }; }
+function directPay(r, b, a, now, amount, proof, reference, usedReferences) { (0, core_1.authorize)(a, 'curia_expenditure', r.scope, now); validateRequest(r); (0, core_1.sameScope)(r.scope, b.scope); (0, core_1.check)(r.budgetId === b.id && !!r.decisionRef, 'REQUEST_NOT_APPROVED'); (0, core_1.independent)(a.id, [r.requester, r.endorsedBy]); (0, core_1.evidence)(proof, r.scope); (0, core_1.id)(reference); (0, core_1.check)(!usedReferences.includes(reference), 'DIRECT_PAY_DUPLICATE'); newFunding(r, proof, reference); (0, core_1.positive)(amount); (0, core_1.check)(r.released + r.directPaid + amount <= r.approved, 'RELEASE_LIMIT'); return { request: { ...(0, core_1.copy)(r), directPaid: r.directPaid + amount, fundingEvents: [...(0, core_1.copy)(r.fundingEvents ?? []), { kind: 'direct_pay', reference, amount, actor: a.id, proof: (0, core_1.copy)(proof) }] }, budget: realizeBudget(b, amount) }; }
+function releaseRemaining(r) { (0, core_1.positive)(r.amount); (0, core_1.cents)(r.spent); (0, core_1.cents)(r.returned); (0, core_1.cents)(r.liquidated); (0, core_1.cents)(r.returnAcknowledged); (0, core_1.check)(r.spent + r.returned <= r.amount, 'RELEASE_OVERSPENT'); (0, core_1.check)(r.liquidated <= r.spent && r.returnAcknowledged <= r.returned, 'RELEASE_STATE_INVALID'); return r.amount - r.spent - r.returned; }
+function recordExpense(r, b, request, a, now, amount, proof, ref, d, usedReferences) { (0, core_1.authorize)(a, 'expense_record', r.scope, now); (0, core_1.independent)(a.id, r.reviewers ?? []); validateRequest(request); (0, core_1.sameScope)(r.scope, b.scope); (0, core_1.sameScope)(r.scope, request.scope); (0, core_1.check)(request.id === r.requestId && request.budgetId === b.id && request.fundingEvents?.some(e => e.kind === 'release' && e.reference === r.id && e.amount === r.amount), 'REQUEST_MISMATCH'); (0, core_1.evidence)(proof, r.scope); (0, core_1.id)(ref); (0, core_1.check)(!r.references.includes(ref) && !usedReferences.includes(ref), 'EXPENSE_DUPLICATE'); (0, core_1.positive)(amount); (0, core_1.check)(amount <= releaseRemaining(r), 'RELEASE_OVERSPENT'); return { release: { ...(0, core_1.copy)(r), spent: r.spent + amount, events: releaseEvent(r, 'expense', ref, amount, a, proof, d), references: [...r.references, ref], recorders: [...r.recorders, a.id] }, budget: realizeBudget(b, amount), entry: entry(r.scope, ref, d, '3100', '1300', amount) }; }
+function recordReturn(r, a, now, amount, proof, ref, d) { (0, core_1.authorize)(a, 'expense_record', r.scope, now); (0, core_1.independent)(a.id, r.reviewers ?? []); (0, core_1.evidence)(proof, r.scope); (0, core_1.id)(ref); (0, core_1.positive)(amount); (0, core_1.check)(!r.references.includes(ref) && amount <= releaseRemaining(r), 'RETURN_INVALID'); return { release: { ...(0, core_1.copy)(r), returned: r.returned + amount, events: releaseEvent(r, 'return', ref, amount, a, proof, d), references: [...r.references, ref], recorders: [...r.recorders, a.id] }, entry: entry(r.scope, ref, d, '1310', '1300', amount) }; }
+function acceptLiquidation(r, a, now, amount, proof, ref, d) { (0, core_1.authorize)(a, 'liquidation_review', r.scope, now); (0, core_1.independent)(a.id, r.recorders); releaseRemaining(r); (0, core_1.evidence)(proof, r.scope); (0, core_1.id)(ref); (0, core_1.positive)(amount); (0, core_1.check)(!r.references.includes(ref) && r.liquidated + amount <= r.spent, 'LIQUIDATION_INVALID'); return { release: { ...(0, core_1.copy)(r), liquidated: r.liquidated + amount, events: releaseEvent(r, 'liquidation', ref, amount, a, proof, d), reviewers: [...new Set([...(r.reviewers ?? []), a.id])], references: [...r.references, ref] }, entry: entry(r.scope, ref, d, '2300', '3100', amount) }; }
+function acknowledgeReturn(r, a, now, amount, proof, ref, d) { (0, core_1.authorize)(a, 'curia_expenditure', r.scope, now); (0, core_1.independent)(a.id, r.recorders); releaseRemaining(r); (0, core_1.evidence)(proof, r.scope); (0, core_1.id)(ref); (0, core_1.positive)(amount); (0, core_1.check)(!r.references.includes(ref) && r.returnAcknowledged + amount <= r.returned, 'RETURN_ACK_INVALID'); return { release: { ...(0, core_1.copy)(r), returnAcknowledged: r.returnAcknowledged + amount, events: releaseEvent(r, 'return_ack', ref, amount, a, proof, d), reviewers: [...new Set([...(r.reviewers ?? []), a.id])], references: [...r.references, ref] }, entry: entry(r.scope, ref, d, '2300', '1310', amount) }; }
+function releaseClosed(r) { return releaseRemaining(r) === 0n && r.spent === r.liquidated && r.returned === r.returnAcknowledged; }
+/** Never derives Curia balance from COWL journal. Adapter verifies source before calling. */
+function reportedBalance(s, scope) {
+    if (!s)
+        return null;
+    (0, core_1.sameScope)(s.scope, scope);
+    (0, core_1.date)(s.asOf);
+    (0, core_1.id)(s.issuer);
+    (0, core_1.id)(s.reference);
+    (0, core_1.cents)(s.amount);
+    (0, core_1.evidence)(s.document, scope);
+    return (0, core_1.copy)(s);
+}
+
+},
+"./index":function(module,exports,require){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./core"), exports);
+__exportStar(require("./journal"), exports);
+__exportStar(require("./collection"), exports);
+__exportStar(require("./receipt"), exports);
+__exportStar(require("./remittance"), exports);
+__exportStar(require("./expenditure"), exports);
+__exportStar(require("./replay"), exports);
+__exportStar(require("./receipt-calibration"), exports);
+__exportStar(require("./receipt-management"), exports);
+
+},
+"./journal":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ACCOUNTS = void 0;
+exports.validateEntry = validateEntry;
+exports.transfer = transfer;
+exports.append = append;
+exports.reversal = reversal;
+exports.balances = balances;
+exports.closeThrough = closeThrough;
+const core_1 = require("./core");
+exports.ACCOUNTS = ['1100', '1110', '1200', '1210', '2100', '2200', '1300', '2300', '1310', '3100'];
+function validateEntry(e) {
+    (0, core_1.id)(e.id);
+    (0, core_1.id)(e.event);
+    (0, core_1.validateScope)(e.scope);
+    (0, core_1.date)(e.date);
+    if (e.reverses !== undefined)
+        (0, core_1.id)(e.reverses);
+    (0, core_1.check)(e.lines.length >= 2, 'JOURNAL_LINES');
+    for (const l of e.lines) {
+        (0, core_1.check)(exports.ACCOUNTS.includes(l.account), 'UNKNOWN_ACCOUNT');
+        (0, core_1.cents)(l.debit);
+        (0, core_1.cents)(l.credit);
+        (0, core_1.check)((l.debit > 0n) !== (l.credit > 0n), 'JOURNAL_SIDE');
+    }
+    (0, core_1.check)((0, core_1.sum)(e.lines.map(l => l.debit)) === (0, core_1.sum)(e.lines.map(l => l.credit)), 'UNBALANCED_JOURNAL');
+    const net = new Map();
+    for (const l of e.lines)
+        net.set(l.account, (net.get(l.account) ?? 0n) + l.debit - l.credit);
+    (0, core_1.check)([...net.values()].some(x => x !== 0n), 'JOURNAL_NO_EFFECT');
+}
+function transfer(meta, debit, credit, amount) { (0, core_1.positive)(amount); (0, core_1.check)(debit !== credit, 'SAME_ACCOUNT'); let e = { ...(0, core_1.copy)(meta), lines: [{ account: debit, debit: amount, credit: 0n }, { account: credit, debit: 0n, credit: amount }] }; validateEntry(e); return e; }
+function validateHistory(j) {
+    (0, core_1.validateScope)(j.scope);
+    if (j.closedThrough !== null)
+        (0, core_1.date)(j.closedThrough);
+    const ids = new Map(), events = new Set(), reversed = new Set();
+    for (const e of j.entries) {
+        validateEntry(e);
+        (0, core_1.sameScope)(j.scope, e.scope);
+        (0, core_1.check)(!ids.has(e.id) && !events.has(e.event), 'DUPLICATE_JOURNAL_EVENT');
+        if (e.reverses !== undefined) {
+            const old = ids.get(e.reverses);
+            (0, core_1.check)(old && old.reverses === undefined && !reversed.has(old.id), 'REVERSAL_INVALID');
+            (0, core_1.check)(e.date >= old.date && e.lines.length === old.lines.length && e.lines.every((l, i) => l.account === old.lines[i].account && l.debit === old.lines[i].credit && l.credit === old.lines[i].debit), 'REVERSAL_NOT_EXACT');
+            reversed.add(old.id);
+        }
+        ids.set(e.id, e);
+        events.add(e.event);
+    }
+    return { ids, events, reversed };
+}
+function append(j, e) {
+    validateEntry(e);
+    (0, core_1.sameScope)(j.scope, e.scope);
+    const h = validateHistory(j);
+    (0, core_1.check)(!j.closedThrough || e.date > j.closedThrough, 'PERIOD_CLOSED');
+    (0, core_1.check)(!h.ids.has(e.id) && !h.events.has(e.event), 'DUPLICATE_JOURNAL_EVENT');
+    if (e.reverses !== undefined) {
+        const old = h.ids.get(e.reverses);
+        (0, core_1.check)(old && old.reverses === undefined && !h.reversed.has(old.id), 'REVERSAL_INVALID');
+        (0, core_1.check)(e.date >= old.date && e.lines.length === old.lines.length && e.lines.every((l, i) => l.account === old.lines[i].account && l.debit === old.lines[i].credit && l.credit === old.lines[i].debit), 'REVERSAL_NOT_EXACT');
+    }
+    return { ...(0, core_1.copy)(j), entries: [...(0, core_1.copy)(j.entries), (0, core_1.copy)(e)] };
+}
+/** Plan only: adapter must authorize reversal and verify dependent receipts/remittances first. */
+function reversal(old, meta) { validateEntry(old); (0, core_1.sameScope)(old.scope, meta.scope); (0, core_1.check)(!old.reverses, 'REVERSAL_INVALID'); return { ...(0, core_1.copy)(meta), reverses: old.id, lines: old.lines.map(l => ({ account: l.account, debit: l.credit, credit: l.debit })) }; }
+function balances(j) {
+    validateHistory(j);
+    const out = Object.fromEntries(exports.ACCOUNTS.map(a => [a, 0n]));
+    for (const e of j.entries) {
+        validateEntry(e);
+        (0, core_1.sameScope)(j.scope, e.scope);
+        for (const l of e.lines)
+            out[l.account] += l.debit - l.credit;
+    }
+    return out;
+}
+function closeThrough(j, d) { validateHistory(j); (0, core_1.date)(d); (0, core_1.check)(!j.closedThrough || d > j.closedThrough, 'PERIOD_NOT_FORWARD'); return { ...(0, core_1.copy)(j), closedThrough: d }; }
+
+},
+"./receipt-calibration":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.paperMoney = exports.FIELD_IDS = exports.PAPER = void 0;
+exports.provisionalLayout = provisionalLayout;
+exports.validateLayout = validateLayout;
+exports.amountWords = amountWords;
+exports.overlay = overlay;
+/** PR #84's scan-derived layout in integer hundredths of a millimetre.
+ * No paper scan or actual printer is available; this module never prints. */
+const core_1 = require("./core");
+exports.PAPER = { width: 11176, height: 17018, orientation: 'portrait', units: '0.01mm' };
+exports.FIELD_IDS = ['date', 'receivedFrom', 'amountInWords', 'amountInline', 'description', 'lineAmount', 'total', 'cashMark', 'cashAmount', 'checkMark', 'checkNumber', 'bank', 'checkAmount', 'receivedBy'];
+const rows = [
+    ['date', 5100, 3850, 4900, 300], ['receivedFrom', 3200, 4500, 6900, 300], ['amountInWords', 3000, 5100, 7000, 300], ['amountInline', 2600, 6200, 3000, 300], ['description', 1900, 7900, 5000, 5100], ['lineAmount', 7700, 7900, 2000, 300], ['total', 7700, 13720, 2100, 300], ['cashMark', 1100, 14470, 400, 300], ['cashAmount', 3500, 14470, 2400, 300], ['checkMark', 1100, 15070, 400, 300], ['checkNumber', 3200, 15070, 2700, 300], ['bank', 3200, 15720, 2700, 300], ['checkAmount', 3200, 16350, 2700, 300], ['receivedBy', 6300, 15700, 3800, 300]
+];
+function provisionalLayout() { return { dx: 0, dy: 0, fields: rows.map(([id, x, y, width, height]) => ({ id, x, y, width, height })) }; }
+function validateLayout(l) {
+    (0, core_1.check)(l && Number.isSafeInteger(l.dx) && Number.isSafeInteger(l.dy) && Math.abs(l.dx) <= 300 && Math.abs(l.dy) <= 300, 'CALIBRATION_OFFSET');
+    (0, core_1.check)(Array.isArray(l.fields) && l.fields.length === exports.FIELD_IDS.length, 'CALIBRATION_FIELDS');
+    const seen = new Set();
+    const boxes = [];
+    for (const f of l.fields) {
+        (0, core_1.check)(f && exports.FIELD_IDS.includes(f.id) && !seen.has(f.id), 'CALIBRATION_FIELDS');
+        seen.add(f.id);
+        (0, core_1.check)(Object.keys(f).sort().join(',') === 'height,id,width,x,y', 'CALIBRATION_FIELDS');
+        (0, core_1.check)([f.x, f.y, f.width, f.height].every(Number.isSafeInteger) && f.width >= 300 && f.height >= 300, 'CALIBRATION_GEOMETRY');
+        const b = { x: f.x + l.dx, y: f.y + l.dy, w: f.width, h: f.height };
+        (0, core_1.check)(b.x >= 200 && b.y >= 200 && b.x + b.w <= exports.PAPER.width - 200 && b.y + b.h <= exports.PAPER.height - 200, 'CALIBRATION_BOUNDS');
+        (0, core_1.check)(!boxes.some(p => b.x < p.x + p.w && p.x < b.x + b.w && b.y < p.y + p.h && p.y < b.y + b.h), 'CALIBRATION_OVERLAP');
+        boxes.push(b);
+    }
+    (0, core_1.check)(Object.keys(l).sort().join(',') === 'dx,dy,fields', 'CALIBRATION_FIELDS');
+    return (0, core_1.canonical)({ dx: l.dx, dy: l.dy, fields: exports.FIELD_IDS.map(id => (0, core_1.copy)(l.fields.find(f => f.id === id))) });
+}
+const small = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+function under(n) { if (n < 20)
+    return small[n]; if (n < 100)
+    return tens[Math.floor(n / 10)] + (n % 10 ? ' ' + small[n % 10] : ''); return small[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' + under(n % 100) : ''); }
+function amountWords(c) { (0, core_1.positive)(c); (0, core_1.check)(c <= 9999999999n, 'PAPER_AMOUNT_LIMIT'); let n = Number(c / 100n), r = Number(c % 100n); const parts = []; for (const [div, label] of [[1000000, 'Million'], [1000, 'Thousand']]) {
+    if (n >= div) {
+        parts.push(under(Math.floor(n / div)) + ' ' + label);
+        n %= div;
+    }
+} if (n || !parts.length)
+    parts.push(under(n)); return parts.join(' ') + (c / 100n === 1n ? ' Peso' : ' Pesos') + (r ? ' and ' + under(r) + (r === 1 ? ' Centavo' : ' Centavos') : ' Only'); }
+/** Geometric placement only; no font metrics or printer output certification. */
+function overlay(l, values) { validateLayout(l); (0, core_1.check)(Object.keys(values).length === exports.FIELD_IDS.length && Object.keys(values).every(k => exports.FIELD_IDS.includes(k)), 'OVERLAY_FIELDS'); return exports.FIELD_IDS.map(id => { const f = l.fields.find(x => x.id === id); const v = values[id]; (0, core_1.check)(typeof v === 'string' && v.length <= 1000 && !/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v), 'OVERLAY_TEXT'); if (v)
+    (0, core_1.text)(v); return { ...(0, core_1.copy)(f), x: f.x + l.dx, y: f.y + l.dy, value: v }; }); }
+const paperMoney = (v) => 'PHP ' + (0, core_1.formatPeso)(v);
+exports.paperMoney = paperMoney;
+
+},
+"./receipt-management":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.initialReceiptState = initialReceiptState;
+exports.executeReceipt = executeReceipt;
+exports.receiptForRemittance = receiptForRemittance;
+exports.registerView = registerView;
+/** FS-02 isolated transaction planner. All snapshots, actors, clocks and evidence
+ * are trusted adapter inputs, NOT browser/request data. No persistence or printer. */
+const core_1 = require("./core");
+const receipt_1 = require("./receipt");
+const replay_1 = require("./replay");
+const receipt_calibration_1 = require("./receipt-calibration");
+const book = (s, k) => { (0, core_1.id)(k); const b = s.books.find(x => x.id === k); (0, core_1.check)(b, 'BOOK_NOT_FOUND'); return b; };
+const cal = (s, k) => { (0, core_1.id)(k); const c = s.calibrations.find(x => x.id === k); (0, core_1.check)(c, 'CALIBRATION_NOT_FOUND'); return c; };
+const rec = (s, k) => { (0, core_1.id)(k); const r = s.receipts.find(x => x.id === k); const m = s.issueMeta.find(x => x.receiptId === k); (0, core_1.check)(r && m, 'RECEIPT_NOT_FOUND'); return { r, m, b: book(s, m.bookletId) }; };
+const count = (s, k) => { (0, core_1.id)(k); const c = s.counts.find(x => x.id === k); (0, core_1.check)(c, 'COUNT_NOT_FOUND'); return c; };
+const stock = (b, k) => { (0, core_1.check)(typeof k === 'string' && /^\d{1,12}$/.test(k), 'SERIAL_INVALID'); const x = b.stock.find(x => x.serial === k); (0, core_1.check)(x, 'STOCK_NOT_FOUND'); return x; };
+const statuses = ['available', 'reserved', 'issued', 'void', 'missing'];
+const safeName = (v) => { (0, core_1.text)(v); (0, core_1.check)(v.length <= 160 && !/[\r\n\t\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v), 'PAPER_TEXT'); return v; };
+const getFact = (s, k, scope) => { (0, core_1.id)(k); const f = s.facts.find(x => x.collection.id === k); (0, core_1.check)(f, 'COLLECTION_NOT_FOUND'); (0, core_1.sameScope)(f.collection.scope, scope); (0, core_1.sameScope)(f.obligation.scope, scope); (0, core_1.check)(f.collection.channel === 'otc', 'PAPER_METHOD_NOT_APPROVED'); (0, core_1.check)(f.collection.obligationId === f.obligation.id && f.collection.amount === f.obligation.amount && f.obligation.amount === (0, core_1.multiply)(f.obligation.quantity, f.obligation.rate), 'PAPER_AMOUNT_MISMATCH'); (0, core_1.positive)(f.collection.amount); (0, core_1.check)(Number.isSafeInteger(f.serviceYear) && f.serviceYear >= 2020 && f.serviceYear <= 2100, 'SERVICE_YEAR'); (0, core_1.id)(f.ministryId); safeName(f.parishName); safeName(f.ministryName); (0, core_1.date)(f.postedDate); return f; };
+function initialReceiptState(institution, facts, staff) { (0, core_1.id)(institution); const keys = new Set(); for (const f of facts) {
+    (0, core_1.id)(f.collection.id);
+    (0, core_1.check)(f.collection.scope.institution === institution && !keys.has(f.collection.id), 'FACT_SCOPE_OR_DUPLICATE');
+    keys.add(f.collection.id);
+} const users = new Set(); for (const u of staff) {
+    (0, core_1.id)(u.id);
+    safeName(u.name);
+    (0, core_1.check)(!users.has(u.id), 'STAFF_DUPLICATE');
+    users.add(u.id);
+} return { institution, revision: 0, books: [], receipts: [], issueMeta: [], calibrations: [], counts: [], events: [], records: [], facts: (0, core_1.copy)(facts), staff: (0, core_1.copy)(staff) }; }
+function scopeOf(s, c) { switch (c.kind) {
+    case 'register':
+        (0, core_1.validateScope)(c.scope);
+        (0, core_1.check)(c.scope.institution === s.institution, 'SCOPE_MISMATCH');
+        return c.scope;
+    case 'draft_calibration':
+    case 'approve_calibration':
+    case 'retire_calibration': return { institution: s.institution };
+    case 'print_intent':
+    case 'print_observation':
+    case 'resolve_print': return rec(s, c.receiptId).r.scope;
+    case 'review_count':
+    case 'resolve_count': return book(s, count(s, c.countId).bookletId).scope;
+    default: return book(s, c.bookletId).scope;
+} }
+function capability(c) { switch (c.kind) {
+    case 'register':
+    case 'assign':
+    case 'approve_calibration':
+    case 'retire_calibration':
+    case 'resolve_print':
+    case 'review_count':
+    case 'resolve_count': return 'receipt_stock';
+    default: return 'receipt_issue';
+} }
+function target(c) { if ('bookletId' in c)
+    return c.bookletId; if ('receiptId' in c)
+    return c.receiptId; if ('version' in c)
+    return c.version; return c.countId; }
+function availableBook(s, b, a) { (0, core_1.check)(b.custodian === a.id && b.acknowledgedBy === a.id, 'STOCK_NOT_ASSIGNED'); (0, core_1.check)(!s.counts.some(c => c.bookletId === b.id && (!c.review || c.review.decision === 'discrepancy' && !c.resolution)), 'BOOK_RECONCILIATION_HOLD'); }
+function replaceStock(b, x) { b.stock = b.stock.map(y => y.serial === x.serial ? x : y); }
+function uniqueProof(s, p, scope) { (0, core_1.evidence)(p, scope); (0, core_1.check)(!s.events.some(e => e.proof && (e.proof.id === p.id || e.proof.sha256 === p.sha256)), 'RECEIPT_EVIDENCE_REUSED'); }
+function auditDay(now) { (0, core_1.check)(Number.isSafeInteger(now) && now >= 0 && now <= 253402271999999, 'INVALID_CLOCK'); return (0, core_1.manilaDate)(new Date(now).toISOString()); }
+function change(s, c, a, now, scope) {
+    const today = auditDay(now);
+    if ('proof' in c) {
+        uniqueProof(s, c.proof, scope);
+        (0, core_1.check)(c.proof.date <= today, 'FUTURE_EVIDENCE');
+    }
+    switch (c.kind) {
+        case 'register': {
+            (0, core_1.id)(c.bookletId);
+            (0, core_1.id)(c.series);
+            (0, core_1.check)(c.series.length <= 100, 'SERIES_TOO_LONG');
+            (0, core_1.check)(!s.books.some(b => b.id === c.bookletId), 'BOOK_DUPLICATE');
+            (0, core_1.check)(/^\d{1,12}$/.test(c.first) && /^\d{1,12}$/.test(c.last) && c.first.length === c.last.length, 'SERIAL_INVALID');
+            const start = BigInt(c.first), end = BigInt(c.last);
+            (0, core_1.check)(start <= end && end - start < 500n, 'BOOK_RANGE');
+            (0, core_1.check)(!s.books.some(b => b.series === c.series && (b.first.length !== c.first.length || !(end < BigInt(b.first) || start > BigInt(b.last)))), 'BOOK_OVERLAP_OR_WIDTH');
+            const list = [];
+            for (let n = start; n <= end; n++)
+                list.push({ scope: (0, core_1.copy)(scope), series: c.series, serial: n.toString().padStart(c.first.length, '0'), custodian: 'unassigned', acknowledged: false, status: 'available' });
+            s.books.push({ id: c.bookletId, scope: (0, core_1.copy)(scope), series: c.series, first: c.first, last: c.last, registeredBy: a.id, stock: list });
+            return c.bookletId;
+        }
+        case 'assign': {
+            const b = book(s, c.bookletId);
+            (0, core_1.id)(c.custodian);
+            (0, core_1.check)(s.staff.some(u => u.id === c.custodian), 'STAFF_UNKNOWN');
+            (0, core_1.independent)(c.custodian, [a.id, b.registeredBy]);
+            (0, core_1.check)(!b.custodian && b.stock.every(x => x.status === 'available'), 'BOOK_ALREADY_ASSIGNED');
+            b.assignedBy = a.id;
+            b.custodian = c.custodian;
+            b.stock = b.stock.map(x => ({ ...x, custodian: c.custodian }));
+            return b.id;
+        }
+        case 'acknowledge': {
+            const b = book(s, c.bookletId);
+            (0, core_1.check)(b.custodian === a.id && !b.acknowledgedBy && !!b.assignedBy, 'STOCK_NOT_ASSIGNED');
+            (0, core_1.independent)(a.id, [b.registeredBy, b.assignedBy]);
+            b.acknowledgedBy = a.id;
+            b.stock = b.stock.map(x => ({ ...x, acknowledged: true }));
+            return b.id;
+        }
+        case 'reserve': {
+            const b = book(s, c.bookletId);
+            availableBook(s, b, a);
+            const f = getFact(s, c.collectionId, scope);
+            (0, core_1.check)(!s.books.some(k => k.stock.some(x => x.collectionId === f.collection.id)) && !s.receipts.some(r => r.collectionId === f.collection.id), 'COLLECTION_ALREADY_RESERVED_OR_ISSUED');
+            (0, core_1.check)(s.facts.filter(x => x.collection.scope.institution === scope.institution && x.collection.scope.parish === scope.parish && x.collection.obligationId === f.obligation.id).length === 1, 'AMBIGUOUS_OBLIGATION_COLLECTION');
+            replaceStock(b, (0, receipt_1.reserve)(stock(b, c.serial), f.collection, a, now));
+            return c.serial;
+        }
+        case 'flag': {
+            const b = book(s, c.bookletId);
+            availableBook(s, b, a);
+            (0, core_1.text)(c.note);
+            (0, core_1.check)(c.reason === 'void' || c.reason === 'missing', 'FLAG_INVALID');
+            const x = stock(b, c.serial);
+            (0, core_1.check)(x.status === 'available' || x.status === 'reserved', 'STOCK_TERMINAL');
+            replaceStock(b, { ...x, status: c.reason });
+            return x.serial;
+        }
+        case 'draft_calibration': {
+            (0, core_1.id)(c.version);
+            (0, core_1.id)(c.device);
+            (0, core_1.check)(!s.calibrations.some(x => x.id === c.version), 'CALIBRATION_DUPLICATE');
+            s.calibrations.push({ id: c.version, layout: (0, core_1.copy)(c.layout), fingerprint: (0, receipt_calibration_1.validateLayout)(c.layout), device: c.device, draftBy: a.id, status: 'draft' });
+            return c.version;
+        }
+        case 'approve_calibration': {
+            const v = cal(s, c.version);
+            (0, core_1.check)(v.status === 'draft' && v.fingerprint === c.fingerprint && v.device === c.device && (0, receipt_calibration_1.validateLayout)(v.layout) === v.fingerprint, 'CALIBRATION_STALE');
+            (0, core_1.independent)(a.id, [v.draftBy]);
+            (0, core_1.check)(c.detachedStock === true && c.originalLegible === true && c.duplicateLegible === true && c.actualScale === true, 'CALIBRATION_PHYSICAL_EVIDENCE_REQUIRED');
+            (0, core_1.check)(!s.calibrations.some(x => x.status === 'approved' && x.device === v.device), 'CALIBRATION_ACTIVE_EXISTS');
+            v.status = 'approved';
+            v.approvedBy = a.id;
+            v.approval = (0, core_1.copy)(c.proof);
+            return v.id;
+        }
+        case 'retire_calibration': {
+            const v = cal(s, c.version);
+            (0, core_1.check)(v.status === 'approved', 'CALIBRATION_NOT_APPROVED');
+            (0, core_1.text)(c.note);
+            (0, core_1.check)(!s.issueMeta.some(m => s.receipts.some(r => r.id === m.receiptId && r.calibrationVersion === v.id) && (!m.printOutcome || m.printOutcome === 'uncertain')), 'CALIBRATION_PENDING_PRINT');
+            v.status = 'retired';
+            return v.id;
+        }
+        case 'issue': {
+            const b = book(s, c.bookletId);
+            availableBook(s, b, a);
+            const f = getFact(s, c.collectionId, scope);
+            const v = cal(s, c.version);
+            (0, core_1.check)(v.status === 'approved' && (0, receipt_calibration_1.validateLayout)(v.layout) === v.fingerprint, 'CALIBRATION_NOT_APPROVED');
+            (0, core_1.check)((0, core_1.date)(c.receiptDate) === today && f.postedDate <= today, 'RECEIPT_DATE_POLICY');
+            (0, core_1.check)(typeof c.note === 'string' && c.note.length <= 240 && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(c.note), 'PAPER_TEXT');
+            const u = s.staff.find(x => x.id === a.id);
+            (0, core_1.check)(u, 'STAFF_UNKNOWN');
+            const description = `${f.ministryName.toUpperCase()}\nRENEWAL REGISTRATION · ${f.serviceYear}\n${f.obligation.quantity} RENEWALS × ${(0, receipt_calibration_1.paperMoney)(f.obligation.rate)}` + (c.note ? '\n' + c.note : '');
+            const result = (0, receipt_1.issue)({ stock: stock(b, c.serial), collection: f.collection, actor: a, now, date: c.receiptDate, payer: f.parishName, lines: [{ description, quantity: f.obligation.quantity, rate: f.obligation.rate }], calibrationVersion: v.id, existing: s.receipts });
+            const amt = (0, receipt_calibration_1.paperMoney)(result.receipt.amount);
+            const values = { date: c.receiptDate, receivedFrom: f.parishName, amountInWords: (0, receipt_calibration_1.amountWords)(result.receipt.amount), amountInline: amt, description, lineAmount: amt, total: amt, cashMark: 'X', cashAmount: amt, checkMark: '', checkNumber: '', bank: '', checkAmount: '', receivedBy: u.name };
+            const fields = (0, receipt_calibration_1.overlay)(v.layout, values);
+            replaceStock(b, result.stock);
+            s.receipts.push(result.receipt);
+            s.issueMeta.push({ receiptId: result.receipt.id, bookletId: b.id, ministryId: f.ministryId, ministryName: f.ministryName, serviceYear: f.serviceYear, receiverName: u.name, note: c.note, obligationId: f.obligation.id, feeVersion: f.obligation.feeVersion, overlay: fields, calibrationFingerprint: v.fingerprint });
+            return result.receipt.id;
+        }
+        case 'print_intent': {
+            const { r, m, b } = rec(s, c.receiptId);
+            availableBook(s, b, a);
+            (0, core_1.check)(r.issuer === a.id && !m.printIntent && r.print === 'pending', 'PRINT_INTENT_DENIED');
+            const v = cal(s, r.calibrationVersion);
+            (0, core_1.check)(v.status === 'approved' && v.device === c.device && v.fingerprint === m.calibrationFingerprint, 'CALIBRATION_NOT_APPROVED');
+            (0, core_1.id)(c.intentId);
+            (0, core_1.check)(!s.issueMeta.some(x => x.printIntent === c.intentId), 'PRINT_INTENT_DUPLICATE');
+            m.printIntent = c.intentId;
+            return c.intentId;
+        }
+        case 'print_observation': {
+            const { r, m, b } = rec(s, c.receiptId);
+            (0, core_1.check)(b.custodian === a.id && r.issuer === a.id && m.printIntent === c.intentId && !!m.printIntent && !m.printOutcome, 'PRINT_OBSERVATION_DENIED');
+            (0, core_1.check)(c.outcome === 'confirmed' || c.outcome === 'uncertain', 'PRINT_OUTCOME_INVALID');
+            (0, core_1.check)(typeof c.originalDelivered === 'boolean' && typeof c.duplicateRetained === 'boolean', 'PRINT_OUTCOME_INVALID');
+            if (c.outcome === 'confirmed')
+                (0, core_1.check)(c.originalDelivered && c.duplicateRetained, 'PRINT_CUSTODY_REQUIRED');
+            m.printOutcome = c.outcome;
+            m.originalDelivered = c.originalDelivered;
+            m.duplicateRetained = c.duplicateRetained;
+            s.receipts = s.receipts.map(x => x.id === r.id ? (0, receipt_1.recordPrint)(r, c.outcome === 'confirmed' ? 'printed' : 'uncertain', a, now, c.proof) : x);
+            return r.id;
+        }
+        case 'resolve_print': {
+            const { r, m } = rec(s, c.receiptId);
+            (0, core_1.check)(!!m.printIntent && m.printIntent === c.intentId && ((m.printOutcome === 'uncertain' && r.print === 'uncertain') || (!m.printOutcome && r.print === 'pending')), 'PRINT_NOT_UNCERTAIN');
+            (0, core_1.independent)(a.id, [r.issuer]);
+            (0, core_1.text)(c.note);
+            (0, core_1.check)(c.outcome === 'confirmed' || c.outcome === 'spoiled', 'PRINT_OUTCOME_INVALID');
+            (0, core_1.check)(typeof c.originalDelivered === 'boolean' && typeof c.duplicateRetained === 'boolean', 'PRINT_OUTCOME_INVALID');
+            if (c.outcome === 'confirmed')
+                (0, core_1.check)(c.originalDelivered && c.duplicateRetained, 'PRINT_CUSTODY_REQUIRED');
+            else
+                (0, core_1.check)(!c.originalDelivered && !m.originalDelivered && c.duplicateRetained, 'SPOILED_CUSTODY_REQUIRED');
+            m.printOutcome = c.outcome;
+            m.reconciledBy = a.id;
+            m.originalDelivered = c.originalDelivered;
+            m.duplicateRetained = c.duplicateRetained;
+            s.receipts = s.receipts.map(x => x.id === r.id ? { ...x, print: c.outcome === 'confirmed' ? 'printed' : 'uncertain', printEvidence: [...(x.printEvidence ?? []), (0, core_1.copy)(c.proof)] } : x);
+            return r.id;
+        }
+        case 'count': {
+            const b = book(s, c.bookletId);
+            (0, core_1.check)(b.custodian === a.id && b.acknowledgedBy === a.id, 'STOCK_NOT_ASSIGNED');
+            (0, core_1.id)(c.countId);
+            (0, core_1.check)(!s.counts.some(x => x.id === c.countId || x.bookletId === b.id && (!x.review || x.review.decision === 'discrepancy' && !x.resolution)), 'COUNT_ALREADY_OPEN');
+            (0, core_1.check)(Array.isArray(c.observations) && c.observations.length === b.stock.length, 'COUNT_COVERAGE');
+            const seen = new Set();
+            const differences = [];
+            for (const x of c.observations) {
+                (0, core_1.check)(!seen.has(x.serial) && statuses.includes(x.status), 'COUNT_COVERAGE');
+                seen.add(x.serial);
+                const expected = stock(b, x.serial).status;
+                if (expected !== x.status)
+                    differences.push({ serial: x.serial, expected, observed: x.status });
+            }
+            s.counts.push({ id: c.countId, bookletId: b.id, recordedBy: a.id, observations: (0, core_1.copy)(c.observations), differences });
+            return c.countId;
+        }
+        case 'review_count': {
+            const q = count(s, c.countId);
+            (0, core_1.check)(!q.review, 'COUNT_ALREADY_REVIEWED');
+            (0, core_1.independent)(a.id, [q.recordedBy]);
+            (0, core_1.text)(c.note);
+            (0, core_1.check)(c.decision === (q.differences.length ? 'discrepancy' : 'matched'), 'COUNT_DECISION_MISMATCH');
+            q.review = { actor: a.id, decision: c.decision, note: c.note };
+            return q.id;
+        }
+        case 'resolve_count': {
+            const q = count(s, c.countId), b = book(s, q.bookletId);
+            (0, core_1.check)(q.review?.decision === 'discrepancy' && !q.resolution, 'COUNT_NOT_DISPUTED');
+            (0, core_1.independent)(a.id, [q.recordedBy]);
+            (0, core_1.text)(c.note);
+            (0, core_1.check)(Array.isArray(c.observations) && c.observations.length === b.stock.length, 'COUNT_COVERAGE');
+            const seen = new Set();
+            for (const v of c.observations) {
+                (0, core_1.check)(!seen.has(v.serial) && statuses.includes(v.status), 'COUNT_COVERAGE');
+                seen.add(v.serial);
+                const x = stock(b, v.serial);
+                if (v.status !== x.status) {
+                    (0, core_1.check)((x.status === 'available' || x.status === 'reserved') && (v.status === 'missing' || v.status === 'void') && q.differences.some(d => d.serial === v.serial && d.observed === v.status), 'COUNT_CORRECTION_REQUIRES_POLICY');
+                    replaceStock(b, { ...x, status: v.status });
+                }
+            }
+            q.resolution = { actor: a.id, note: c.note, observations: (0, core_1.copy)(c.observations) };
+            return q.id;
+        }
+        default: throw new Error('UNKNOWN_COMMAND');
+    }
+}
+/** The only supported FS-02 mutation entry point. No caller-supplied capability,
+ * target, scope or result. Future adapter must atomically persist the whole plan. */
+function executeReceipt(s, c, a, now, key, expectedRevision) { const scope = scopeOf(s, c), cap = capability(c); const p = (0, replay_1.plan)({ state: s, revision: s.revision, expectedRevision, actor: a, scope, capability: cap, command: c.kind, target: target(c), now, key, payload: c, records: s.records, apply: d => ({ state: d, result: change(d, c, a, now, scope) }) }); if (p.replay)
+    return { state: p.state, result: p.result, replay: true }; p.state.revision = p.revision; p.state.records.push(p.record); p.state.events.push({ revision: p.revision, command: c.kind, target: target(c), actor: a.id, scope: (0, core_1.copy)(scope), at: now, ...('proof' in c ? { proof: (0, core_1.copy)(c.proof) } : {}), result: p.result }); return { state: p.state, result: p.result, replay: false }; }
+/** No legacy direct issuance/print APIs may be exposed by an adapter. */
+function receiptForRemittance(s, k, a, now) { const { r, m, b } = rec(s, k); (0, core_1.authorize)(a, 'remit', r.scope, now); (0, core_1.check)(m.printOutcome === 'confirmed' && m.originalDelivered === true && m.duplicateRetained === true && r.print === 'printed' && !s.counts.some(c => c.bookletId === b.id && (!c.review || c.review.decision === 'discrepancy' && !c.resolution)), 'RECEIPT_NOT_RECONCILED'); return (0, core_1.copy)(r); }
+function registerView(s, a, scope, now) { (0, core_1.check)(scope.institution === s.institution, 'SCOPE_MISMATCH'); try {
+    (0, core_1.authorize)(a, 'receipt_issue', scope, now);
+}
+catch {
+    (0, core_1.authorize)(a, 'receipt_stock', scope, now);
+} return (0, core_1.copy)({ books: s.books.filter(b => scope.parish === undefined || b.scope.parish === scope.parish).map(b => ({ id: b.id, series: b.series, first: b.first, last: b.last, custodian: b.custodian, counts: Object.fromEntries(statuses.map(k => [k, b.stock.filter(x => x.status === k).length])), hold: s.counts.some(c => c.bookletId === b.id && (!c.review || c.review.decision === 'discrepancy' && !c.resolution)) })), receipts: s.receipts.filter(r => scope.parish === undefined || r.scope.parish === scope.parish).map(r => { const m = s.issueMeta.find(x => x.receiptId === r.id); return { id: r.id, series: r.series, serial: r.serial, date: r.date, payer: r.payer, amount: r.amount, particulars: m.ministryName, status: m.printOutcome ?? 'pending', duplicateRetained: m.duplicateRetained ?? false }; }) }); }
+
+},
+"./receipt":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.reserve = reserve;
+exports.issue = issue;
+exports.recordPrint = recordPrint;
+const core_1 = require("./core");
+function stockAccess(s, a, now) { (0, core_1.authorize)(a, 'receipt_issue', s.scope, now); (0, core_1.id)(s.series); (0, core_1.check)(/^\d{1,30}$/.test(s.serial), 'SERIAL_INVALID'); (0, core_1.check)(s.acknowledged === true && s.custodian === a.id, 'STOCK_NOT_ASSIGNED'); }
+function reserve(s, c, a, now) { stockAccess(s, a, now); (0, core_1.sameScope)(s.scope, c.scope); (0, core_1.check)(s.status === 'available' && s.collectionId === undefined && (c.channel === 'otc' || c.channel === 'bank'), 'STOCK_UNAVAILABLE'); return { ...(0, core_1.copy)(s), status: 'reserved', collectionId: c.id }; }
+function issue(input) {
+    const { stock: s, collection: c, actor: a } = input;
+    stockAccess(s, a, input.now);
+    (0, core_1.sameScope)(s.scope, c.scope);
+    (0, core_1.check)(s.status === 'reserved' && s.collectionId === c.id && (c.channel === 'otc' || c.channel === 'bank'), 'STOCK_NOT_RESERVED');
+    (0, core_1.check)(!input.existing.some(r => r.scope.institution === s.scope.institution && ((r.series === s.series && r.serial === s.serial) || r.collectionId === c.id)), 'RECEIPT_DUPLICATE');
+    (0, core_1.positive)(c.amount);
+    (0, core_1.date)(input.date);
+    (0, core_1.text)(input.payer);
+    (0, core_1.id)(input.calibrationVersion);
+    (0, core_1.check)(input.lines.length > 0, 'RECEIPT_LINES_REQUIRED');
+    for (const l of input.lines) {
+        (0, core_1.text)(l.description);
+        (0, core_1.positive)((0, core_1.multiply)(l.quantity, l.rate));
+    }
+    (0, core_1.check)((0, core_1.sum)(input.lines.map(l => (0, core_1.multiply)(l.quantity, l.rate))) === c.amount, 'RECEIPT_TOTAL_MISMATCH');
+    const receipt = { id: `${s.series}:${s.serial}`, series: s.series, serial: s.serial, scope: (0, core_1.copy)(s.scope), collectionId: c.id, issuer: a.id, date: input.date, amount: c.amount, payer: input.payer, lines: (0, core_1.copy)(input.lines), calibrationVersion: input.calibrationVersion, duplicateCustody: 'cowl', print: 'pending' };
+    return { stock: { ...(0, core_1.copy)(s), status: 'issued' }, receipt };
+}
+/** Never returns stock to available after an uncertain print. Reprint/void authority deferred. */
+function recordPrint(r, outcome, actor, now, proof) { (0, core_1.authorize)(actor, 'receipt_issue', r.scope, now); (0, core_1.check)(actor.id === r.issuer, 'PRINT_ACTOR_DENIED'); (0, core_1.evidence)(proof, r.scope); (0, core_1.check)(!(r.printEvidence ?? []).some(e => e.id === proof.id || e.sha256 === proof.sha256), 'PRINT_EVIDENCE_DUPLICATE'); (0, core_1.check)(r.print === 'pending' || r.print === 'uncertain', 'PRINT_ALREADY_RECORDED'); (0, core_1.check)(outcome === 'printed' || outcome === 'uncertain', 'PRINT_OUTCOME_INVALID'); return { ...(0, core_1.copy)(r), print: outcome, printEvidence: [...(0, core_1.copy)(r.printEvidence ?? []), (0, core_1.copy)(proof)] }; }
+
+},
+"./remittance":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.prepare = prepare;
+exports.submit = submit;
+exports.handover = handover;
+exports.recordExternal = recordExternal;
+exports.verifyExternal = verifyExternal;
+exports.portalDecision = portalDecision;
+exports.reconciliation = reconciliation;
+const core_1 = require("./core");
+const journal_1 = require("./journal");
+function prepare(input) {
+    (0, core_1.authorize)(input.actor, 'remit', input.scope, input.now);
+    (0, core_1.id)(input.id);
+    (0, core_1.check)(input.items.length > 0, 'EMPTY_REMITTANCE');
+    const ids = new Set();
+    const receiptIds = new Set();
+    for (const i of input.items) {
+        (0, core_1.sameScope)(input.scope, i.collection.scope);
+        (0, core_1.sameScope)(input.scope, i.receipt.scope);
+        (0, core_1.check)(i.collection.channel !== 'direct_curia' && i.receipt.collectionId === i.collection.id && i.receipt.amount === i.collection.amount && i.receipt.duplicateCustody === 'cowl', 'REMITTANCE_INELIGIBLE');
+        (0, core_1.positive)(i.amount);
+        (0, core_1.positive)(i.collection.amount);
+        (0, core_1.check)(i.amount === i.collection.amount, 'PARTIAL_REMITTANCE_DISABLED');
+        (0, core_1.check)(i.receipt.print === 'printed' && !!i.receipt.printEvidence?.length, 'RECEIPT_PRINT_UNCONFIRMED');
+        for (const e of i.receipt.printEvidence)
+            (0, core_1.evidence)(e, input.scope);
+        (0, core_1.check)(!receiptIds.has(i.receipt.id), 'REPEATED_RECEIPT');
+        receiptIds.add(i.receipt.id);
+        (0, core_1.check)(i.collection.channel === 'otc' || i.collection.channel === 'bank', 'REMITTANCE_INELIGIBLE');
+        (0, core_1.check)(!ids.has(i.collection.id), 'REPEATED_COLLECTION');
+        ids.add(i.collection.id);
+        (0, core_1.check)((0, core_1.sum)(input.alreadyAllocated.filter(x => x.collectionId === i.collection.id).map(x => x.amount)) + i.amount <= i.collection.amount, 'ALREADY_REMITTED');
+    }
+    return { id: input.id, scope: (0, core_1.copy)(input.scope), items: (0, core_1.copy)(input.items), total: (0, core_1.sum)(input.items.map(i => i.amount)), preparer: input.actor.id, stage: 'prepared', handedOver: 0n, acknowledged: 0n, validated: 0n, decisions: [], discrepancies: [] };
+}
+function submit(r, a, now, packet) { (0, core_1.authorize)(a, 'remit', r.scope, now); (0, core_1.check)(r.stage === 'prepared', 'INVALID_TRANSITION'); (0, core_1.evidence)(packet, r.scope); return { ...(0, core_1.copy)(r), stage: 'submitted', submittedBy: a.id, packetEvidence: (0, core_1.copy)(packet) }; }
+/** One full batch handover; partial acknowledgment supported; split handovers use separate batches. */
+function handover(r, a, now, proof, reference, d) {
+    (0, core_1.authorize)(a, 'remit', r.scope, now);
+    (0, core_1.check)(r.stage === 'submitted', 'INVALID_TRANSITION');
+    (0, core_1.evidence)(proof, r.scope);
+    (0, core_1.check)(r.packetEvidence && proof.id !== r.packetEvidence.id && proof.sha256 !== r.packetEvidence.sha256, 'HANDOVER_EVIDENCE_REQUIRED');
+    (0, core_1.id)(reference);
+    (0, core_1.date)(d);
+    const entries = [];
+    for (const [channel, account] of [['otc', '1100'], ['bank', '1110']]) {
+        let amount = (0, core_1.sum)(r.items.filter(i => i.collection.channel === channel).map(i => i.amount));
+        if (amount > 0n)
+            entries.push((0, journal_1.transfer)({ id: `j-${r.id}-${channel}`, event: `handover-${r.id}-${channel}`, scope: r.scope, date: d }, '1200', account, amount));
+    }
+    return { remittance: { ...(0, core_1.copy)(r), stage: 'handed_over', handedOver: r.total, handoverReference: reference, handoverBy: a.id, handoverEvidence: (0, core_1.copy)(proof) }, entries };
+}
+function decisionCheck(d, r) {
+    (0, core_1.id)(d.reference);
+    (0, core_1.check)(d.remittanceId === r.id, 'DECISION_TARGET_MISMATCH');
+    (0, core_1.id)(d.issuer);
+    (0, core_1.id)(d.channel);
+    (0, core_1.evidence)(d.document, r.scope);
+    (0, core_1.cents)(d.amount);
+    (0, core_1.check)(['acknowledge', 'validate', 'dispute', 'resolve'].includes(d.kind), 'DECISION_KIND');
+    if (d.kind === 'dispute' || d.kind === 'resolve')
+        (0, core_1.id)(d.caseId);
+    else
+        (0, core_1.check)(d.caseId === undefined, 'CASE_NOT_APPLICABLE');
+}
+function parties(r) { return [r.preparer, ...(r.submittedBy ? [r.submittedBy] : []), ...(r.handoverBy ? [r.handoverBy] : []), ...r.items.flatMap(i => [i.collection.maker, i.collection.verifier, i.receipt.issuer])]; }
+function recordExternal(r, a, now, d) { (0, core_1.authorize)(a, 'record_external', r.scope, now); decisionCheck(d, r); return { decision: (0, core_1.copy)(d), recorder: a.id }; }
+function applyDecision(r, p, d, otherReferences) {
+    const q = p.decision;
+    decisionCheck(q, r);
+    (0, core_1.date)(d);
+    (0, core_1.check)(r.stage === 'handed_over', 'NO_HANDOVER');
+    (0, core_1.check)(!r.decisions.some(x => x.decision.reference === q.reference), 'DECISION_DUPLICATE');
+    (0, core_1.check)(!otherReferences.includes(q.reference), 'DECISION_DUPLICATE');
+    (0, core_1.check)(![r.packetEvidence, r.handoverEvidence, ...r.decisions.map(x => x.decision.document)].some(x => x && (x.id === q.document.id || x.sha256 === q.document.sha256)), 'DECISION_EVIDENCE_DUPLICATE');
+    let next = (0, core_1.copy)(r);
+    let entry = null;
+    switch (q.kind) {
+        case 'acknowledge':
+            (0, core_1.positive)(q.amount);
+            (0, core_1.check)(next.acknowledged + q.amount <= next.handedOver, 'ACK_EXCEEDS_HANDOVER');
+            next.acknowledged += q.amount;
+            entry = (0, journal_1.transfer)({ id: `j-${r.id}-${r.decisions.length + 1}`, event: `ack-${r.id}-${r.decisions.length + 1}`, scope: r.scope, date: d }, '2100', '1200', q.amount);
+            break;
+        case 'validate':
+            (0, core_1.positive)(q.amount);
+            (0, core_1.check)(Array.isArray(q.inspectedReceiptIds) && q.inspectedReceiptIds.length > 0 && new Set(q.inspectedReceiptIds).size === q.inspectedReceiptIds.length && q.inspectedReceiptIds.every(id => r.items.some(i => i.receipt.id === id)), 'INSPECTION_EVIDENCE_REQUIRED');
+            (0, core_1.check)(next.validated + q.amount <= next.acknowledged, 'VALIDATION_EXCEEDS_ACK');
+            (0, core_1.check)(!next.discrepancies.some(x => x.open), 'DISCREPANCY_OPEN');
+            const previouslyValidated = new Set(r.decisions.filter(x => x.decision.kind === 'validate').flatMap(x => x.decision.inspectedReceiptIds ?? []));
+            (0, core_1.check)(!q.inspectedReceiptIds.some(id => previouslyValidated.has(id)), 'RECEIPT_ALREADY_VALIDATED');
+            (0, core_1.check)((0, core_1.sum)(r.items.filter(i => q.inspectedReceiptIds.includes(i.receipt.id)).map(i => i.amount)) === q.amount, 'VALIDATION_RECEIPT_AMOUNT_MISMATCH');
+            next.validated += q.amount;
+            break;
+        case 'dispute':
+            (0, core_1.check)(q.amount <= r.total, 'DISCREPANCY_AMOUNT_INVALID');
+            (0, core_1.check)(!next.discrepancies.some(x => x.id === q.caseId), 'CASE_DUPLICATE');
+            next.discrepancies = [...next.discrepancies, { id: q.caseId, amount: q.amount, open: true, reference: q.reference }];
+            break;
+        case 'resolve': {
+            const x = next.discrepancies.find(x => x.id === q.caseId);
+            (0, core_1.check)(x?.open, 'CASE_NOT_OPEN');
+            (0, core_1.check)(q.amount === x.amount, 'CASE_AMOUNT_MISMATCH');
+            next.discrepancies = next.discrepancies.map(y => y.id === x.id ? { ...y, open: false } : y);
+            break;
+        }
+    }
+    next.decisions = [...next.decisions, (0, core_1.copy)(p)];
+    return { remittance: next, entry };
+}
+/** Caller must obtain actual approved-channel verification from future trusted adapter. No Curia impersonation. */
+function verifyExternal(r, draft, a, now, postingDate, otherReferences = []) { (0, core_1.authorize)(a, 'review_external', r.scope, now); (0, core_1.id)(draft.recorder); (0, core_1.independent)(a.id, [...parties(r), draft.recorder]); return applyDecision(r, { decision: draft.decision, mode: 'external', recorder: draft.recorder, reviewer: a.id }, postingDate, otherReferences); }
+function portalDecision(r, a, now, decision, postingDate, otherReferences = []) { (0, core_1.authorize)(a, 'curia_treasury', r.scope, now); (0, core_1.independent)(a.id, parties(r)); return applyDecision(r, { decision, mode: 'portal', reviewer: a.id }, postingDate, otherReferences); }
+function reconciliation(r) { return { declared: r.total, inTransit: r.handedOver - r.acknowledged, acknowledged: r.acknowledged, validated: r.validated, openDiscrepancies: r.discrepancies.filter(x => x.open).length, fullyValidated: r.stage === 'handed_over' && r.validated === r.total && r.acknowledged === r.total && !r.discrepancies.some(x => x.open) }; }
+
+},
+"./replay":function(module,exports,require){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.plan = plan;
+const core_1 = require("./core");
+/** Single-process planning helper, not persistent idempotency or concurrency control. */
+function plan(input) {
+    (0, core_1.authorize)(input.actor, input.capability, input.scope, input.now);
+    (0, core_1.id)(input.key);
+    (0, core_1.id)(input.command);
+    (0, core_1.id)(input.target);
+    (0, core_1.check)(Number.isSafeInteger(input.revision) && input.revision >= 0 && input.revision < Number.MAX_SAFE_INTEGER, 'STALE_REVISION');
+    const payload = (0, core_1.canonical)(input.payload);
+    const old = input.records.find(x => x.actor === input.actor.id && x.scope.institution === input.scope.institution && x.scope.parish === input.scope.parish && x.key === input.key);
+    if (old) {
+        (0, core_1.check)(old.payload === payload && old.capability === input.capability && old.command === input.command && old.target === input.target, 'IDEMPOTENCY_CONFLICT');
+        (0, core_1.check)(Number.isSafeInteger(old.revision) && old.revision > 0 && old.revision <= input.revision, 'STALE_REVISION');
+        return { state: (0, core_1.copy)(input.state), revision: input.revision, result: (0, core_1.copy)(old.result), record: (0, core_1.copy)(old), replay: true };
+    }
+    (0, core_1.check)(Number.isSafeInteger(input.revision) && input.revision >= 0 && input.revision < Number.MAX_SAFE_INTEGER && input.expectedRevision === input.revision, 'STALE_REVISION');
+    const result = input.apply((0, core_1.copy)(input.state));
+    const record = { actor: input.actor.id, scope: (0, core_1.copy)(input.scope), key: input.key, capability: input.capability, command: input.command, target: input.target, payload, revision: input.revision + 1, result: (0, core_1.copy)(result.result) };
+    return { ...result, revision: record.revision, record, replay: false };
+}
+
+},
+"./fixtures":function(module,exports,require){
+const f = require('./index');
+const day='2026-12-03', now=Date.parse('2026-12-03T03:00:00Z'), institution='fixture-diocese', scope={institution,parish:'parish-a'}, scopeB={institution,parish:'parish-b'}, root={institution};
+const actor=(id,cap,s=root)=>({id,verified:true,anonymous:false,grants:[{capability:cap,institution:s.institution,...(s.parish?{parish:s.parish}:{}),startsAt:0,expiresAt:null,revokedAt:null}]});
+const ev=(id,s=scope)=>({id,sha256:syntheticHash(id),source:'SYNTHETIC NOT ACTUAL EVIDENCE',date:day,scope:s,screened:true});
+const issuer=actor('issuer','receipt_issue'), curator=actor('curator','receipt_stock'), reviewer=actor('reviewer','receipt_stock'), remitter=actor('remitter','remit');
+function fact(id='1',s=scope,channel='otc',amount=500000n){const obligation=f.obligation({id:'obl-'+id,scope:s,sourceRevision:'r1',feeVersion:'fee1',quantity:100,rate:5000n});const claim={id:'claim-'+id,scope:s,obligationId:obligation.id,amount,channel,maker:'cashier',evidence:ev('claim-'+id,s)};const collection=f.postCollection({claim,obligation,proof:{reference:'funds-'+id,amount,channel,evidence:ev('funds-'+id,s),...(channel==='otc'?{}:{accountAuthority:'synthetic-account'})},actor:actor('verifier','verify_collection',s),now,date:day,existing:[],allocatedToObligation:0n}).collection;return {collection,obligation,parishName:'Fixture Parish '+s.parish,ministryId:'music',ministryName:'Ministry of Liturgical Music',serviceYear:2026,postedDate:day};}
+function init(facts=[fact(),fact('2'),fact('3',scopeB)]){return f.initialReceiptState(institution,facts,[{id:'issuer',name:'Fixture Issuer'},{id:'issuer2',name:'Second Fixture Issuer'}]);}
+const step=(s,c,a,key='key-'+(s.revision+1),revision=s.revision)=>f.executeReceipt(s,c,a,now,key,revision).state;
+const reg=(p={})=>({kind:'register',bookletId:'book1',scope,series:'SER',first:'000104',last:'000108',proof:ev('book'),...p});
+function assigned(){let s=step(init(),reg(),curator);s=step(s,{kind:'assign',bookletId:'book1',custodian:'issuer',proof:ev('assign')},curator);return step(s,{kind:'acknowledge',bookletId:'book1',proof:ev('ack')},issuer);}
+const draft=(p={})=>({kind:'draft_calibration',version:'cal1',device:'LX310-fixture',layout:f.provisionalLayout(),...p});
+const approve=(s,p={})=>({kind:'approve_calibration',version:'cal1',fingerprint:s.calibrations[0].fingerprint,device:'LX310-fixture',proof:ev('cal-proof',root),detachedStock:true,originalLegible:true,duplicateLegible:true,actualScale:true,...p});
+function calibrated(s=assigned()){s=step(s,draft(),issuer);return step(s,approve(s),curator);}
+const res=(p={})=>({kind:'reserve',bookletId:'book1',serial:'000104',collectionId:'col-claim-1',...p});
+const issue=(p={})=>({kind:'issue',bookletId:'book1',serial:'000104',collectionId:'col-claim-1',receiptDate:day,version:'cal1',note:'Fixture only',...p});
+function reserved(s=calibrated()){return step(s,res(),issuer);}
+function issued(){return step(reserved(),issue(),issuer);}
+const intent=(p={})=>({kind:'print_intent',receiptId:'SER:000104',intentId:'attempt1',device:'LX310-fixture',...p});
+const obs=(p={})=>({kind:'print_observation',receiptId:'SER:000104',intentId:'attempt1',outcome:'confirmed',originalDelivered:true,duplicateRetained:true,proof:ev('observed'),...p});
+const resolution=(p={})=>({kind:'resolve_print',receiptId:'SER:000104',intentId:'attempt1',outcome:'confirmed',originalDelivered:true,duplicateRetained:true,note:'Fixture inspection',proof:ev('resolve'),...p});
+function uncertain(){return step(step(issued(),intent(),issuer),obs({outcome:'uncertain',originalDelivered:false,duplicateRetained:false}),issuer);}
+function counted(s,alter){const observations=s.books[0].stock.map(x=>({serial:x.serial,status:x.status})); if(alter)alter(observations);return step(s,{kind:'count',bookletId:'book1',countId:'count1',observations,proof:ev('count')},issuer);}
+const review=(p={})=>({kind:'review_count',countId:'count1',decision:'matched',note:'Fixture review',proof:ev('count-review'),...p});
+module.exports={f,day,now,institution,scope,scopeB,root,actor,ev,issuer,curator,reviewer,remitter,fact,init,step,reg,assigned,draft,approve,calibrated,res,issue,reserved,issued,intent,obs,resolution,uncertain,counted,review};
+
+}};const cache={};function require(k){if(cache[k])return cache[k].exports;const module={exports:{}};cache[k]=module;modules[k](module,module.exports,require);return module.exports;}
+
+const x=require('./fixtures'), {f,scope,root,now,issuer,curator,reviewer,ev,init,step,reg,draft,approve,res,issue,intent,obs,resolution,review}=x;
+let state=init(),unlocked=false,layout=f.provisionalLayout();const $=id=>document.getElementById(id);
+function status(s){$('status').textContent=s;}
+function run(c,a){try{state=step(state,c,a);status('Synthetic transition recorded: '+c.kind+' · '+a.id);render();return true;}catch(e){status('Blocked: '+(e.code||e.message));return false;}}
+function action(container,label,handler,disabled=false){let b=document.createElement('button');b.textContent=label;b.type='button';b.disabled=disabled;b.addEventListener('click',handler);$(container).append(b);return b;}
+function table(id,rows,empty){let el=$(id);el.replaceChildren();if(!rows.length)rows=[[empty]];for(const row of rows){const tr=document.createElement('tr');for(const val of row){const td=document.createElement('td');td.textContent=String(val);tr.append(td);}el.append(tr);}}
+function resetDraft(){unlocked=false;layout=f.provisionalLayout();$('unlock').value='';$('dx').value=0;$('dy').value=0;drawFields();}
+function drawFields(){for(let k of ['dx','dy'])$(k).disabled=!unlocked;$('fields').replaceChildren();for(const field of layout.fields){const tr=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=field.id;tr.append(th);for(const k of ['x','y','width','height']){let td=document.createElement('td'),input=document.createElement('input');input.type='number';input.step='.01';input.value=field[k]/100;input.disabled=!unlocked;input.setAttribute('aria-label',field.id+' '+k+' mm');input.addEventListener('input',()=>{field[k]=input.value===''?NaN:Math.round(Number(input.value)*100);});td.append(input);tr.append(td);}$('fields').append(tr);}}
+function render(){const b=state.books[0],r=state.receipts[0],m=state.issueMeta[0],v=state.calibrations[0],q=state.counts[0];$('rev').textContent='Local revision '+state.revision;for(const id of ['stock-actions','issue-actions','print-actions','cal-actions'])$(id).replaceChildren();
+ if(!b)action('stock-actions','Register fixture booklet (Curia)',()=>run(reg(),curator));else if(!b.custodian)action('stock-actions','Assign to COWL issuer',()=>run({kind:'assign',bookletId:'book1',custodian:'issuer',proof:ev('assign')},curator));else if(!b.acknowledgedBy)action('stock-actions','Acknowledge physical stock (fixture)',()=>run({kind:'acknowledge',bookletId:'book1',proof:ev('ack')},issuer));else if(!q)action('stock-actions','Record count with missing unused serial',()=>run({kind:'count',bookletId:'book1',countId:'count1',observations:b.stock.map((x,i)=>({serial:x.serial,status:i===1&&x.status==='available'?'missing':x.status})),proof:ev('count')},issuer));else if(!q.review)action('stock-actions','Independent count review',()=>run(review({decision:q.differences.length?'discrepancy':'matched'}),reviewer));else if(q.review.decision==='discrepancy'&&!q.resolution)action('stock-actions','Confirm missing stock and resolve count',()=>run({kind:'resolve_count',countId:'count1',observations:q.observations,note:'Fixture independent recount',proof:ev('resolve-count')},reviewer));
+ if(b?.acknowledgedBy&&v?.status==='approved'&&!r){let stock=b.stock[0];if(stock.status==='available')action('issue-actions','Reserve fixture serial',()=>run(res(),issuer));if(stock.status==='reserved')action('issue-actions','Issue synthetic receipt',()=>run(issue(),issuer));}else if(!r){let p=document.createElement('p');p.textContent='Complete booklet custody and calibration first.';$('issue-actions').append(p);}
+ if(r&&!m.printIntent)action('print-actions','Record simulated print intent',()=>run(intent(),issuer));else if(m?.printIntent&&!m.printOutcome){action('print-actions','Simulate observed original + duplicate',()=>run(obs(),issuer));action('print-actions','Simulate uncertain print',()=>run(obs({outcome:'uncertain',originalDelivered:false,duplicateRetained:false}),issuer));}else if(m?.printOutcome==='uncertain'){action('print-actions','Independent inspection: confirmed',()=>run(resolution(),reviewer));action('print-actions','Independent inspection: spoiled',()=>run(resolution({outcome:'spoiled',originalDelivered:false,duplicateRetained:true}),reviewer));}
+ $('print-status').textContent=r?'Receipt '+r.serial+' · '+(m.printOutcome||'pending')+' · '+(m.duplicateRetained?'duplicate retained (fixture)':'duplicate not confirmed'):'No receipt issued.';
+ $('paper').replaceChildren();const fields=m?.overlay||[];for(const item of fields.filter(i=>i.value)){const el=document.createElement('div');el.className='field';el.style.left=(item.x/f.PAPER.width*100)+'%';el.style.top=(item.y/f.PAPER.height*100)+'%';el.style.width=(item.width/f.PAPER.width*100)+'%';el.style.height=(item.height/f.PAPER.height*100)+'%';el.textContent=item.value;$('paper').append(el);}
+ table('stock',state.books.flatMap(b=>b.stock.map(s=>[s.series,s.serial,s.custodian,s.status])),'No stock registered');table('receipts',state.receipts.map((r,i)=>[r.serial,r.payer,state.issueMeta[i].ministryName,'PHP '+f.formatPeso(r.amount),state.issueMeta[i].printOutcome||'pending']),'No receipt issued');table('events',state.events.map(e=>[e.revision,e.command,e.actor]),'No events');
+ if(!v)action('cal-actions','Save synthetic calibration draft',()=>{layout.dx=$('dx').value===''?NaN:Math.round(Number($('dx').value)*100);layout.dy=$('dy').value===''?NaN:Math.round(Number($('dy').value)*100);if(run(draft({layout}),issuer))resetDraft();},!unlocked);else if(v.status==='draft')action('cal-actions','Simulate independent calibration approval',()=>run(approve(state),curator));$('cal-state').textContent=v?'Calibration '+v.id+' · '+v.status+' (fixture only)':'No calibration saved. Provisional geometry only.';
+}
+function activate(id){for(const name of ['issue','register','calibration']){const active=name===id;$('tab-'+name).setAttribute('aria-selected',String(active));$('tab-'+name).tabIndex=active?0:-1;$(name).hidden=!active;}if(id!=='calibration'&&unlocked){resetDraft();render();}}
+for(const [i,name] of ['issue','register','calibration'].entries()){const b=$('tab-'+name);b.addEventListener('click',()=>activate(name));b.addEventListener('keydown',e=>{let idx=e.key==='ArrowRight'?(i+1)%3:e.key==='ArrowLeft'?(i+2)%3:e.key==='Home'?0:e.key==='End'?2:null;if(idx!==null){e.preventDefault();let n=['issue','register','calibration'][idx];activate(n);$('tab-'+n).focus();}});}
+$('unlock-btn').addEventListener('click',()=>{if($('unlock').value!=='CALIBRATE'){status('Type CALIBRATE exactly.');return;}unlocked=true;drawFields();render();status('Temporary calibration draft unlocked.');});$('discard').addEventListener('click',()=>{resetDraft();render();status('Draft discarded and locked.');});$('reset').addEventListener('click',()=>{state=init();resetDraft();activate('issue');render();status('Review reset.');});drawFields();render();
+// Offline smoke hook exercises actual visible controls when explicitly requested by the QA harness.
+if(new URLSearchParams(location.search).has('selftest')){try{const clickText=(id,t)=>{const b=Array.from($(id).querySelectorAll('button')).find(b=>b.textContent===t);if(!b||b.disabled)throw Error('Missing control: '+t);b.click();};$('tab-register').click();clickText('stock-actions','Register fixture booklet (Curia)');clickText('stock-actions','Assign to COWL issuer');clickText('stock-actions','Acknowledge physical stock (fixture)');$('tab-calibration').click();$('unlock').value='CALIBRATE';$('unlock-btn').click();clickText('cal-actions','Save synthetic calibration draft');clickText('cal-actions','Simulate independent calibration approval');$('tab-issue').click();clickText('issue-actions','Reserve fixture serial');clickText('issue-actions','Issue synthetic receipt');clickText('print-actions','Record simulated print intent');clickText('print-actions','Simulate uncertain print');clickText('print-actions','Independent inspection: confirmed');$('tab-register').click();clickText('stock-actions','Record count with missing unused serial');clickText('stock-actions','Independent count review');clickText('stock-actions','Confirm missing stock and resolve count');if(state.revision!==13||state.receipts[0].print!=='printed'||state.books[0].stock[1].status!=='missing')throw Error('Wrong final state '+state.revision);document.body.dataset.qa='PASS';}catch(e){document.body.dataset.qa='FAIL';status(e.message);}}
+</script></body></html>

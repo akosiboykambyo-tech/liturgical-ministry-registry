@@ -1,0 +1,421 @@
+TAP version 13
+# (node:7670) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: empty unified report, no invented official balance
+ok 1 - empty unified report, no invented official balance
+  ---
+  duration_ms: 46.328867
+  type: 'test'
+  ...
+# Subtest: unposted obligation outstanding, claim no journal
+ok 2 - unposted obligation outstanding, claim no journal
+  ---
+  duration_ms: 34.814759
+  type: 'test'
+  ...
+# Subtest: posted collection reconciles exact control accounts
+ok 3 - posted collection reconciles exact control accounts
+  ---
+  duration_ms: 38.639044
+  type: 'test'
+  ...
+# Subtest: receipt issue and print are not extra journal transactions
+ok 4 - receipt issue and print are not extra journal transactions
+  ---
+  duration_ms: 54.390824
+  type: 'test'
+  ...
+# Subtest: unconfirmed print appears in exception count
+ok 5 - unconfirmed print appears in exception count
+  ---
+  duration_ms: 48.266232
+  type: 'test'
+  ...
+# Subtest: partial remittance reports custody, acknowledgment, validation separately
+ok 6 - partial remittance reports custody, acknowledgment, validation separately
+  ---
+  duration_ms: 65.302412
+  type: 'test'
+  ...
+# Subtest: pending external document remains pending, no journal
+ok 7 - pending external document remains pending, no journal
+  ---
+  duration_ms: 57.232046
+  type: 'test'
+  ...
+# Subtest: combined settled expenditure and remittance exact independent reconciliation
+ok 8 - combined settled expenditure and remittance exact independent reconciliation
+  ---
+  duration_ms: 116.626092
+  type: 'test'
+  ...
+# Subtest: outstanding actual release visible, no collection netting
+ok 9 - outstanding actual release visible, no collection netting
+  ---
+  duration_ms: 39.295276
+  type: 'test'
+  ...
+# Subtest: date range opening balance separate from movements and current operations
+ok 10 - date range opening balance separate from movements and current operations
+  ---
+  duration_ms: 25.872002
+  type: 'test'
+  ...
+# Subtest: unified report denies viewer
+ok 11 - unified report denies viewer
+  ---
+  duration_ms: 26.109934
+  type: 'test'
+  ...
+# Subtest: unified report denies cashier
+ok 12 - unified report denies cashier
+  ---
+  duration_ms: 23.767674
+  type: 'test'
+  ...
+# Subtest: unified report denies verifier
+ok 13 - unified report denies verifier
+  ---
+  duration_ms: 19.356671
+  type: 'test'
+  ...
+# Subtest: unified report denies issuer
+ok 14 - unified report denies issuer
+  ---
+  duration_ms: 28.074667
+  type: 'test'
+  ...
+# Subtest: unified report denies curator
+ok 15 - unified report denies curator
+  ---
+  duration_ms: 23.019982
+  type: 'test'
+  ...
+# Subtest: unified report denies treasury
+ok 16 - unified report denies treasury
+  ---
+  duration_ms: 17.718598
+  type: 'test'
+  ...
+# Subtest: unified report denies budget-maker
+ok 17 - unified report denies budget-maker
+  ---
+  duration_ms: 20.45281
+  type: 'test'
+  ...
+# Subtest: unified report denies settlement-checker
+ok 18 - unified report denies settlement-checker
+  ---
+  duration_ms: 17.408913
+  type: 'test'
+  ...
+# Subtest: unified report denies closer
+ok 19 - unified report denies closer
+  ---
+  duration_ms: 19.934911
+  type: 'test'
+  ...
+# Subtest: unified report denies partial-reporter
+ok 20 - unified report denies partial-reporter
+  ---
+  duration_ms: 22.31779
+  type: 'test'
+  ...
+# Subtest: unified report denies revoked-reporter
+ok 21 - unified report denies revoked-reporter
+  ---
+  duration_ms: 18.054034
+  type: 'test'
+  ...
+# Subtest: unified report denies expired-reporter
+ok 22 - unified report denies expired-reporter
+  ---
+  duration_ms: 21.216429
+  type: 'test'
+  ...
+# Subtest: unified report denies future-reporter
+ok 23 - unified report denies future-reporter
+  ---
+  duration_ms: 19.889389
+  type: 'test'
+  ...
+# Subtest: unified report denies reporter-b
+ok 24 - unified report denies reporter-b
+  ---
+  duration_ms: 22.290476
+  type: 'test'
+  ...
+# Subtest: unified report denies unknown
+ok 25 - unified report denies unknown
+  ---
+  duration_ms: 17.951688
+  type: 'test'
+  ...
+# Subtest: cross parish report denied, authorized other parish empty
+ok 26 - cross parish report denied, authorized other parish empty
+  ---
+  duration_ms: 30.727503
+  type: 'test'
+  ...
+# Subtest: report does not expose private evidence, grants, raw blobs or actor data
+ok 27 - report does not expose private evidence, grants, raw blobs or actor data
+  ---
+  duration_ms: 97.7631
+  type: 'test'
+  ...
+# Subtest: revoking report grant denies next report
+ok 28 - revoking report grant denies next report
+  ---
+  duration_ms: 23.482531
+  type: 'test'
+  ...
+# Subtest: reporter not implicitly a collection poster or remittance preparer
+ok 29 - reporter not implicitly a collection poster or remittance preparer
+  ---
+  duration_ms: 29.527177
+  type: 'test'
+  ...
+# Subtest: malformed or inverted report dates denied
+ok 30 - malformed or inverted report dates denied
+  ---
+  duration_ms: 19.425151
+  type: 'test'
+  ...
+# Subtest: future report range denied
+ok 31 - future report range denied
+  ---
+  duration_ms: 19.179168
+  type: 'test'
+  ...
+# Subtest: period close requires separate permission and elapsed date
+ok 32 - period close requires separate permission and elapsed date
+  ---
+  duration_ms: 27.323986
+  type: 'test'
+  ...
+# Subtest: period close records immutable seal, survives reopening
+ok 33 - period close records immutable seal, survives reopening
+  ---
+  duration_ms: 31.392922
+  type: 'test'
+  ...
+# Subtest: period close only moves forward
+ok 34 - period close only moves forward
+  ---
+  duration_ms: 21.443376
+  type: 'test'
+  ...
+# Subtest: direct normalized insert cannot backdate a sealed period
+ok 35 - direct normalized insert cannot backdate a sealed period
+  ---
+  duration_ms: 25.778857
+  type: 'test'
+  ...
+# Subtest: period close fails on corruption and leaves no close record
+ok 36 - period close fails on corruption and leaves no close record
+  ---
+  duration_ms: 27.843607
+  type: 'test'
+  ...
+# Subtest: balanced but wrong normalized account rejected
+ok 37 - balanced but wrong normalized account rejected
+  ---
+  duration_ms: 32.480699
+  type: 'test'
+  ...
+# Subtest: coherent balanced tamper of both blob and normalized journal still rejected by source event
+ok 38 - coherent balanced tamper of both blob and normalized journal still rejected by source event
+  ---
+  duration_ms: 27.900858
+  type: 'test'
+  ...
+# Subtest: extra balanced journal event denied even if net is zero
+ok 39 - extra balanced journal event denied even if net is zero
+  ---
+  duration_ms: 28.66393
+  type: 'test'
+  ...
+# Subtest: receipt inspection normalization tamper denied
+ok 40 - receipt inspection normalization tamper denied
+  ---
+  duration_ms: 74.291101
+  type: 'test'
+  ...
+# Subtest: remittance packet tamper detected
+ok 41 - remittance packet tamper detected
+  ---
+  duration_ms: 72.061017
+  type: 'test'
+  ...
+# Subtest: allocation tamper detected
+ok 42 - allocation tamper detected
+  ---
+  duration_ms: 38.320457
+  type: 'test'
+  ...
+# Subtest: expenditure normalized item tamper detected
+ok 43 - expenditure normalized item tamper detected
+  ---
+  duration_ms: 55.361204
+  type: 'test'
+  ...
+# Subtest: missing audit record denies report
+ok 44 - missing audit record denies report
+  ---
+  duration_ms: 29.477893
+  type: 'test'
+  ...
+# Subtest: changed audit actor denies report
+ok 45 - changed audit actor denies report
+  ---
+  duration_ms: 30.053954
+  type: 'test'
+  ...
+# Subtest: period seal tamper denied
+ok 46 - period seal tamper denied
+  ---
+  duration_ms: 40.049839
+  type: 'test'
+  ...
+# Subtest: encrypted online backup restores full logical state and reports after fresh open
+ok 47 - encrypted online backup restores full logical state and reports after fresh open
+  ---
+  duration_ms: 258.374804
+  type: 'test'
+  ...
+# Subtest: wrong key fails authenticated decryption and creates no output
+ok 48 - wrong key fails authenticated decryption and creates no output
+  ---
+  duration_ms: 142.782185
+  type: 'test'
+  ...
+# Subtest: ciphertext tamper fails authentication and creates no output
+ok 49 - ciphertext tamper fails authentication and creates no output
+  ---
+  duration_ms: 153.650402
+  type: 'test'
+  ...
+# Subtest: truncated backup rejected
+ok 50 - truncated backup rejected
+  ---
+  duration_ms: 130.947085
+  type: 'test'
+  ...
+# Subtest: backup destination never overwritten
+ok 51 - backup destination never overwritten
+  ---
+  duration_ms: 151.627755
+  type: 'test'
+  ...
+# Subtest: restore never overwrites existing database
+ok 52 - restore never overwrites existing database
+  ---
+  duration_ms: 149.500513
+  type: 'test'
+  ...
+# Subtest: wrong key size rejected
+ok 53 - wrong key size rejected
+  ---
+  duration_ms: 19.283963
+  type: 'test'
+  ...
+# Subtest: corrupted database fails backup reconciliation before encryption output
+ok 54 - corrupted database fails backup reconciliation before encryption output
+  ---
+  duration_ms: 41.812561
+  type: 'test'
+  ...
+# Subtest: separate backups of same database use fresh nonces
+ok 55 - separate backups of same database use fresh nonces
+  ---
+  duration_ms: 50.511275
+  type: 'test'
+  ...
+# Subtest: read-only report grant cannot approve budget, review external decision or operate stock
+not ok 56 - read-only report grant cannot approve budget, review external decision or operate stock
+  ---
+  duration_ms: 21.95746
+  type: 'test'
+  location: '/mnt/data/lmr-fs06-review/tests/fs06.test.cjs:46:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The validation function is expected to return "true". Received false
+    
+    Caught error:
+    
+    DomainError: EVIDENCE_AUTHORITY
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    deny (/mnt/data/lmr-fs06-review/tests/fs06.test.cjs:3:30)
+    TestContext.<anonymous> (/mnt/data/lmr-fs06-review/tests/fs06.test.cjs:46:195)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a report grant alone cannot authenticate an anonymous actor
+ok 57 - a report grant alone cannot authenticate an anonymous actor
+  ---
+  duration_ms: 24.164451
+  type: 'test'
+  ...
+# Subtest: schema drift even without financial corruption blocks backup
+ok 58 - schema drift even without financial corruption blocks backup
+  ---
+  duration_ms: 41.572935
+  type: 'test'
+  ...
+# Subtest: restore refuses pre-existing WAL sidecar
+ok 59 - restore refuses pre-existing WAL sidecar
+  ---
+  duration_ms: 142.61426
+  type: 'test'
+  ...
+# Subtest: historical backup recovery restores its revision, not later source writes
+ok 60 - historical backup recovery restores its revision, not later source writes
+  ---
+  duration_ms: 60.7904
+  type: 'test'
+  ...
+# Subtest: closed day integrity detects normalized and payload posting-date tamper of handover
+ok 61 - closed day integrity detects normalized and payload posting-date tamper of handover
+  ---
+  duration_ms: 51.931513
+  type: 'test'
+  ...
+# Subtest: sealed period remains valid after posting on later day
+ok 62 - sealed period remains valid after posting on later day
+  ---
+  duration_ms: 29.250331
+  type: 'test'
+  ...
+# Subtest: period close late failure rolls back both seal and period
+ok 63 - period close late failure rolls back both seal and period
+  ---
+  duration_ms: 31.543063
+  type: 'test'
+  ...
+# Subtest: actual two-process race: duplicate closes commit at most once
+ok 64 - actual two-process race: duplicate closes commit at most once
+  ---
+  duration_ms: 115.828341
+  type: 'test'
+  ...
+# Subtest: actual two-process race: prior-day posting vs period closure yields coherent seal
+ok 65 - actual two-process race: prior-day posting vs period closure yields coherent seal
+  ---
+  duration_ms: 86.570372
+  type: 'test'
+  ...
+1..65
+# tests 65
+# suites 0
+# pass 64
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3437.868433

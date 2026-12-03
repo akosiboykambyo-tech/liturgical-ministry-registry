@@ -1,0 +1,454 @@
+TAP version 13
+# (node:5830) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: FS05 budget proposal does not create approval or cash
+ok 1 - FS05 budget proposal does not create approval or cash
+  ---
+  duration_ms: 52.486319
+  type: 'test'
+  ...
+# Subtest: approved budget independently reviewed, no journal posting
+ok 2 - approved budget independently reviewed, no journal posting
+  ---
+  duration_ms: 30.706812
+  type: 'test'
+  ...
+# Subtest: budget document pending leaves amounts unchanged
+ok 3 - budget document pending leaves amounts unchanged
+  ---
+  duration_ms: 40.474682
+  type: 'test'
+  ...
+# Subtest: reject budget decision records rejection without cash or approval
+ok 4 - reject budget decision records rejection without cash or approval
+  ---
+  duration_ms: 27.457079
+  type: 'test'
+  ...
+# Subtest: approval over proposed budget rejected atomically
+ok 5 - approval over proposed budget rejected atomically
+  ---
+  duration_ms: 27.201511
+  type: 'test'
+  ...
+# Subtest: future-year proposal allowed but not current-year spending
+ok 6 - future-year proposal allowed but not current-year spending
+  ---
+  duration_ms: 29.239323
+  type: 'test'
+  ...
+# Subtest: request and endorsement do not reserve budget or post cash
+ok 7 - request and endorsement do not reserve budget or post cash
+  ---
+  duration_ms: 30.903884
+  type: 'test'
+  ...
+# Subtest: Curia documentary request approval reserves exact budget, no cash
+ok 8 - Curia documentary request approval reserves exact budget, no cash
+  ---
+  duration_ms: 33.242754
+  type: 'test'
+  ...
+# Subtest: documented partial authorization only reserves approved amount
+ok 9 - documented partial authorization only reserves approved amount
+  ---
+  duration_ms: 35.661908
+  type: 'test'
+  ...
+# Subtest: documented decline no commitment
+ok 10 - documented decline no commitment
+  ---
+  duration_ms: 33.904885
+  type: 'test'
+  ...
+# Subtest: unapproved budget denies requisition
+ok 11 - unapproved budget denies requisition
+  ---
+  duration_ms: 32.089549
+  type: 'test'
+  ...
+# Subtest: no request approval before endorsement
+ok 12 - no request approval before endorsement
+  ---
+  duration_ms: 31.727681
+  type: 'test'
+  ...
+# Subtest: self endorsement denied even with both capabilities
+ok 13 - self endorsement denied even with both capabilities
+  ---
+  duration_ms: 22.981522
+  type: 'test'
+  ...
+# Subtest: generic remittance reviewer cannot review expenditure or view budgets
+ok 14 - generic remittance reviewer cannot review expenditure or view budgets
+  ---
+  duration_ms: 29.237434
+  type: 'test'
+  ...
+# Subtest: cross parish review and view fail closed
+ok 15 - cross parish review and view fail closed
+  ---
+  duration_ms: 26.887892
+  type: 'test'
+  ...
+# Subtest: documentary source authority must be registered
+ok 16 - documentary source authority must be registered
+  ---
+  duration_ms: 27.145177
+  type: 'test'
+  ...
+# Subtest: external issuer must have authority for decision type
+ok 17 - external issuer must have authority for decision type
+  ---
+  duration_ms: 24.303869
+  type: 'test'
+  ...
+# Subtest: expired external authority denied
+ok 18 - expired external authority denied
+  ---
+  duration_ms: 21.068551
+  type: 'test'
+  ...
+# Subtest: document scope and target bound to exact operation
+ok 19 - document scope and target bound to exact operation
+  ---
+  duration_ms: 24.147777
+  type: 'test'
+  ...
+# Subtest: requisition approval reviewer cannot be document recorder
+ok 20 - requisition approval reviewer cannot be document recorder
+  ---
+  duration_ms: 26.475713
+  type: 'test'
+  ...
+# Subtest: approval reviewer cannot be request maker
+ok 21 - approval reviewer cannot be request maker
+  ---
+  duration_ms: 25.208659
+  type: 'test'
+  ...
+# Subtest: requisition approval cannot exceed shared available commitment
+ok 22 - requisition approval cannot exceed shared available commitment
+  ---
+  duration_ms: 28.30536
+  type: 'test'
+  ...
+# Subtest: release document without actual COWL receipt cannot post cash
+ok 23 - release document without actual COWL receipt cannot post cash
+  ---
+  duration_ms: 28.841229
+  type: 'test'
+  ...
+# Subtest: actual COWL receipt confirmation alone remains pending
+ok 24 - actual COWL receipt confirmation alone remains pending
+  ---
+  duration_ms: 30.550402
+  type: 'test'
+  ...
+# Subtest: receipt confirmation must match documented amount
+ok 25 - receipt confirmation must match documented amount
+  ---
+  duration_ms: 26.402657
+  type: 'test'
+  ...
+# Subtest: receipt confirmer cannot independently accept release
+not ok 26 - receipt confirmer cannot independently accept release
+  ---
+  duration_ms: 37.619617
+  type: 'test'
+  location: '/mnt/data/lmr-fs05-review/tests/fs05.test.cjs:36:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The validation function is expected to return "true". Received false
+    
+    Caught error:
+    
+    DomainError: EVIDENCE_AUTHORITY
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    deny (/mnt/data/lmr-fs05-review/tests/fs05.test.cjs:4:30)
+    TestContext.<anonymous> (/mnt/data/lmr-fs05-review/tests/fs05.test.cjs:36:282)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: release posts balanced cash and accountability, no budget expense
+ok 27 - release posts balanced cash and accountability, no budget expense
+  ---
+  duration_ms: 33.007545
+  type: 'test'
+  ...
+# Subtest: second release exceeding authorization rejected after actual confirmation
+ok 28 - second release exceeding authorization rejected after actual confirmation
+  ---
+  duration_ms: 38.062413
+  type: 'test'
+  ...
+# Subtest: supplier direct payment consumes commitment but never COWL cash
+ok 29 - supplier direct payment consumes commitment but never COWL cash
+  ---
+  duration_ms: 33.206015
+  type: 'test'
+  ...
+# Subtest: direct payment cannot overrun funding authorization
+ok 30 - direct payment cannot overrun funding authorization
+  ---
+  duration_ms: 32.794144
+  type: 'test'
+  ...
+# Subtest: duplicate supplier reference with distinct decision rejected
+ok 31 - duplicate supplier reference with distinct decision rejected
+  ---
+  duration_ms: 45.116753
+  type: 'test'
+  ...
+# Subtest: expense posts exact budget realization and clearing entry
+ok 32 - expense posts exact budget realization and clearing entry
+  ---
+  duration_ms: 33.117111
+  type: 'test'
+  ...
+# Subtest: expense cannot exceed its release even with other budget capacity
+ok 33 - expense cannot exceed its release even with other budget capacity
+  ---
+  duration_ms: 31.368226
+  type: 'test'
+  ...
+# Subtest: same invoice under different item id rejected
+ok 34 - same invoice under different item id rejected
+  ---
+  duration_ms: 31.152664
+  type: 'test'
+  ...
+# Subtest: invoice cannot count again as direct supplier payment
+ok 35 - invoice cannot count again as direct supplier payment
+  ---
+  duration_ms: 34.479534
+  type: 'test'
+  ...
+# Subtest: release reviewer cannot later record an expense on same request
+ok 36 - release reviewer cannot later record an expense on same request
+  ---
+  duration_ms: 29.192545
+  type: 'test'
+  ...
+# Subtest: return does not free budget or reduce accountability before acknowledgment
+ok 37 - return does not free budget or reduce accountability before acknowledgment
+  ---
+  duration_ms: 35.612925
+  type: 'test'
+  ...
+# Subtest: partial item-level liquidation accepted; remainder stays open
+ok 38 - partial item-level liquidation accepted; remainder stays open
+  ---
+  duration_ms: 39.41036
+  type: 'test'
+  ...
+# Subtest: liquidation must match selected expense items exactly
+ok 39 - liquidation must match selected expense items exactly
+  ---
+  duration_ms: 41.773513
+  type: 'test'
+  ...
+# Subtest: return cannot be liquidated as expense
+ok 40 - return cannot be liquidated as expense
+  ---
+  duration_ms: 34.843173
+  type: 'test'
+  ...
+# Subtest: duplicate item liquidation rejected under new reference
+ok 41 - duplicate item liquidation rejected under new reference
+  ---
+  duration_ms: 36.268194
+  type: 'test'
+  ...
+# Subtest: return acknowledgment exact item, clears transit; not automatic budget release
+ok 42 - return acknowledgment exact item, clears transit; not automatic budget release
+  ---
+  duration_ms: 42.608083
+  type: 'test'
+  ...
+# Subtest: duplicate return acknowledgment rejected
+ok 43 - duplicate return acknowledgment rejected
+  ---
+  duration_ms: 38.150087
+  type: 'test'
+  ...
+# Subtest: fully accounted release closed but unused budget remains committed
+ok 44 - fully accounted release closed but unused budget remains committed
+  ---
+  duration_ms: 44.905241
+  type: 'test'
+  ...
+# Subtest: documented request closure releases only unused commitment
+not ok 45 - documented request closure releases only unused commitment
+  ---
+  duration_ms: 50.691644
+  type: 'test'
+  location: '/mnt/data/lmr-fs05-review/tests/fs05.test.cjs:55:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    7 !== 6
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 6
+  actual: 7
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/mnt/data/lmr-fs05-review/tests/fs05.test.cjs:55:257)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: request cannot close while releases remain unliquidated
+ok 46 - request cannot close while releases remain unliquidated
+  ---
+  duration_ms: 33.287571
+  type: 'test'
+  ...
+# Subtest: wrong closure amount rejected rather than silently release commitment
+ok 47 - wrong closure amount rejected rather than silently release commitment
+  ---
+  duration_ms: 42.936348
+  type: 'test'
+  ...
+# Subtest: pending funding document blocks closing request
+ok 48 - pending funding document blocks closing request
+  ---
+  duration_ms: 45.800734
+  type: 'test'
+  ...
+# Subtest: approved request without funding may close only with explicit full release of reservation
+ok 49 - approved request without funding may close only with explicit full release of reservation
+  ---
+  duration_ms: 28.972171
+  type: 'test'
+  ...
+# Subtest: post-closure supplier payment rejected
+ok 50 - post-closure supplier payment rejected
+  ---
+  duration_ms: 51.147651
+  type: 'test'
+  ...
+# Subtest: future evidence rejected
+ok 51 - future evidence rejected
+  ---
+  duration_ms: 33.323139
+  type: 'test'
+  ...
+# Subtest: expense dated before actual receipt rejected
+ok 52 - expense dated before actual receipt rejected
+  ---
+  duration_ms: 33.213352
+  type: 'test'
+  ...
+# Subtest: late audit failure rolls back expenditure state, journal, evidence and item
+ok 53 - late audit failure rolls back expenditure state, journal, evidence and item
+  ---
+  duration_ms: 38.403237
+  type: 'test'
+  ...
+# Subtest: late decision acceptance failure rolls back journal and review
+ok 54 - late decision acceptance failure rolls back journal and review
+  ---
+  duration_ms: 41.35503
+  type: 'test'
+  ...
+# Subtest: persisted expenditure histories and SQL journal survive restart
+not ok 55 - persisted expenditure histories and SQL journal survive restart
+  ---
+  duration_ms: 51.998771
+  type: 'test'
+  location: '/mnt/data/lmr-fs05-review/tests/fs05.test.cjs:65:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    7 !== 6
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 6
+  actual: 7
+  operator: 'strictEqual'
+  stack: |-
+    /mnt/data/lmr-fs05-review/tests/fs05.test.cjs:65:481
+    sql (/mnt/data/lmr-fs05-review/tests/fs05.test.cjs:6:99)
+    TestContext.<anonymous> (/mnt/data/lmr-fs05-review/tests/fs05.test.cjs:65:188)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: immutable history, items and authority deny direct UPDATE/DELETE
+ok 56 - immutable history, items and authority deny direct UPDATE/DELETE
+  ---
+  duration_ms: 31.474869
+  type: 'test'
+  ...
+# Subtest: same command replay survives restart without double expense
+ok 57 - same command replay survives restart without double expense
+  ---
+  duration_ms: 35.438567
+  type: 'test'
+  ...
+# Subtest: stale revision and conflicting key rejected
+ok 58 - stale revision and conflicting key rejected
+  ---
+  duration_ms: 35.657765
+  type: 'test'
+  ...
+# Subtest: revoked grant denies replay
+ok 59 - revoked grant denies replay
+  ---
+  duration_ms: 33.626173
+  type: 'test'
+  ...
+# Subtest: actual two-process race: competing budget commitments, one wins; fresh retry fails
+ok 60 - actual two-process race: competing budget commitments, one wins; fresh retry fails
+  ---
+  duration_ms: 148.419827
+  type: 'test'
+  ...
+# Subtest: actual two-process race: duplicate release approval safe replay
+ok 61 - actual two-process race: duplicate release approval safe replay
+  ---
+  duration_ms: 101.434518
+  type: 'test'
+  ...
+# Subtest: actual two-process race: two competing expenses, no overspend after retry
+ok 62 - actual two-process race: two competing expenses, no overspend after retry
+  ---
+  duration_ms: 142.029803
+  type: 'test'
+  ...
+# Subtest: actual two-process race: same item liquidation, one acceptance; fresh retry rejected
+ok 63 - actual two-process race: same item liquidation, one acceptance; fresh retry rejected
+  ---
+  duration_ms: 126.28955
+  type: 'test'
+  ...
+1..63
+# tests 63
+# suites 0
+# pass 60
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2633.968124

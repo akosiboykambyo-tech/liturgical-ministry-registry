@@ -1,0 +1,492 @@
+{
+  "format": "fs07-integration-plan-v1",
+  "status": "PROPOSED_ONLY_NO_REPOSITORY_WRITES",
+  "baseline": "08dd73dc34f6be04a7ddda583d0130205b915409",
+  "protected_candidate": "5eb6f262d03c4a39d229e37fb7af0cf269e52983",
+  "proposed_branch": "feature/p2-financial-stewardship-v2",
+  "entries": [
+    {
+      "source": "src/collection.ts",
+      "destination": "lib/financial-stewardship/v2/domain/collection.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/core.ts",
+      "destination": "lib/financial-stewardship/v2/domain/core.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/expenditure.ts",
+      "destination": "lib/financial-stewardship/v2/domain/expenditure.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/index.ts",
+      "destination": "lib/financial-stewardship/v2/domain/index.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/journal.ts",
+      "destination": "lib/financial-stewardship/v2/domain/journal.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/receipt-calibration.ts",
+      "destination": "lib/financial-stewardship/v2/domain/receipt-calibration.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/receipt-management.ts",
+      "destination": "lib/financial-stewardship/v2/domain/receipt-management.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/receipt.ts",
+      "destination": "lib/financial-stewardship/v2/domain/receipt.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/remittance.ts",
+      "destination": "lib/financial-stewardship/v2/domain/remittance.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "src/replay.ts",
+      "destination": "lib/financial-stewardship/v2/domain/replay.ts",
+      "disposition": "candidate_portable_source",
+      "gate": "G1+G3",
+      "notes": "Recompile against exact main TS5.2.2; review all imports and trusted adapter contract. Do not expose as API."
+    },
+    {
+      "source": "adapter/assurance-schema.sql",
+      "destination": "tools/financial-review/adapter/assurance-schema.sql",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "adapter/assurance.cjs",
+      "destination": "tools/financial-review/adapter/assurance.cjs",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "adapter/expenditure-schema.sql",
+      "destination": "tools/financial-review/adapter/expenditure-schema.sql",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "adapter/expenditure.cjs",
+      "destination": "tools/financial-review/adapter/expenditure.cjs",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "adapter/ledger.cjs",
+      "destination": "tools/financial-review/adapter/ledger.cjs",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "adapter/recovery.cjs",
+      "destination": "tools/financial-review/adapter/recovery.cjs",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "adapter/remittance-schema.sql",
+      "destination": "tools/financial-review/adapter/remittance-schema.sql",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "adapter/remittance.cjs",
+      "destination": "tools/financial-review/adapter/remittance.cjs",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "adapter/schema.sql",
+      "destination": "tools/financial-review/adapter/schema.sql",
+      "disposition": "local_test_only_or_design_reference",
+      "gate": "G1",
+      "notes": "SQLite/serialized state reference only; never load in Next.js runtime or translate directly to production migration."
+    },
+    {
+      "source": "tests/adversarial.test.cjs",
+      "destination": "tools/financial-review/tests/adversarial.test.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/domain.test.cjs",
+      "destination": "tools/financial-review/tests/domain.test.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs02-fixtures.cjs",
+      "destination": "tools/financial-review/tests/fs02-fixtures.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs02.test.cjs",
+      "destination": "tools/financial-review/tests/fs02.test.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs03-fixtures.cjs",
+      "destination": "tools/financial-review/tests/fs03-fixtures.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs03-worker.cjs",
+      "destination": "tools/financial-review/tests/fs03-worker.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs03.test.cjs",
+      "destination": "tools/financial-review/tests/fs03.test.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs04-fixtures.cjs",
+      "destination": "tools/financial-review/tests/fs04-fixtures.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs04.test.cjs",
+      "destination": "tools/financial-review/tests/fs04.test.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs05-fixtures.cjs",
+      "destination": "tools/financial-review/tests/fs05-fixtures.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs05.test.cjs",
+      "destination": "tools/financial-review/tests/fs05.test.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs06-fixtures.cjs",
+      "destination": "tools/financial-review/tests/fs06-fixtures.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs06-worker.cjs",
+      "destination": "tools/financial-review/tests/fs06-worker.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs06.test.cjs",
+      "destination": "tools/financial-review/tests/fs06.test.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "tests/fs07.test.cjs",
+      "destination": "tools/financial-review/tests/fs07.test.cjs",
+      "disposition": "isolated_test_only",
+      "gate": "G1",
+      "notes": "Preserve fixture guard, pinned toolchain, separate test workflow; adapt path imports only. Never use live data."
+    },
+    {
+      "source": "demo/build-browser.cjs",
+      "destination": "tools/financial-review/demo/build-browser.cjs",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "demo/fs03-run.cjs",
+      "destination": "tools/financial-review/demo/fs03-run.cjs",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "demo/fs04-run.cjs",
+      "destination": "tools/financial-review/demo/fs04-run.cjs",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "demo/fs05-run.cjs",
+      "destination": "tools/financial-review/demo/fs05-run.cjs",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "demo/fs06-run.cjs",
+      "destination": "tools/financial-review/demo/fs06-run.cjs",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "demo/receipt-management-review.html",
+      "destination": "tools/financial-review/demo/receipt-management-review.html",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "demo/review-template.html",
+      "destination": "tools/financial-review/demo/review-template.html",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "demo/review-ui.js",
+      "destination": "tools/financial-review/demo/review-ui.js",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "demo/run.cjs",
+      "destination": "tools/financial-review/demo/run.cjs",
+      "disposition": "synthetic_review_only",
+      "gate": "G1",
+      "notes": "No public route; offline receipt browser QA inconclusive."
+    },
+    {
+      "source": "PR84 design",
+      "destination": "components/financial-stewardship/v2/receipt-management.tsx",
+      "disposition": "future_proposed_not_implemented",
+      "gate": "G2+G3+G4",
+      "notes": "Selectively reconstruct three tabs, exact dimensions and custody wording; do not wholesale cherry-pick stale branch."
+    },
+    {
+      "source": "new work",
+      "destination": "app/financial-stewardship/v2/**",
+      "disposition": "future_proposed_not_implemented",
+      "gate": "G2+G3+G4",
+      "notes": "Additive guarded UI only; default off. Existing routes unchanged."
+    },
+    {
+      "source": "new work",
+      "destination": "app/api/financial-stewardship/v2/**",
+      "disposition": "future_proposed_not_implemented",
+      "gate": "G2+G3+G4",
+      "notes": "Typed scoped read/command handlers with verified sessions, no generic execution."
+    },
+    {
+      "source": "new work",
+      "destination": "app/curia/v2/**",
+      "disposition": "future_proposed_not_implemented",
+      "gate": "G2+G3+G4",
+      "notes": "Optional portal only after institutional approval."
+    },
+    {
+      "source": "new work",
+      "destination": "lib/financial-stewardship/v2/server/**",
+      "disposition": "future_proposed_not_implemented",
+      "gate": "G2+G3+G4",
+      "notes": "Trusted auth, read projections, typed RPC adapter; no SQLite or caller-supplied actor."
+    },
+    {
+      "source": "migration architecture",
+      "destination": "docs/sql/finance-v2-*.REVIEW-ONLY.sql",
+      "disposition": "future_proposed_not_implemented",
+      "gate": "G2+G3+G4",
+      "notes": "Future reviewed DDL on disposable PG only; no executable migration in FS07."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "app/admin/layout.tsx",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "app/admin/staff-access/**",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "app/api/admin/staff-access/**",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "lib/auth-context.tsx",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "lib/staff-entry-routing.ts",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "lib/financial-stewardship/access-model.ts",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "app/api/financial-stewardship/access/route.ts",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "components/financial-stewardship/live-read-only-portal.tsx",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "package.json",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "package-lock.json",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "supabase/migrations/**",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "app/admin/renewal-reviews/**",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "app/verify/**",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "app/calendar/**",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "current main / active PRs",
+      "destination": "app/admin/calendar/**",
+      "disposition": "protected_no_initial_edit",
+      "gate": "G1+separate_review",
+      "notes": "No wholesale overwrite; any future required additive change coordinated with P0/P1 owners and exact-head regression."
+    },
+    {
+      "source": "dist/**",
+      "destination": "tools/financial-review/ or docs/financial-stewardship/v2/ (review evidence only)",
+      "disposition": "do_not_replace_repository_root",
+      "gate": "G1",
+      "notes": "Local compiled artifacts and manifest retained in review package; do not commit generated dist unless explicitly required. Copy reviewed documentation only; no synthetic databases or keys."
+    },
+    {
+      "source": "SHA256SUMS",
+      "destination": "tools/financial-review/ or docs/financial-stewardship/v2/ (review evidence only)",
+      "disposition": "do_not_replace_repository_root",
+      "gate": "G1",
+      "notes": "Local compiled artifacts and manifest retained in review package; do not commit generated dist unless explicitly required. Copy reviewed documentation only; no synthetic databases or keys."
+    },
+    {
+      "source": "package.json",
+      "destination": "tools/financial-review/ or docs/financial-stewardship/v2/ (review evidence only)",
+      "disposition": "do_not_replace_repository_root",
+      "gate": "G1",
+      "notes": "Local compiled artifacts and manifest retained in review package; do not commit generated dist unless explicitly required. Copy reviewed documentation only; no synthetic databases or keys."
+    },
+    {
+      "source": "tsconfig.json",
+      "destination": "tools/financial-review/ or docs/financial-stewardship/v2/ (review evidence only)",
+      "disposition": "do_not_replace_repository_root",
+      "gate": "G1",
+      "notes": "Local compiled artifacts and manifest retained in review package; do not commit generated dist unless explicitly required. Copy reviewed documentation only; no synthetic databases or keys."
+    },
+    {
+      "source": "docs/**",
+      "destination": "tools/financial-review/ or docs/financial-stewardship/v2/ (review evidence only)",
+      "disposition": "do_not_replace_repository_root",
+      "gate": "G1",
+      "notes": "Local compiled artifacts and manifest retained in review package; do not commit generated dist unless explicitly required. Copy reviewed documentation only; no synthetic databases or keys."
+    }
+  ]
+}

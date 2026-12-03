@@ -1,0 +1,60 @@
+import { check, cents, positive, sum, id, date, copy, Scope, sameScope, validateScope } from './core';
+export const ACCOUNTS = ['1100', '1110', '1200', '1210', '2100', '2200', '1300', '2300', '1310', '3100'] as const;
+export type Account = typeof ACCOUNTS[number];
+export type Line = {
+    account: Account;
+    debit: bigint;
+    credit: bigint;
+};
+export type Entry = {
+    id: string;
+    scope: Scope;
+    date: string;
+    event: string;
+    lines: readonly Line[];
+    reverses?: string;
+};
+export function validateEntry(e: Entry): void { id(e.id); id(e.event); validateScope(e.scope); date(e.date); if(e.reverses !== undefined) id(e.reverses); check(e.lines.length >= 2, 'JOURNAL_LINES'); for (const l of e.lines) {
+    check(ACCOUNTS.includes(l.account), 'UNKNOWN_ACCOUNT');
+    cents(l.debit);
+    cents(l.credit);
+    check((l.debit > 0n) !== (l.credit > 0n), 'JOURNAL_SIDE');
+} check(sum(e.lines.map(l => l.debit)) === sum(e.lines.map(l => l.credit)), 'UNBALANCED_JOURNAL'); const net=new Map<Account,bigint>(); for(const l of e.lines) net.set(l.account,(net.get(l.account)??0n)+l.debit-l.credit); check([...net.values()].some(x=>x!==0n),'JOURNAL_NO_EFFECT'); }
+export function transfer(meta: Omit<Entry, 'lines'>, debit: Account, credit: Account, amount: bigint): Entry { positive(amount); check(debit !== credit, 'SAME_ACCOUNT'); let e = { ...copy(meta), lines: [{ account: debit, debit: amount, credit: 0n }, { account: credit, debit: 0n, credit: amount }] }; validateEntry(e); return e; }
+export type Journal = {
+    scope: Scope;
+    closedThrough: string | null;
+    entries: readonly Entry[];
+};
+function validateHistory(j: Journal): {ids:Map<string,Entry>;events:Set<string>;reversed:Set<string>} {
+    validateScope(j.scope); if(j.closedThrough!==null) date(j.closedThrough);
+    const ids=new Map<string,Entry>(), events=new Set<string>(), reversed=new Set<string>();
+    for(const e of j.entries){
+        validateEntry(e); sameScope(j.scope,e.scope);
+        check(!ids.has(e.id)&&!events.has(e.event),'DUPLICATE_JOURNAL_EVENT');
+        if(e.reverses!==undefined){
+            const old=ids.get(e.reverses);
+            check(old && old.reverses===undefined && !reversed.has(old.id),'REVERSAL_INVALID');
+            check(e.date>=old.date && e.lines.length===old.lines.length && e.lines.every((l,i)=>l.account===old.lines[i]!.account && l.debit===old.lines[i]!.credit && l.credit===old.lines[i]!.debit),'REVERSAL_NOT_EXACT');
+            reversed.add(old.id);
+        }
+        ids.set(e.id,e); events.add(e.event);
+    }
+    return {ids,events,reversed};
+}
+export function append(j: Journal, e: Entry): Journal {
+    validateEntry(e); sameScope(j.scope,e.scope); const h=validateHistory(j);
+    check(!j.closedThrough || e.date>j.closedThrough,'PERIOD_CLOSED');
+    check(!h.ids.has(e.id)&&!h.events.has(e.event),'DUPLICATE_JOURNAL_EVENT');
+    if(e.reverses!==undefined){const old=h.ids.get(e.reverses);check(old && old.reverses===undefined&&!h.reversed.has(old.id),'REVERSAL_INVALID');check(e.date>=old.date&&e.lines.length===old.lines.length&&e.lines.every((l,i)=>l.account===old.lines[i]!.account&&l.debit===old.lines[i]!.credit&&l.credit===old.lines[i]!.debit),'REVERSAL_NOT_EXACT');}
+    return {...copy(j),entries:[...copy(j.entries),copy(e)]};
+}
+/** Plan only: adapter must authorize reversal and verify dependent receipts/remittances first. */
+export function reversal(old: Entry, meta: Omit<Entry, 'lines' | 'reverses'>): Entry { validateEntry(old); sameScope(old.scope, meta.scope); check(!old.reverses, 'REVERSAL_INVALID'); return { ...copy(meta), reverses: old.id, lines: old.lines.map(l => ({ account: l.account, debit: l.credit, credit: l.debit })) }; }
+export function balances(j: Journal): Readonly<Record<Account, bigint>> { validateHistory(j); const out = Object.fromEntries(ACCOUNTS.map(a => [a, 0n])) as Record<Account, bigint>; for (const e of j.entries) {
+    validateEntry(e);
+    sameScope(j.scope, e.scope);
+    for (const l of e.lines)
+        out[l.account] += l.debit - l.credit;
+} return out; }
+export function closeThrough(j: Journal, d: string): Journal { validateHistory(j); date(d); check(!j.closedThrough || d > j.closedThrough, 'PERIOD_NOT_FORWARD'); return { ...copy(j), closedThrough: d }; }

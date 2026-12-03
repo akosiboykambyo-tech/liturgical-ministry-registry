@@ -1,0 +1,53 @@
+import { Actor, Scope, Evidence, authorize, check, id, date, evidence, positive, multiply, sum, copy, sameScope, text } from './core';
+import { PostedCollection } from './collection';
+export type Stock = {
+    scope: Scope;
+    series: string;
+    serial: string;
+    custodian: string;
+    acknowledged: boolean;
+    status: 'available' | 'reserved' | 'issued' | 'void' | 'missing';
+    collectionId?: string;
+};
+export type ReceiptLine = {
+    description: string;
+    quantity: number;
+    rate: bigint;
+};
+export type Receipt = {
+    id: string;
+    series: string;
+    serial: string;
+    scope: Scope;
+    collectionId: string;
+    issuer: string;
+    date: string;
+    amount: bigint;
+    payer: string;
+    lines: readonly ReceiptLine[];
+    calibrationVersion: string;
+    duplicateCustody: 'cowl';
+    print: 'pending' | 'printed' | 'uncertain';
+    printEvidence?: readonly Evidence[];
+};
+function stockAccess(s: Stock, a: Actor, now: number): void { authorize(a, 'receipt_issue', s.scope, now); id(s.series); check(/^\d{1,30}$/.test(s.serial), 'SERIAL_INVALID'); check(s.acknowledged === true && s.custodian === a.id, 'STOCK_NOT_ASSIGNED'); }
+export function reserve(s: Stock, c: PostedCollection, a: Actor, now: number): Stock { stockAccess(s, a, now); sameScope(s.scope, c.scope); check(s.status === 'available' && s.collectionId === undefined && (c.channel === 'otc' || c.channel === 'bank'), 'STOCK_UNAVAILABLE'); return { ...copy(s), status: 'reserved', collectionId: c.id }; }
+export function issue(input: {
+    stock: Stock;
+    collection: PostedCollection;
+    actor: Actor;
+    now: number;
+    date: string;
+    payer: string;
+    lines: readonly ReceiptLine[];
+    calibrationVersion: string;
+    existing: readonly Receipt[];
+}): {
+    stock: Stock;
+    receipt: Receipt;
+} { const { stock: s, collection: c, actor: a } = input; stockAccess(s, a, input.now); sameScope(s.scope, c.scope); check(s.status === 'reserved' && s.collectionId === c.id && (c.channel === 'otc' || c.channel === 'bank'), 'STOCK_NOT_RESERVED'); check(!input.existing.some(r => r.scope.institution === s.scope.institution && ((r.series === s.series && r.serial === s.serial) || r.collectionId === c.id)), 'RECEIPT_DUPLICATE'); positive(c.amount); date(input.date); text(input.payer); id(input.calibrationVersion); check(input.lines.length > 0, 'RECEIPT_LINES_REQUIRED'); for (const l of input.lines) {
+    text(l.description);
+    positive(multiply(l.quantity, l.rate));
+} check(sum(input.lines.map(l => multiply(l.quantity, l.rate))) === c.amount, 'RECEIPT_TOTAL_MISMATCH'); const receipt: Receipt = { id: `${s.series}:${s.serial}`, series: s.series, serial: s.serial, scope: copy(s.scope), collectionId: c.id, issuer: a.id, date: input.date, amount: c.amount, payer: input.payer, lines: copy(input.lines), calibrationVersion: input.calibrationVersion, duplicateCustody: 'cowl', print: 'pending' }; return { stock: { ...copy(s), status: 'issued' }, receipt }; }
+/** Never returns stock to available after an uncertain print. Reprint/void authority deferred. */
+export function recordPrint(r: Receipt, outcome: 'printed' | 'uncertain', actor: Actor, now: number, proof: Evidence): Receipt { authorize(actor,'receipt_issue',r.scope,now); check(actor.id===r.issuer,'PRINT_ACTOR_DENIED'); evidence(proof,r.scope); check(!(r.printEvidence??[]).some(e=>e.id===proof.id || e.sha256===proof.sha256),'PRINT_EVIDENCE_DUPLICATE'); check(r.print === 'pending' || r.print === 'uncertain', 'PRINT_ALREADY_RECORDED'); check(outcome === 'printed' || outcome === 'uncertain', 'PRINT_OUTCOME_INVALID'); return { ...copy(r), print: outcome, printEvidence: [...copy(r.printEvidence??[]),copy(proof)] }; }

@@ -1,0 +1,136 @@
+TAP version 13
+# (node:9440) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: unappointed documentary remittance issuer rejected
+not ok 1 - unappointed documentary remittance issuer rejected
+  ---
+  duration_ms: 124.115295
+  type: 'test'
+  location: '/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:8:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception: EXTERNAL_AUTHORITY_UNVERIFIED'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    deny (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:7:31)
+    TestContext.<anonymous> (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:8:184)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+  ...
+# Subtest: handover cannot reuse a posted collection source reference
+not ok 2 - handover cannot reuse a posted collection source reference
+  ---
+  duration_ms: 61.261919
+  type: 'test'
+  location: '/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:9:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception: SOURCE_REFERENCE_DUPLICATE'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    deny (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:7:31)
+    TestContext.<anonymous> (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:9:236)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: portal decision cannot reuse a collection source reference
+not ok 3 - portal decision cannot reuse a collection source reference
+  ---
+  duration_ms: 66.040684
+  type: 'test'
+  location: '/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:10:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception: SOURCE_REFERENCE_DUPLICATE'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    deny (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:7:31)
+    TestContext.<anonymous> (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:10:185)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: report detects changed claim amount despite balanced journal
+not ok 4 - report detects changed claim amount despite balanced journal
+  ---
+  duration_ms: 39.096569
+  type: 'test'
+  location: '/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:11:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception: CLAIM_PROVENANCE'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    deny (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:7:31)
+    TestContext.<anonymous> (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:11:207)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: report detects consumed collection evidence rebound to another valid command
+not ok 5 - report detects consumed collection evidence rebound to another valid command
+  ---
+  duration_ms: 32.417819
+  type: 'test'
+  location: '/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:12:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception: EVIDENCE_COMMAND'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    deny (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:7:31)
+    TestContext.<anonymous> (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:12:296)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: report rejects a receipt snapshot with false duplicate custody on a remitted receipt
+not ok 6 - report rejects a receipt snapshot with false duplicate custody on a remitted receipt
+  ---
+  duration_ms: 77.154057
+  type: 'test'
+  location: '/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:13:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception: REMIT_RECEIPT_CUSTODY'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    deny (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:7:31)
+    TestContext.<anonymous> (/mnt/data/lmr-fs07-review/tests/fs07.test.cjs:13:364)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 0
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 506.708789

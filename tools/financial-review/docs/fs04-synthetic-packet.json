@@ -1,0 +1,46 @@
+{
+  "fingerprint": "2721772f9a745ea02b07ca641b5968090a2f521e7a3be689ab5bfd9a8b2f562c",
+  "packet": {
+    "format": "fs04-remittance-packet-v1",
+    "remittanceId": "rem1",
+    "institution": "fixture-diocese",
+    "parish": "parish-a",
+    "currency": "PHP",
+    "totalCentavos": "1000000",
+    "receiptCustody": "COWL retains physical carbonless duplicates for Curia inspection",
+    "items": [
+      {
+        "collectionId": "col-claim1",
+        "receiptId": "SER:000104",
+        "series": "SER",
+        "preprintedSerial": "000104",
+        "receiptDate": "2026-12-03",
+        "payer": "Fixture Parish A",
+        "particulars": [
+          {
+            "description": "MINISTRY OF LITURGICAL MUSIC\nRENEWAL REGISTRATION · 2026\n100 RENEWALS × PHP 50.00\nSynthetic only",
+            "quantity": 100,
+            "rateCentavos": "5000"
+          }
+        ],
+        "amountCentavos": "500000"
+      },
+      {
+        "collectionId": "col-claim2",
+        "receiptId": "SER:000105",
+        "series": "SER",
+        "preprintedSerial": "000105",
+        "receiptDate": "2026-12-03",
+        "payer": "Fixture Parish A",
+        "particulars": [
+          {
+            "description": "LECTORS\nRENEWAL REGISTRATION · 2026\n100 RENEWALS × PHP 50.00\nSynthetic only",
+            "quantity": 100,
+            "rateCentavos": "5000"
+          }
+        ],
+        "amountCentavos": "500000"
+      }
+    ]
+  }
+}

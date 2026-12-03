@@ -1,0 +1,104 @@
+FS-03 SYNTHETIC LOCAL REVIEW — no real accounts, documents, print or payment
+cashier / open_obligation: obl-src1 (revision 1)
+cashier / submit_claim: claim1 (revision 2)
+verifier / post_collection: col-claim1 (revision 3)
+verifier / post_collection: col-claim1 (revision 3, replay)
+curator / receipt/register: book1 (revision 4)
+curator / receipt/assign: book1 (revision 5)
+issuer / receipt/acknowledge: book1 (revision 6)
+issuer / receipt/draft_calibration: cal1 (revision 7)
+curator / receipt/approve_calibration: cal1 (revision 8)
+issuer / receipt/reserve: 000104 (revision 9)
+issuer / receipt/issue: SER:000104 (revision 10)
+issuer / receipt/print_intent: attempt1 (revision 11)
+issuer / receipt/print_observation: SER:000104 (revision 12)
+curator / receipt/resolve_print: SER:000104 (revision 13)
+Parish A ledger (integer centavos):
+{
+  "revision": 13,
+  "obligations": [
+    {
+      "id": "obl-src1",
+      "amount": "500000",
+      "paid": true
+    }
+  ],
+  "collections": [
+    {
+      "id": "col-claim1",
+      "obligationId": "obl-src1",
+      "amount": "500000"
+    }
+  ],
+  "balances": {
+    "1100": "500000",
+    "1110": "0",
+    "1200": "0",
+    "1210": "0",
+    "1300": "0",
+    "1310": "0",
+    "2100": "-500000",
+    "2200": "0",
+    "2300": "0",
+    "3100": "0"
+  },
+  "journal": [
+    {
+      "id": "j-col-claim1",
+      "date": "2026-12-03",
+      "event": "col-claim1",
+      "lines": [
+        {
+          "account": "1100",
+          "debit": "500000",
+          "credit": "0"
+        },
+        {
+          "account": "2100",
+          "debit": "0",
+          "credit": "500000"
+        }
+      ]
+    }
+  ],
+  "closedThrough": null
+}
+Receipt register:
+{
+  "revision": 13,
+  "books": [
+    {
+      "id": "book1",
+      "series": "SER",
+      "first": "000104",
+      "last": "000108",
+      "custodian": "issuer",
+      "counts": {
+        "available": 4,
+        "reserved": 0,
+        "issued": 1,
+        "void": 0,
+        "missing": 0
+      },
+      "hold": false
+    }
+  ],
+  "receipts": [
+    {
+      "id": "SER:000104",
+      "series": "SER",
+      "serial": "000104",
+      "date": "2026-12-03",
+      "payer": "Fixture Parish A",
+      "amount": "500000",
+      "particulars": "Ministry of Liturgical Music",
+      "status": "confirmed",
+      "duplicateRetained": true
+    }
+  ]
+}
+Independent SQL integrity: ok
+Foreign key violations: 0
+Journal entry count: 1
+(node:3515) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

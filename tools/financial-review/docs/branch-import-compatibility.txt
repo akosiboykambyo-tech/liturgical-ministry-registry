@@ -1,0 +1,36 @@
+src/core.ts(7,26): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/core.ts(8,80): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/core.ts(9,64): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/core.ts(11,215): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/core.ts(12,73): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/core.ts(12,86): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/core.ts(13,110): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/expenditure.ts(32,19): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/expenditure.ts(69,602): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/expenditure.ts(69,616): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/expenditure.ts(69,640): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/expenditure.ts(69,656): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/expenditure.ts(87,396): error TS2802: Type 'Set<string>' can only be iterated through when using the '--downlevelIteration' flag or with a '--target' of 'es2015' or higher.
+src/expenditure.ts(91,420): error TS2802: Type 'Set<string>' can only be iterated through when using the '--downlevelIteration' flag or with a '--target' of 'es2015' or higher.
+src/expenditure.ts(92,85): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/journal.ts(21,22): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/journal.ts(21,42): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/journal.ts(22,200): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/journal.ts(22,233): error TS2802: Type 'MapIterator<bigint>' can only be iterated through when using the '--downlevelIteration' flag or with a '--target' of 'es2015' or higher.
+src/journal.ts(22,259): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/journal.ts(23,245): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/journal.ts(23,277): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/journal.ts(54,148): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/receipt-calibration.ts(30,70): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/receipt-calibration.ts(30,120): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/receipt-calibration.ts(30,137): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/receipt-calibration.ts(30,380): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/receipt-calibration.ts(30,387): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/receipt-calibration.ts(34,429): error TS1501: This regular expression flag is only available when targeting 'es6' or later.
+src/receipt-management.ts(38,114): error TS1501: This regular expression flag is only available when targeting 'es6' or later.
+src/receipt-management.ts(51,342): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/receipt-management.ts(59,408): error TS1501: This regular expression flag is only available when targeting 'es6' or later.
+src/remittance.ts(79,179): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/remittance.ts(79,197): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/remittance.ts(79,212): error TS2737: BigInt literals are not available when targeting lower than ES2020.
+src/remittance.ts(87,18): error TS2737: BigInt literals are not available when targeting lower than ES2020.

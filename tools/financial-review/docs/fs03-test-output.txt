@@ -1,0 +1,1196 @@
+
+> lmr-financial-stewardship-fs03-review@0.4.0 test
+> npm run build && node --test tests/*.test.cjs
+
+
+> lmr-financial-stewardship-fs03-review@0.4.0 build
+> tsc -p tsconfig.json
+
+TAP version 13
+# Subtest: A01 sparse arrays cannot collide with empty payload
+ok 1 - A01 sparse arrays cannot collide with empty payload
+  ---
+  duration_ms: 1.309747
+  type: 'test'
+  ...
+# Subtest: A02 command and aggregate are bound to replay key
+ok 2 - A02 command and aggregate are bound to replay key
+  ---
+  duration_ms: 1.176885
+  type: 'test'
+  ...
+# Subtest: A03 replays cannot accept invalid revision
+ok 3 - A03 replays cannot accept invalid revision
+  ---
+  duration_ms: 0.224159
+  type: 'test'
+  ...
+# Subtest: A04 repeated proof bytes with another claim/reference cannot post
+ok 4 - A04 repeated proof bytes with another claim/reference cannot post
+  ---
+  duration_ms: 0.314882
+  type: 'test'
+  ...
+# Subtest: A05 allocation cannot divert single-obligation collection
+ok 5 - A05 allocation cannot divert single-obligation collection
+  ---
+  duration_ms: 0.181206
+  type: 'test'
+  ...
+# Subtest: A06 allocation rejects unauthorized actor
+ok 6 - A06 allocation rejects unauthorized actor
+  ---
+  duration_ms: 0.092814
+  type: 'test'
+  ...
+# Subtest: A07 same-account journal is not a valid posting
+ok 7 - A07 same-account journal is not a valid posting
+  ---
+  duration_ms: 0.152093
+  type: 'test'
+  ...
+# Subtest: A08 partial remittance prohibited pending policy
+ok 8 - A08 partial remittance prohibited pending policy
+  ---
+  duration_ms: 0.85458
+  type: 'test'
+  ...
+# Subtest: A09 pending/uncertain print cannot be remitted
+ok 9 - A09 pending/uncertain print cannot be remitted
+  ---
+  duration_ms: 0.364446
+  type: 'test'
+  ...
+# Subtest: A10 same evidence cannot authorize two decisions with changed refs
+ok 10 - A10 same evidence cannot authorize two decisions with changed refs
+  ---
+  duration_ms: 3.688486
+  type: 'test'
+  ...
+# Subtest: A11 validation amount must equal the inspected receipt allocation
+ok 11 - A11 validation amount must equal the inspected receipt allocation
+  ---
+  duration_ms: 1.242098
+  type: 'test'
+  ...
+# Subtest: A12 discrepancy cannot exceed declared amount
+ok 12 - A12 discrepancy cannot exceed declared amount
+  ---
+  duration_ms: 0.551858
+  type: 'test'
+  ...
+# Subtest: A13 handover preserves evidence references
+ok 13 - A13 handover preserves evidence references
+  ---
+  duration_ms: 0.273878
+  type: 'test'
+  ...
+# Subtest: A14 negative or over-liquidated release is invalid
+ok 14 - A14 negative or over-liquidated release is invalid
+  ---
+  duration_ms: 0.114967
+  type: 'test'
+  ...
+# Subtest: A15 liquidation reviewer cannot subsequently record expense on same release
+ok 15 - A15 liquidation reviewer cannot subsequently record expense on same release
+  ---
+  duration_ms: 0.471493
+  type: 'test'
+  ...
+# Subtest: A16 malformed evidence digest is not coerced
+ok 16 - A16 malformed evidence digest is not coerced
+  ---
+  duration_ms: 0.087725
+  type: 'test'
+  ...
+# Subtest: A17 wrong actor cannot confirm printed receipt
+ok 17 - A17 wrong actor cannot confirm printed receipt
+  ---
+  duration_ms: 0.851982
+  type: 'test'
+  ...
+# Subtest: A18 partial validation of distinct complete receipt allocations remains supported
+ok 18 - A18 partial validation of distinct complete receipt allocations remains supported
+  ---
+  duration_ms: 1.112158
+  type: 'test'
+  ...
+# Subtest: A19 submission evidence is not evidence of actual handover
+ok 19 - A19 submission evidence is not evidence of actual handover
+  ---
+  duration_ms: 0.303738
+  type: 'test'
+  ...
+# Subtest: A20 canonical rejects cycles, accessor and hidden key
+ok 20 - A20 canonical rejects cycles, accessor and hidden key
+  ---
+  duration_ms: 0.364803
+  type: 'test'
+  ...
+# Subtest: A21 release must retain approval proof and funding event; duplicate document denied
+ok 21 - A21 release must retain approval proof and funding event; duplicate document denied
+  ---
+  duration_ms: 3.860243
+  type: 'test'
+  ...
+# Subtest: A22 duplicate invoice under different reference is rejected within release
+ok 22 - A22 duplicate invoice under different reference is rejected within release
+  ---
+  duration_ms: 2.67644
+  type: 'test'
+  ...
+# Subtest: A23 unlinked release snapshot cannot consume another budget commitment
+ok 23 - A23 unlinked release snapshot cannot consume another budget commitment
+  ---
+  duration_ms: 1.321349
+  type: 'test'
+  ...
+# Subtest: A24 valid partial acknowledgments do not net away unresolved custody
+ok 24 - A24 valid partial acknowledgments do not net away unresolved custody
+  ---
+  duration_ms: 0.836666
+  type: 'test'
+  ...
+# Subtest: A25 reporting rejects duplicate postings in preexisting journal history
+ok 25 - A25 reporting rejects duplicate postings in preexisting journal history
+  ---
+  duration_ms: 0.326047
+  type: 'test'
+  ...
+# Subtest: A26 journal rejects orphan reversal in historical projection
+ok 26 - A26 journal rejects orphan reversal in historical projection
+  ---
+  duration_ms: 1.786939
+  type: 'test'
+  ...
+# Subtest: A27 funded request cannot have unaccounted release history
+ok 27 - A27 funded request cannot have unaccounted release history
+  ---
+  duration_ms: 0.495363
+  type: 'test'
+  ...
+# Subtest: A28 typed canonical encoding distinguishes numbers, strings, bigints and arrays
+ok 28 - A28 typed canonical encoding distinguishes numbers, strings, bigints and arrays
+  ---
+  duration_ms: 0.253928
+  type: 'test'
+  ...
+# Subtest: exact peso cents and formatting
+ok 29 - exact peso cents and formatting
+  ---
+  duration_ms: 6.063013
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "1e3"
+ok 30 - reject invalid peso "1e3"
+  ---
+  duration_ms: 0.408562
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "-1"
+ok 31 - reject invalid peso "-1"
+  ---
+  duration_ms: 0.167486
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "0.001"
+ok 32 - reject invalid peso "0.001"
+  ---
+  duration_ms: 0.085752
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "01"
+ok 33 - reject invalid peso "01"
+  ---
+  duration_ms: 0.12867
+  type: 'test'
+  ...
+# Subtest: reject invalid peso " 1"
+ok 34 - reject invalid peso " 1"
+  ---
+  duration_ms: 0.107249
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "1,000"
+ok 35 - reject invalid peso "1,000"
+  ---
+  duration_ms: 0.190755
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "NaN"
+ok 36 - reject invalid peso "NaN"
+  ---
+  duration_ms: 0.107801
+  type: 'test'
+  ...
+# Subtest: reject invalid peso ""
+ok 37 - reject invalid peso ""
+  ---
+  duration_ms: 0.330421
+  type: 'test'
+  ...
+# Subtest: reject invalid peso "92233720368547758.08"
+ok 38 - reject invalid peso "92233720368547758.08"
+  ---
+  duration_ms: 0.793179
+  type: 'test'
+  ...
+# Subtest: bigint maximum and overflow
+ok 39 - bigint maximum and overflow
+  ---
+  duration_ms: 0.895788
+  type: 'test'
+  ...
+# Subtest: 10,000 exact arithmetic round trips (deterministic)
+ok 40 - 10,000 exact arithmetic round trips (deterministic)
+  ---
+  duration_ms: 32.934531
+  type: 'test'
+  ...
+# Subtest: date leap validity and Manila boundary
+ok 41 - date leap validity and Manila boundary
+  ---
+  duration_ms: 0.969861
+  type: 'test'
+  ...
+# Subtest: scope grant checks
+ok 42 - scope grant checks
+  ---
+  duration_ms: 0.445738
+  type: 'test'
+  ...
+# Subtest: expired grant denied
+ok 43 - expired grant denied
+  ---
+  duration_ms: 0.103775
+  type: 'test'
+  ...
+# Subtest: future grant denied
+ok 44 - future grant denied
+  ---
+  duration_ms: 0.049069
+  type: 'test'
+  ...
+# Subtest: revoked grant denied
+ok 45 - revoked grant denied
+  ---
+  duration_ms: 0.103083
+  type: 'test'
+  ...
+# Subtest: anonymous and unverified denied
+ok 46 - anonymous and unverified denied
+  ---
+  duration_ms: 0.094695
+  type: 'test'
+  ...
+# Subtest: collection verified only with independent proof
+ok 47 - collection verified only with independent proof
+  ---
+  duration_ms: 1.501838
+  type: 'test'
+  ...
+# Subtest: collection maker cannot verify
+ok 48 - collection maker cannot verify
+  ---
+  duration_ms: 0.357463
+  type: 'test'
+  ...
+# Subtest: same evidence cannot verify itself
+ok 49 - same evidence cannot verify itself
+  ---
+  duration_ms: 0.271805
+  type: 'test'
+  ...
+# Subtest: amount mismatch rejected
+ok 50 - amount mismatch rejected
+  ---
+  duration_ms: 0.59345
+  type: 'test'
+  ...
+# Subtest: duplicate proof/claim rejected
+ok 51 - duplicate proof/claim rejected
+  ---
+  duration_ms: 0.471068
+  type: 'test'
+  ...
+# Subtest: overpayment held for review
+ok 52 - overpayment held for review
+  ---
+  duration_ms: 0.15017
+  type: 'test'
+  ...
+# Subtest: foreign evidence denied
+ok 53 - foreign evidence denied
+  ---
+  duration_ms: 0.325013
+  type: 'test'
+  ...
+# Subtest: direct Curia payment generates no COWL custody
+ok 54 - direct Curia payment generates no COWL custody
+  ---
+  duration_ms: 0.425026
+  type: 'test'
+  ...
+# Subtest: bank authority reference required
+ok 55 - bank authority reference required
+  ---
+  duration_ms: 0.24828
+  type: 'test'
+  ...
+# Subtest: allocation limits
+ok 56 - allocation limits
+  ---
+  duration_ms: 0.349425
+  type: 'test'
+  ...
+# Subtest: receipt preserves leading zeros and COWL duplicate custody
+ok 57 - receipt preserves leading zeros and COWL duplicate custody
+  ---
+  duration_ms: 0.598863
+  type: 'test'
+  ...
+# Subtest: unassigned stock denied
+ok 58 - unassigned stock denied
+  ---
+  duration_ms: 0.259209
+  type: 'test'
+  ...
+# Subtest: unacknowledged stock denied
+ok 59 - unacknowledged stock denied
+  ---
+  duration_ms: 0.151666
+  type: 'test'
+  ...
+# Subtest: void serial unavailable
+ok 60 - void serial unavailable
+  ---
+  duration_ms: 0.313894
+  type: 'test'
+  ...
+# Subtest: receipt wrong totals rejected
+ok 61 - receipt wrong totals rejected
+  ---
+  duration_ms: 0.499055
+  type: 'test'
+  ...
+# Subtest: duplicate issue rejected
+ok 62 - duplicate issue rejected
+  ---
+  duration_ms: 0.416206
+  type: 'test'
+  ...
+# Subtest: uncertain print does not consume another serial
+ok 63 - uncertain print does not consume another serial
+  ---
+  duration_ms: 0.394194
+  type: 'test'
+  ...
+# Subtest: submission no journal; handover moves custody
+ok 64 - submission no journal; handover moves custody
+  ---
+  duration_ms: 0.87371
+  type: 'test'
+  ...
+# Subtest: remittance cannot allocate collection twice
+ok 65 - remittance cannot allocate collection twice
+  ---
+  duration_ms: 0.37747
+  type: 'test'
+  ...
+# Subtest: document transcription alone does not acknowledge
+ok 66 - document transcription alone does not acknowledge
+  ---
+  duration_ms: 0.662601
+  type: 'test'
+  ...
+# Subtest: document reviewer must differ from recorder and preparer
+ok 67 - document reviewer must differ from recorder and preparer
+  ---
+  duration_ms: 0.685297
+  type: 'test'
+  ...
+# Subtest: partial ack + discrepancy + final settlement balances to zero without Curia login
+ok 68 - partial ack + discrepancy + final settlement balances to zero without Curia login
+  ---
+  duration_ms: 2.07075
+  type: 'test'
+  ...
+# Subtest: ack cannot exceed handed over amount
+ok 69 - ack cannot exceed handed over amount
+  ---
+  duration_ms: 0.668863
+  type: 'test'
+  ...
+# Subtest: validation cannot exceed acknowledgment
+ok 70 - validation cannot exceed acknowledgment
+  ---
+  duration_ms: 0.777412
+  type: 'test'
+  ...
+# Subtest: portal and documentary same reference cannot duplicate decision
+ok 71 - portal and documentary same reference cannot duplicate decision
+  ---
+  duration_ms: 1.151468
+  type: 'test'
+  ...
+# Subtest: Curia role cannot self-review
+ok 72 - Curia role cannot self-review
+  ---
+  duration_ms: 0.576566
+  type: 'test'
+  ...
+# Subtest: unverified document rejected
+ok 73 - unverified document rejected
+  ---
+  duration_ms: 0.605745
+  type: 'test'
+  ...
+# Subtest: journal rejects unbalanced and unknown account
+ok 74 - journal rejects unbalanced and unknown account
+  ---
+  duration_ms: 0.39171
+  type: 'test'
+  ...
+# Subtest: journal duplicate and closed period denied
+ok 75 - journal duplicate and closed period denied
+  ---
+  duration_ms: 0.275734
+  type: 'test'
+  ...
+# Subtest: exact compensating reversal and duplicate reversal denied
+ok 76 - exact compensating reversal and duplicate reversal denied
+  ---
+  duration_ms: 0.397609
+  type: 'test'
+  ...
+# Subtest: approval no cash; budget cannot overcommit
+ok 77 - approval no cash; budget cannot overcommit
+  ---
+  duration_ms: 0.367546
+  type: 'test'
+  ...
+# Subtest: requester may not endorse own request
+ok 78 - requester may not endorse own request
+  ---
+  duration_ms: 0.071858
+  type: 'test'
+  ...
+# Subtest: partial releases and direct pay, budget actual not double-counted
+ok 79 - partial releases and direct pay, budget actual not double-counted
+  ---
+  duration_ms: 1.615757
+  type: 'test'
+  ...
+# Subtest: expense / return / liquidation balanced and no netting
+ok 80 - expense / return / liquidation balanced and no netting
+  ---
+  duration_ms: 1.068916
+  type: 'test'
+  ...
+# Subtest: expense over release denied
+ok 81 - expense over release denied
+  ---
+  duration_ms: 0.267356
+  type: 'test'
+  ...
+# Subtest: liquidation independent
+ok 82 - liquidation independent
+  ---
+  duration_ms: 0.563399
+  type: 'test'
+  ...
+# Subtest: Curia statement unavailable vs dated external value
+ok 83 - Curia statement unavailable vs dated external value
+  ---
+  duration_ms: 0.157233
+  type: 'test'
+  ...
+# Subtest: idempotency same payload and conflict; revoked actor denied replay
+ok 84 - idempotency same payload and conflict; revoked actor denied replay
+  ---
+  duration_ms: 0.521636
+  type: 'test'
+  ...
+# Subtest: 1,000 deterministic partial handover and acknowledgment arithmetic checks
+ok 85 - 1,000 deterministic partial handover and acknowledgment arithmetic checks
+  ---
+  duration_ms: 306.604496
+  type: 'test'
+  ...
+# Subtest: external decision cannot be replayed against another remittance
+ok 86 - external decision cannot be replayed against another remittance
+  ---
+  duration_ms: 0.395955
+  type: 'test'
+  ...
+# Subtest: validation requires exact retained-copy inspection evidence coverage
+ok 87 - validation requires exact retained-copy inspection evidence coverage
+  ---
+  duration_ms: 0.72472
+  type: 'test'
+  ...
+# Subtest: distinct handover actor cannot later approve same remittance
+ok 88 - distinct handover actor cannot later approve same remittance
+  ---
+  duration_ms: 0.857474
+  type: 'test'
+  ...
+# Subtest: new claim cannot overpay an obligation already posted
+ok 89 - new claim cannot overpay an obligation already posted
+  ---
+  duration_ms: 0.335078
+  type: 'test'
+  ...
+# Subtest: tampered obligation total denied
+ok 90 - tampered obligation total denied
+  ---
+  duration_ms: 0.325884
+  type: 'test'
+  ...
+# Subtest: PR84 exact portrait geometry, field allowlist and no preprinted serial
+ok 91 - PR84 exact portrait geometry, field allowlist and no preprinted serial
+  ---
+  duration_ms: 3.033716
+  type: 'test'
+  ...
+# Subtest: book registration preserves every exact leading-zero serial, no original mutation
+ok 92 - book registration preserves every exact leading-zero serial, no original mutation
+  ---
+  duration_ms: 5.602851
+  type: 'test'
+  ...
+# Subtest: reject overlapping stock across parishes within institution
+ok 93 - reject overlapping stock across parishes within institution
+  ---
+  duration_ms: 1.352201
+  type: 'test'
+  ...
+# Subtest: reject different serial width for same series even disjoint range
+ok 94 - reject different serial width for same series even disjoint range
+  ---
+  duration_ms: 0.788064
+  type: 'test'
+  ...
+# Subtest: reject reverse booklet
+ok 95 - reject reverse booklet
+  ---
+  duration_ms: 1.890663
+  type: 'test'
+  ...
+# Subtest: reject huge booklet
+ok 96 - reject huge booklet
+  ---
+  duration_ms: 0.432303
+  type: 'test'
+  ...
+# Subtest: reject unequal width booklet
+ok 97 - reject unequal width booklet
+  ---
+  duration_ms: 0.880672
+  type: 'test'
+  ...
+# Subtest: reject non-digit booklet
+ok 98 - reject non-digit booklet
+  ---
+  duration_ms: 3.474889
+  type: 'test'
+  ...
+# Subtest: same range can exist in distinct approved series
+ok 99 - same range can exist in distinct approved series
+  ---
+  duration_ms: 4.556438
+  type: 'test'
+  ...
+# Subtest: stock registration forbidden for receipt issuer
+ok 100 - stock registration forbidden for receipt issuer
+  ---
+  duration_ms: 0.605543
+  type: 'test'
+  ...
+# Subtest: foreign institution registration denied
+ok 101 - foreign institution registration denied
+  ---
+  duration_ms: 0.438345
+  type: 'test'
+  ...
+# Subtest: unacknowledged stock cannot reserve
+ok 102 - unacknowledged stock cannot reserve
+  ---
+  duration_ms: 0.853162
+  type: 'test'
+  ...
+# Subtest: self custody assignment denied
+ok 103 - self custody assignment denied
+  ---
+  duration_ms: 3.984701
+  type: 'test'
+  ...
+# Subtest: assigned staff alone acknowledges physical stock
+ok 104 - assigned staff alone acknowledges physical stock
+  ---
+  duration_ms: 0.877971
+  type: 'test'
+  ...
+# Subtest: one collection cannot reserve a second serial
+ok 105 - one collection cannot reserve a second serial
+  ---
+  duration_ms: 8.474491
+  type: 'test'
+  ...
+# Subtest: foreign parish collection cannot reserve stock
+ok 106 - foreign parish collection cannot reserve stock
+  ---
+  duration_ms: 4.50063
+  type: 'test'
+  ...
+# Subtest: unposted collection reference denied
+ok 107 - unposted collection reference denied
+  ---
+  duration_ms: 1.863226
+  type: 'test'
+  ...
+# Subtest: direct Curia, bank and partial payment held rather than mislabeled as cash
+ok 108 - direct Curia, bank and partial payment held rather than mislabeled as cash
+  ---
+  duration_ms: 1.548605
+  type: 'test'
+  ...
+# Subtest: unknown and duplicated calibration fields rejected
+ok 109 - unknown and duplicated calibration fields rejected
+  ---
+  duration_ms: 0.163047
+  type: 'test'
+  ...
+# Subtest: calibration rejects invalid coordinates, zero height, out-of-range offsets
+ok 110 - calibration rejects invalid coordinates, zero height, out-of-range offsets
+  ---
+  duration_ms: 0.25437
+  type: 'test'
+  ...
+# Subtest: calibration rejects off-paper and overlap
+ok 111 - calibration rejects off-paper and overlap
+  ---
+  duration_ms: 0.143974
+  type: 'test'
+  ...
+# Subtest: calibration fingerprint is order-independent, changes with offset
+ok 112 - calibration fingerprint is order-independent, changes with offset
+  ---
+  duration_ms: 2.206555
+  type: 'test'
+  ...
+# Subtest: cannot self-approve calibration even with second role
+ok 113 - cannot self-approve calibration even with second role
+  ---
+  duration_ms: 1.154425
+  type: 'test'
+  ...
+# Subtest: approval requires actual-scale original and duplicate evidence flags
+ok 114 - approval requires actual-scale original and duplicate evidence flags
+  ---
+  duration_ms: 1.753095
+  type: 'test'
+  ...
+# Subtest: stale fingerprint or different printer rejected
+ok 115 - stale fingerprint or different printer rejected
+  ---
+  duration_ms: 1.64812
+  type: 'test'
+  ...
+# Subtest: only one active approved calibration per device
+ok 116 - only one active approved calibration per device
+  ---
+  duration_ms: 2.033154
+  type: 'test'
+  ...
+# Subtest: cannot issue against draft calibration
+ok 117 - cannot issue against draft calibration
+  ---
+  duration_ms: 1.369944
+  type: 'test'
+  ...
+# Subtest: issue requires reserved exact serial and matching collection
+ok 118 - issue requires reserved exact serial and matching collection
+  ---
+  duration_ms: 7.090414
+  type: 'test'
+  ...
+# Subtest: receipt issue uses canonical parish and ministry, exact money, immutable overlay
+ok 119 - receipt issue uses canonical parish and ministry, exact money, immutable overlay
+  ---
+  duration_ms: 2.315409
+  type: 'test'
+  ...
+# Subtest: future/backdated issue and control characters denied
+ok 120 - future/backdated issue and control characters denied
+  ---
+  duration_ms: 2.259615
+  type: 'test'
+  ...
+# Subtest: money words exact centavos and cap
+ok 121 - money words exact centavos and cap
+  ---
+  duration_ms: 0.134456
+  type: 'test'
+  ...
+# Subtest: same command replay cannot add event or mutate state; changed payload conflicts
+ok 122 - same command replay cannot add event or mutate state; changed payload conflicts
+  ---
+  duration_ms: 1.170554
+  type: 'test'
+  ...
+# Subtest: stale concurrent planning revision rejected
+ok 123 - stale concurrent planning revision rejected
+  ---
+  duration_ms: 0.564585
+  type: 'test'
+  ...
+# Subtest: revocation checked before replay
+ok 124 - revocation checked before replay
+  ---
+  duration_ms: 0.499553
+  type: 'test'
+  ...
+# Subtest: evidence hash reused for different transition rejected
+ok 125 - evidence hash reused for different transition rejected
+  ---
+  duration_ms: 0.455595
+  type: 'test'
+  ...
+# Subtest: foreign and future evidence rejected
+ok 126 - foreign and future evidence rejected
+  ---
+  duration_ms: 0.65947
+  type: 'test'
+  ...
+# Subtest: print observation requires one intent and correct issuer
+ok 127 - print observation requires one intent and correct issuer
+  ---
+  duration_ms: 2.752586
+  type: 'test'
+  ...
+# Subtest: cannot request second original or use wrong printer
+ok 128 - cannot request second original or use wrong printer
+  ---
+  duration_ms: 2.364736
+  type: 'test'
+  ...
+# Subtest: confirmation requires delivery and retained copy
+ok 129 - confirmation requires delivery and retained copy
+  ---
+  duration_ms: 2.131153
+  type: 'test'
+  ...
+# Subtest: uncertain print cannot remit, reprint or be self-resolved
+ok 130 - uncertain print cannot remit, reprint or be self-resolved
+  ---
+  duration_ms: 3.0243
+  type: 'test'
+  ...
+# Subtest: independent physical reconciliation permits confirmed receipt, preserves original history
+ok 131 - independent physical reconciliation permits confirmed receipt, preserves original history
+  ---
+  duration_ms: 2.901811
+  type: 'test'
+  ...
+# Subtest: spoiled original remains terminal and cannot remit or reserve replacement
+ok 132 - spoiled original remains terminal and cannot remit or reserve replacement
+  ---
+  duration_ms: 2.724648
+  type: 'test'
+  ...
+# Subtest: calibration cannot retire while issued receipt pending or uncertain
+ok 133 - calibration cannot retire while issued receipt pending or uncertain
+  ---
+  duration_ms: 3.902461
+  type: 'test'
+  ...
+# Subtest: normal physical confirmation is remittance-ready, no new ledger posting
+ok 134 - normal physical confirmation is remittance-ready, no new ledger posting
+  ---
+  duration_ms: 1.705739
+  type: 'test'
+  ...
+# Subtest: stock void and missing never return to availability
+ok 135 - stock void and missing never return to availability
+  ---
+  duration_ms: 1.716864
+  type: 'test'
+  ...
+# Subtest: stock count requires full unique physical observations
+ok 136 - stock count requires full unique physical observations
+  ---
+  duration_ms: 0.931577
+  type: 'test'
+  ...
+# Subtest: count holds book and denies self review; matched review releases hold
+ok 137 - count holds book and denies self review; matched review releases hold
+  ---
+  duration_ms: 1.868971
+  type: 'test'
+  ...
+# Subtest: discrepancy cannot be called matched; independent reviewed correction quarantines missing stock
+ok 138 - discrepancy cannot be called matched; independent reviewed correction quarantines missing stock
+  ---
+  duration_ms: 2.610852
+  type: 'test'
+  ...
+# Subtest: issued stock cannot be downgraded by count correction
+ok 139 - issued stock cannot be downgraded by count correction
+  ---
+  duration_ms: 2.072102
+  type: 'test'
+  ...
+# Subtest: scoped register excludes other parishes and denied unauthorized viewer
+ok 140 - scoped register excludes other parishes and denied unauthorized viewer
+  ---
+  duration_ms: 2.139558
+  type: 'test'
+  ...
+# Subtest: returned register projection cannot mutate authoritative state
+ok 141 - returned register projection cannot mutate authoritative state
+  ---
+  duration_ms: 1.578142
+  type: 'test'
+  ...
+# Subtest: independent recovery of abandoned print intent without operator observation
+ok 142 - independent recovery of abandoned print intent without operator observation
+  ---
+  duration_ms: 1.959524
+  type: 'test'
+  ...
+# Subtest: duplicate full collection snapshots for same obligation are quarantined
+ok 143 - duplicate full collection snapshots for same obligation are quarantined
+  ---
+  duration_ms: 0.877017
+  type: 'test'
+  ...
+# Subtest: independent spoiled resolution cannot contradict observed delivered original
+ok 144 - independent spoiled resolution cannot contradict observed delivered original
+  ---
+  duration_ms: 2.153147
+  type: 'test'
+  ...
+# Subtest: hold on count mismatch prevents remittance even when print previously confirmed
+ok 145 - hold on count mismatch prevents remittance even when print previously confirmed
+  ---
+  duration_ms: 2.001455
+  type: 'test'
+  ...
+# Subtest: count discrepancy may be resolved by independent full matching recount without rewriting prior record
+ok 146 - count discrepancy may be resolved by independent full matching recount without rewriting prior record
+  ---
+  duration_ms: 1.29509
+  type: 'test'
+  ...
+# (node:3466) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: atomic full OTC posting and allocation, balanced journal, durable reopen
+ok 147 - atomic full OTC posting and allocation, balanced journal, durable reopen
+  ---
+  duration_ms: 40.160987
+  type: 'test'
+  ...
+# Subtest: database abort at allocation leaves collection, evidence, journal and audit unchanged; retry works
+ok 148 - database abort at allocation leaves collection, evidence, journal and audit unchanged; retry works
+  ---
+  duration_ms: 22.406216
+  type: 'test'
+  ...
+# Subtest: late audit failure rolls back all transaction rows and consumes no proof
+ok 149 - late audit failure rolls back all transaction rows and consumes no proof
+  ---
+  duration_ms: 25.607857
+  type: 'test'
+  ...
+# Subtest: same key replay after reopen returns same result without additional rows
+ok 150 - same key replay after reopen returns same result without additional rows
+  ---
+  duration_ms: 30.333073
+  type: 'test'
+  ...
+# Subtest: changed command under existing key rejected
+ok 151 - changed command under existing key rejected
+  ---
+  duration_ms: 15.41211
+  type: 'test'
+  ...
+# Subtest: same actor key cannot cross command or scope
+ok 152 - same actor key cannot cross command or scope
+  ---
+  duration_ms: 12.7962
+  type: 'test'
+  ...
+# Subtest: stale revision on new command does not write
+ok 153 - stale revision on new command does not write
+  ---
+  duration_ms: 13.29084
+  type: 'test'
+  ...
+# Subtest: revoked grant blocks replay after successful commit
+ok 154 - revoked grant blocks replay after successful commit
+  ---
+  duration_ms: 15.183476
+  type: 'test'
+  ...
+# Subtest: expired allocation grant blocks posting
+ok 155 - expired allocation grant blocks posting
+  ---
+  duration_ms: 13.83923
+  type: 'test'
+  ...
+# Subtest: missing allocate capability cannot post
+ok 156 - missing allocate capability cannot post
+  ---
+  duration_ms: 16.409386
+  type: 'test'
+  ...
+# Subtest: maker cannot verify own funds even with both permissions
+ok 157 - maker cannot verify own funds even with both permissions
+  ---
+  duration_ms: 14.394575
+  type: 'test'
+  ...
+# Subtest: unapproved staff denied
+ok 158 - unapproved staff denied
+  ---
+  duration_ms: 11.391181
+  type: 'test'
+  ...
+# Subtest: unknown actor denied
+ok 159 - unknown actor denied
+  ---
+  duration_ms: 8.714138
+  type: 'test'
+  ...
+# Subtest: parish A intake cannot open parish B source
+ok 160 - parish A intake cannot open parish B source
+  ---
+  duration_ms: 8.94749
+  type: 'test'
+  ...
+# Subtest: parish A verifier cannot read parish B ledger
+ok 161 - parish A verifier cannot read parish B ledger
+  ---
+  duration_ms: 9.740229
+  type: 'test'
+  ...
+# Subtest: read projection excludes evidence and actors
+ok 162 - read projection excludes evidence and actors
+  ---
+  duration_ms: 18.00808
+  type: 'test'
+  ...
+# Subtest: obligation cannot be opened twice
+ok 163 - obligation cannot be opened twice
+  ---
+  duration_ms: 23.706754
+  type: 'test'
+  ...
+# Subtest: client cannot supply fee or amount override
+ok 164 - client cannot supply fee or amount override
+  ---
+  duration_ms: 20.306671
+  type: 'test'
+  ...
+# Subtest: client cannot supply verified actor or embedded evidence
+ok 165 - client cannot supply verified actor or embedded evidence
+  ---
+  duration_ms: 16.206928
+  type: 'test'
+  ...
+# Subtest: claim evidence rejected: short
+ok 166 - claim evidence rejected: short
+  ---
+  duration_ms: 15.777031
+  type: 'test'
+  ...
+# Subtest: claim evidence rejected: over
+ok 167 - claim evidence rejected: over
+  ---
+  duration_ms: 16.208158
+  type: 'test'
+  ...
+# Subtest: claim evidence rejected: future
+ok 168 - claim evidence rejected: future
+  ---
+  duration_ms: 11.580128
+  type: 'test'
+  ...
+# Subtest: claim evidence rejected: claim-e2
+ok 169 - claim evidence rejected: claim-e2
+  ---
+  duration_ms: 10.041679
+  type: 'test'
+  ...
+# Subtest: claim evidence rejected: claim-e3
+ok 170 - claim evidence rejected: claim-e3
+  ---
+  duration_ms: 12.100251
+  type: 'test'
+  ...
+# Subtest: claim evidence rejected: proof1
+ok 171 - claim evidence rejected: proof1
+  ---
+  duration_ms: 10.459743
+  type: 'test'
+  ...
+# Subtest: proof from different staff rejected
+ok 172 - proof from different staff rejected
+  ---
+  duration_ms: 11.076207
+  type: 'test'
+  ...
+# Subtest: proof from another obligation rejected even when amount matches
+ok 173 - proof from another obligation rejected even when amount matches
+  ---
+  duration_ms: 12.227008
+  type: 'test'
+  ...
+# Subtest: funds amount differs from claimed amount
+ok 174 - funds amount differs from claimed amount
+  ---
+  duration_ms: 13.23679
+  type: 'test'
+  ...
+# Subtest: claim evidence cannot be consumed twice
+ok 175 - claim evidence cannot be consumed twice
+  ---
+  duration_ms: 15.410406
+  type: 'test'
+  ...
+# Subtest: one collection per obligation; alternate claim cannot pay twice
+ok 176 - one collection per obligation; alternate claim cannot pay twice
+  ---
+  duration_ms: 18.492025
+  type: 'test'
+  ...
+# Subtest: same proof reference under different evidence and claim rejected
+ok 177 - same proof reference under different evidence and claim rejected
+  ---
+  duration_ms: 24.811277
+  type: 'test'
+  ...
+# Subtest: period close cannot be future or current day
+ok 178 - period close cannot be future or current day
+  ---
+  duration_ms: 13.482172
+  type: 'test'
+  ...
+# Subtest: period close retained; backdated trusted-clock post denied
+ok 179 - period close retained; backdated trusted-clock post denied
+  ---
+  duration_ms: 14.955604
+  type: 'test'
+  ...
+# Subtest: append-only journal and evidence triggers reject modification
+ok 180 - append-only journal and evidence triggers reject modification
+  ---
+  duration_ms: 15.294205
+  type: 'test'
+  ...
+# Subtest: receipt reservation fails until persisted posted allocation exists
+ok 181 - receipt reservation fails until persisted posted allocation exists
+  ---
+  duration_ms: 23.04304
+  type: 'test'
+  ...
+# Subtest: receipt uses durable authoritative collection, persists through reopen; no second journal
+ok 182 - receipt uses durable authoritative collection, persists through reopen; no second journal
+  ---
+  duration_ms: 28.786162
+  type: 'test'
+  ...
+# Subtest: receipt proof bound to exact command and cannot authorize modified serial range
+ok 183 - receipt proof bound to exact command and cannot authorize modified serial range
+  ---
+  duration_ms: 8.498817
+  type: 'test'
+  ...
+# Subtest: receipt proof cannot be embedded by caller
+ok 184 - receipt proof cannot be embedded by caller
+  ---
+  duration_ms: 8.630146
+  type: 'test'
+  ...
+# Subtest: receipt proof cannot be substituted with collection proof
+ok 185 - receipt proof cannot be substituted with collection proof
+  ---
+  duration_ms: 7.951827
+  type: 'test'
+  ...
+# Subtest: receipt command rollback preserves exact prior state and proof
+ok 186 - receipt command rollback preserves exact prior state and proof
+  ---
+  duration_ms: 15.421045
+  type: 'test'
+  ...
+# Subtest: uncertain print survives restart, independent recovery only, no journal repost
+ok 187 - uncertain print survives restart, independent recovery only, no journal repost
+  ---
+  duration_ms: 32.018446
+  type: 'test'
+  ...
+# Subtest: receipt view cannot be used by registry-only or ungranted staff
+ok 188 - receipt view cannot be used by registry-only or ungranted staff
+  ---
+  duration_ms: 6.96988
+  type: 'test'
+  ...
+# Subtest: independent process race: two verifiers, same claim, one commit only
+ok 189 - independent process race: two verifiers, same claim, one commit only
+  ---
+  duration_ms: 93.022296
+  type: 'test'
+  ...
+# Subtest: independent processes: identical command/key safely replays rather than posts twice
+ok 190 - independent processes: identical command/key safely replays rather than posts twice
+  ---
+  duration_ms: 62.08508
+  type: 'test'
+  ...
+# Subtest: receipt reservation race with two distinct keys has one commit
+ok 191 - receipt reservation race with two distinct keys has one commit
+  ---
+  duration_ms: 78.302497
+  type: 'test'
+  ...
+# Subtest: independent SQL line reconciliation matches adapter balance and exact allocation
+ok 192 - independent SQL line reconciliation matches adapter balance and exact allocation
+  ---
+  duration_ms: 16.355917
+  type: 'test'
+  ...
+# Subtest: bigint values larger than JS safe integer remain exact across database reopen
+ok 193 - bigint values larger than JS safe integer remain exact across database reopen
+  ---
+  duration_ms: 15.558651
+  type: 'test'
+  ...
+# Subtest: scope mismatch is independently rejected by relational trigger
+ok 194 - scope mismatch is independently rejected by relational trigger
+  ---
+  duration_ms: 16.212555
+  type: 'test'
+  ...
+# Subtest: same business source cannot be provisioned under a different snapshot ID
+ok 195 - same business source cannot be provisioned under a different snapshot ID
+  ---
+  duration_ms: 4.594319
+  type: 'test'
+  ...
+# Subtest: duplicate evidence digest denied even with a different document ID
+ok 196 - duplicate evidence digest denied even with a different document ID
+  ---
+  duration_ms: 4.570608
+  type: 'test'
+  ...
+1..196
+# tests 196
+# suites 0
+# pass 196
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1184.290099
