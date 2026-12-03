@@ -578,7 +578,13 @@ export async function renderCertificate(
             element.signatory_id, signatories, selectedMinistry
           );
           if (!signatory) {
-            if (strictArtwork) throw new Error("A visible certificate signatory is missing, inactive, or ambiguous for the selected ministry. Check Certificate Studio.");
+            // Existing deleted/unassigned/inactive fixed anchors intentionally render
+            // nothing. The bulk preview explicitly lists these legacy slots.
+            // An intended dynamic ministry slot must resolve exactly once.
+            const anchor = signatories.find(item => item.id === element.signatory_id);
+            const expectsDynamic = element.signatory_id === DYNAMIC_SIGNATORY_SLOT ||
+              (anchor?.is_active && anchor.display_type === "dynamic");
+            if (strictArtwork && expectsDynamic) throw new Error("A visible certificate signatory is missing, inactive, or ambiguous for the selected ministry. Check Certificate Studio.");
             break;
           }
 

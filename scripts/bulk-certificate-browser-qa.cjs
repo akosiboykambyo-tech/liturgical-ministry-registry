@@ -74,7 +74,7 @@ async function run(browser,name,fn){
     const total=rows.length,offset=Number(u.searchParams.get("offset")||0),limit=Number(u.searchParams.get("limit")||rows.length);
     rows=rows.slice(offset,offset+limit);
     if(select==="uid")rows=rows.map(x=>({uid:x.uid}));
-    if(select==="id"||select?.startsWith("id,"))rows=rows.map(x=>({id:x.id}));
+    if(select==="id"||select?.startsWith("id,matched_memberships"))rows=rows.map(x=>({id:x.id}));
     return json(rows,200,{"content-range":total?offset+"-"+(offset+rows.length-1)+"/"+total:"*/0"});
    }
    return json([]);
@@ -243,6 +243,16 @@ async function checkPixels(page,image,signatoryIndex){
    assert.equal(downloads,0);
    return {partialFile:false};
   });
+  await run(browser,"legacy deleted signatory slot warns without changing the template",async(page)=>{
+   reset([member(1)]);
+   designs[0].value.elements.push({id:"legacy-deleted",type:"signatory",signatory_id:"deleted-legacy",x:100,y:500,width:100,height:50,visible:true});
+   const d=await selectAll(page);
+   await d.getByRole("note").filter({hasText:"1 obsolete, unassigned or inactive signatory slot"}).waitFor();
+   const a=await download(page,d,"Generate Print-Ready PDF","legacy-compatible.pdf");
+   pdfInfo(a.file,1,279.4,215.9);
+   const sample=samplePage(a.file,1,data[0].uid,0);
+   return {legacyWarning:true,ink:await checkPixels(page,sample.image,0)};
+  });
   await run(browser,"no valid assignments disables export",async(page)=>{
    reset([member(1,{expiration:null}),member(2,{status:"Pending Verification"})]);
    const d=await selectAll(page);
@@ -250,5 +260,5 @@ async function checkPixels(page,image,signatoryIndex){
    return {excluded:2};
   });
  }finally{await browser.close();fs.writeFileSync(path.join(out,"results.json"),JSON.stringify(results,null,2));console.log(JSON.stringify(results,null,2));}
- assert.equal(results.length,8);assert.ok(results.every(r=>r.result==="PASS"),"Bulk acceptance failed");
+ assert.equal(results.length,9);assert.ok(results.every(r=>r.result==="PASS"),"Bulk acceptance failed");
 })().catch(e=>{console.error(e);process.exitCode=1;});

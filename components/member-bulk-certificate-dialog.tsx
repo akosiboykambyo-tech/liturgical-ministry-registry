@@ -241,6 +241,11 @@ export function BulkCertificateDialog({
   const parts = certificateBatchParts(eligible);
   const currentPart = parts[completedParts];
   const finished = parts.length > 0 && completedParts === parts.length;
+  const obsoleteSlots = preview?.design.settings.elements.filter(element =>
+    element.type === "signatory" && element.visible !== false &&
+    element.signatory_id !== "__dynamic_ministry_signatory__" &&
+    !preview.design.signatories.some(signatory => signatory.id === element.signatory_id && signatory.is_active)
+  ).length ?? 0;
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!generating) onOpenChange(next); }}>
@@ -292,6 +297,11 @@ export function BulkCertificateDialog({
               </div>
             </div>
 
+            {obsoleteSlots > 0 && (
+              <div role="note" className="border-l-4 border-[#7A4E00] bg-[#FAF5E9] px-4 py-3 text-sm text-[#7A4E00]">
+                {obsoleteSlots} obsolete, unassigned or inactive signatory slot(s) in the saved design will remain blank, as in existing certificate previews. Review Certificate Studio if you expect those slots to contain signatures. Active ministry signing artwork is still required.
+              </div>
+            )}
             {parts.length > 1 && (
               <div role="status" className="border-l-[3px] border-[#890022] bg-[#F8F1F3] px-4 py-3 text-sm text-[#52212F]">
                 {parts.length} PDFs · up to {MAX_BULK_CERTIFICATES} pages each. Download each numbered part in order; records are rechecked before each file.

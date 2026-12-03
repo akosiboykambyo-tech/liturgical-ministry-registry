@@ -4,10 +4,11 @@ import { getExpirationStatus } from "@/lib/constants";
 /** Matches the approved inclusive annual-validity certificate gate.
  * This batch preflight never alters member data, issuance counts or validity.
  */
-export type BulkCertificateMember = Member & { member_ministries: MemberMinistry[] };
+type BulkCertificateAssignment = Pick<MemberMinistry, "id" | "member_id" | "ministry" | "status" | "expiration_date">;
+export type BulkCertificateMember = Pick<Member, "id" | "uid" | "first_name" | "last_name" | "parish" | "ministries"> & { member_ministries: BulkCertificateAssignment[] };
 export type BulkCertificateEntry = {
   member: BulkCertificateMember;
-  assignment: MemberMinistry;
+  assignment: BulkCertificateAssignment;
 };
 export type BulkCertificateExclusion = {
   memberId: string;
