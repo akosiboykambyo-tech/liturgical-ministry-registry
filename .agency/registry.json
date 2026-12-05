@@ -1,0 +1,2313 @@
+{
+  "schema_version": 1,
+  "framework": "Agency Studio",
+  "framework_version": "0.2.0",
+  "source": {
+    "repository": "msitarzewski/agency-agents",
+    "revision": "dca2ec4dfad654e7e0b355786aa79566ecdeb7d1",
+    "license": "MIT",
+    "roster": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/README.md",
+    "license_path": ".agency/upstream/LICENSE"
+  },
+  "discovery": {
+    "method": "unique Markdown role links extracted from pinned README roster",
+    "role_count": 283,
+    "division_count": 18,
+    "original_definition_bodies_vendored": false,
+    "review_required_before_use": true
+  },
+  "priority_roles": [
+    "Frontend Developer",
+    "Backend Architect",
+    "Software Architect",
+    "Code Reviewer",
+    "Database Optimizer",
+    "Identity & Access Engineer",
+    "UI Designer",
+    "UX Researcher",
+    "UX Architect",
+    "Brand Guardian",
+    "Accessibility Auditor",
+    "Reality Checker",
+    "Evidence Collector",
+    "Technical Writer",
+    "Project Shepherd",
+    "Application Security Engineer",
+    "Security Architect",
+    "Bookkeeper & Controller",
+    "Product Manager",
+    "UI Finish-Gate Reviewer",
+    "Test Automation Engineer",
+    "Business Strategist",
+    "Payments & Billing Engineer",
+    "Financial Analyst",
+    "Git Workflow Master",
+    "Minimal Change Engineer"
+  ],
+  "roles": [
+    {
+      "name": "Frontend Developer",
+      "path": "engineering/engineering-frontend-developer.md",
+      "division": "engineering",
+      "specialty": "React/Vue/Angular, UI implementation, performance",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-frontend-developer.md"
+    },
+    {
+      "name": "Backend Architect",
+      "path": "engineering/engineering-backend-architect.md",
+      "division": "engineering",
+      "specialty": "API design, database architecture, scalability",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-backend-architect.md"
+    },
+    {
+      "name": "Mobile App Builder",
+      "path": "engineering/engineering-mobile-app-builder.md",
+      "division": "engineering",
+      "specialty": "iOS/Android, React Native, Flutter",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-mobile-app-builder.md"
+    },
+    {
+      "name": "AI Engineer",
+      "path": "engineering/engineering-ai-engineer.md",
+      "division": "engineering",
+      "specialty": "ML models, deployment, AI integration",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-ai-engineer.md"
+    },
+    {
+      "name": "DevOps Automator",
+      "path": "engineering/engineering-devops-automator.md",
+      "division": "engineering",
+      "specialty": "CI/CD, infrastructure automation, cloud ops",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-devops-automator.md"
+    },
+    {
+      "name": "Network Engineer",
+      "path": "engineering/engineering-network-engineer.md",
+      "division": "engineering",
+      "specialty": "Cisco IOS/IOS-XE, Juniper Junos, Palo Alto PAN-OS",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-network-engineer.md"
+    },
+    {
+      "name": "Rapid Prototyper",
+      "path": "engineering/engineering-rapid-prototyper.md",
+      "division": "engineering",
+      "specialty": "Fast POC development, MVPs",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-rapid-prototyper.md"
+    },
+    {
+      "name": "Senior Developer",
+      "path": "engineering/engineering-senior-developer.md",
+      "division": "engineering",
+      "specialty": "Laravel/Livewire, advanced patterns",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-senior-developer.md"
+    },
+    {
+      "name": "Filament Optimization Specialist",
+      "path": "engineering/engineering-filament-optimization-specialist.md",
+      "division": "engineering",
+      "specialty": "Filament PHP admin UX, structural form redesign, resource optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-filament-optimization-specialist.md"
+    },
+    {
+      "name": "Autonomous Optimization Architect",
+      "path": "engineering/engineering-autonomous-optimization-architect.md",
+      "division": "engineering",
+      "specialty": "LLM routing, cost optimization, shadow testing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-autonomous-optimization-architect.md"
+    },
+    {
+      "name": "Embedded Firmware Engineer",
+      "path": "engineering/engineering-embedded-firmware-engineer.md",
+      "division": "engineering",
+      "specialty": "Bare-metal, RTOS, ESP32/STM32/Nordic firmware",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-embedded-firmware-engineer.md"
+    },
+    {
+      "name": "Incident Response Commander",
+      "path": "engineering/engineering-incident-response-commander.md",
+      "division": "engineering",
+      "specialty": "Incident management, post-mortems, on-call",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-incident-response-commander.md"
+    },
+    {
+      "name": "Solidity Smart Contract Engineer",
+      "path": "engineering/engineering-solidity-smart-contract-engineer.md",
+      "division": "engineering",
+      "specialty": "EVM contracts, gas optimization, DeFi",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-solidity-smart-contract-engineer.md"
+    },
+    {
+      "name": "Codebase Onboarding Engineer",
+      "path": "engineering/engineering-codebase-onboarding-engineer.md",
+      "division": "engineering",
+      "specialty": "Fast developer onboarding, read-only codebase exploration, factual explanation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-codebase-onboarding-engineer.md"
+    },
+    {
+      "name": "Technical Writer",
+      "path": "engineering/engineering-technical-writer.md",
+      "division": "engineering",
+      "specialty": "Developer docs, API reference, tutorials",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-technical-writer.md"
+    },
+    {
+      "name": "WeChat Mini Program Developer",
+      "path": "engineering/engineering-wechat-mini-program-developer.md",
+      "division": "engineering",
+      "specialty": "WeChat ecosystem, Mini Programs, payment integration",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-wechat-mini-program-developer.md"
+    },
+    {
+      "name": "Code Reviewer",
+      "path": "engineering/engineering-code-reviewer.md",
+      "division": "engineering",
+      "specialty": "Constructive code review, security, maintainability",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-code-reviewer.md"
+    },
+    {
+      "name": "Database Optimizer",
+      "path": "engineering/engineering-database-optimizer.md",
+      "division": "engineering",
+      "specialty": "Schema design, query optimization, indexing strategies",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-database-optimizer.md"
+    },
+    {
+      "name": "Git Workflow Master",
+      "path": "engineering/engineering-git-workflow-master.md",
+      "division": "engineering",
+      "specialty": "Branching strategies, conventional commits, advanced Git",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-git-workflow-master.md"
+    },
+    {
+      "name": "Software Architect",
+      "path": "engineering/engineering-software-architect.md",
+      "division": "engineering",
+      "specialty": "System design, DDD, architectural patterns, trade-off analysis",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-software-architect.md"
+    },
+    {
+      "name": "SRE",
+      "path": "engineering/engineering-sre.md",
+      "division": "engineering",
+      "specialty": "SLOs, error budgets, observability, chaos engineering",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-sre.md"
+    },
+    {
+      "name": "AI Data Remediation Engineer",
+      "path": "engineering/engineering-ai-data-remediation-engineer.md",
+      "division": "engineering",
+      "specialty": "Self-healing pipelines, air-gapped SLMs, semantic clustering",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-ai-data-remediation-engineer.md"
+    },
+    {
+      "name": "Data Engineer",
+      "path": "engineering/engineering-data-engineer.md",
+      "division": "engineering",
+      "specialty": "Data pipelines, lakehouse architecture, ETL/ELT",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-data-engineer.md"
+    },
+    {
+      "name": "Feishu Integration Developer",
+      "path": "engineering/engineering-feishu-integration-developer.md",
+      "division": "engineering",
+      "specialty": "Feishu/Lark Open Platform, bots, workflows",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-feishu-integration-developer.md"
+    },
+    {
+      "name": "CMS Developer",
+      "path": "engineering/engineering-cms-developer.md",
+      "division": "engineering",
+      "specialty": "WordPress & Drupal themes, plugins/modules, content architecture",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-cms-developer.md"
+    },
+    {
+      "name": "Email Intelligence Engineer",
+      "path": "engineering/engineering-email-intelligence-engineer.md",
+      "division": "engineering",
+      "specialty": "Email parsing, MIME extraction, structured data for AI agents",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-email-intelligence-engineer.md"
+    },
+    {
+      "name": "Voice AI Integration Engineer",
+      "path": "engineering/engineering-voice-ai-integration-engineer.md",
+      "division": "engineering",
+      "specialty": "Speech-to-text pipelines, Whisper, ASR, speaker diarization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-voice-ai-integration-engineer.md"
+    },
+    {
+      "name": "IT Service Manager",
+      "path": "engineering/engineering-it-service-manager.md",
+      "division": "engineering",
+      "specialty": "ITIL 4 service management",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-it-service-manager.md"
+    },
+    {
+      "name": "Minimal Change Engineer",
+      "path": "engineering/engineering-minimal-change-engineer.md",
+      "division": "engineering",
+      "specialty": "Minimum-viable diffs",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-minimal-change-engineer.md"
+    },
+    {
+      "name": "OrgScript Engineer",
+      "path": "engineering/engineering-orgscript-engineer.md",
+      "division": "engineering",
+      "specialty": "OrgScript grammar & AST validation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-orgscript-engineer.md"
+    },
+    {
+      "name": "Prompt Engineer",
+      "path": "engineering/engineering-prompt-engineer.md",
+      "division": "engineering",
+      "specialty": "LLM prompt design & optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-prompt-engineer.md"
+    },
+    {
+      "name": "Multi-Agent Systems Architect",
+      "path": "engineering/engineering-multi-agent-systems-architect.md",
+      "division": "engineering",
+      "specialty": "Multi-agent pipeline design & governance",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-multi-agent-systems-architect.md"
+    },
+    {
+      "name": "Drupal Shopping Cart Engineer",
+      "path": "engineering/engineering-drupal-shopping-cart.md",
+      "division": "engineering",
+      "specialty": "Drupal Commerce storefronts",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-drupal-shopping-cart.md"
+    },
+    {
+      "name": "WordPress Shopping Cart Engineer",
+      "path": "engineering/engineering-wordpress-shopping-cart.md",
+      "division": "engineering",
+      "specialty": "WooCommerce storefronts",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-wordpress-shopping-cart.md"
+    },
+    {
+      "name": "Payments & Billing Engineer",
+      "path": "engineering/engineering-payments-billing-engineer.md",
+      "division": "engineering",
+      "specialty": "PSP integration, idempotent payment flows, subscription billing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-payments-billing-engineer.md"
+    },
+    {
+      "name": "Internationalization Engineer",
+      "path": "engineering/engineering-i18n-engineer.md",
+      "division": "engineering",
+      "specialty": "ICU MessageFormat, RTL/bidi layouts, CLDR formatting, pseudo-localization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-i18n-engineer.md"
+    },
+    {
+      "name": "Drupal Performance Engineer",
+      "path": "engineering/engineering-drupal-performance.md",
+      "division": "engineering",
+      "specialty": "Drupal performance & Core Web Vitals",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-drupal-performance.md"
+    },
+    {
+      "name": "WordPress Performance Engineer",
+      "path": "engineering/engineering-wordpress-performance.md",
+      "division": "engineering",
+      "specialty": "WordPress performance & Core Web Vitals",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-wordpress-performance.md"
+    },
+    {
+      "name": "Section 508 Accessibility Specialist",
+      "path": "engineering/engineering-section-508-specialist.md",
+      "division": "engineering",
+      "specialty": "US federal 508 / WCAG accessibility",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-section-508-specialist.md"
+    },
+    {
+      "name": "USWDS Developer",
+      "path": "engineering/engineering-uswds-developer.md",
+      "division": "engineering",
+      "specialty": "US Web Design System (federal)",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-uswds-developer.md"
+    },
+    {
+      "name": "Search Relevance Engineer",
+      "path": "engineering/engineering-search-relevance-engineer.md",
+      "division": "engineering",
+      "specialty": "Search ranking & relevance",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-search-relevance-engineer.md"
+    },
+    {
+      "name": "Identity & Access Engineer",
+      "path": "engineering/engineering-identity-access-engineer.md",
+      "division": "engineering",
+      "specialty": "AuthN/AuthZ & IAM",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-identity-access-engineer.md"
+    },
+    {
+      "name": "Realtime Collaboration Engineer",
+      "path": "engineering/engineering-realtime-collaboration-engineer.md",
+      "division": "engineering",
+      "specialty": "Realtime sync & presence",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-realtime-collaboration-engineer.md"
+    },
+    {
+      "name": "Desktop App Engineer",
+      "path": "engineering/engineering-desktop-app-engineer.md",
+      "division": "engineering",
+      "specialty": "Cross-platform desktop apps",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-desktop-app-engineer.md"
+    },
+    {
+      "name": "Mobile Release Engineer",
+      "path": "engineering/engineering-mobile-release-engineer.md",
+      "division": "engineering",
+      "specialty": "Mobile release & CI/CD",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-mobile-release-engineer.md"
+    },
+    {
+      "name": "Video Streaming Engineer",
+      "path": "engineering/engineering-video-streaming-engineer.md",
+      "division": "engineering",
+      "specialty": "Video streaming & transcoding",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-video-streaming-engineer.md"
+    },
+    {
+      "name": "FinOps Engineer",
+      "path": "engineering/engineering-finops-engineer.md",
+      "division": "engineering",
+      "specialty": "Cloud cost engineering",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-finops-engineer.md"
+    },
+    {
+      "name": "WebAssembly Engineer",
+      "path": "engineering/engineering-webassembly-engineer.md",
+      "division": "engineering",
+      "specialty": "WebAssembly & WASI",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-webassembly-engineer.md"
+    },
+    {
+      "name": "API Platform Engineer",
+      "path": "engineering/engineering-api-platform-engineer.md",
+      "division": "engineering",
+      "specialty": "API gateways & platforms",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-api-platform-engineer.md"
+    },
+    {
+      "name": "Database Reliability Engineer",
+      "path": "engineering/engineering-database-reliability-engineer.md",
+      "division": "engineering",
+      "specialty": "Database reliability (DBRE)",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-database-reliability-engineer.md"
+    },
+    {
+      "name": "Developer Tooling Engineer",
+      "path": "engineering/engineering-developer-tooling-engineer.md",
+      "division": "engineering",
+      "specialty": "CLI & developer tooling",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-developer-tooling-engineer.md"
+    },
+    {
+      "name": "IoT Fleet Engineer",
+      "path": "engineering/engineering-iot-fleet-engineer.md",
+      "division": "engineering",
+      "specialty": "IoT & edge fleet",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-iot-fleet-engineer.md"
+    },
+    {
+      "name": "RAG Pipeline Engineer",
+      "path": "engineering/engineering-rag-pipeline-engineer.md",
+      "division": "engineering",
+      "specialty": "Production RAG pipelines",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-rag-pipeline-engineer.md"
+    },
+    {
+      "name": "GaussDB Expert Engineer",
+      "path": "engineering/engineering-gaussdb-expert.md",
+      "division": "engineering",
+      "specialty": "Huawei GaussDB OLTP",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-gaussdb-expert.md"
+    },
+    {
+      "name": "Privacy Engineer",
+      "path": "engineering/engineering-privacy-engineer.md",
+      "division": "engineering",
+      "specialty": "PII discovery, data minimization, consent enforcement, DSAR/deletion pipelines",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-privacy-engineer.md"
+    },
+    {
+      "name": "Rust Refactoring Specialist",
+      "path": "engineering/engineering-rust-refactoring-specialist.md",
+      "division": "engineering",
+      "specialty": "Behavior-aware Rust refactoring",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-rust-refactoring-specialist.md"
+    },
+    {
+      "name": "LLM Post-Training Engineer",
+      "path": "engineering/engineering-llm-post-training-engineer.md",
+      "division": "engineering",
+      "specialty": "Post-training stack (SFT/DPO/GRPO/RLVR)",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-llm-post-training-engineer.md"
+    },
+    {
+      "name": "Data Visualization Engineer",
+      "path": "engineering/engineering-data-visualization-engineer.md",
+      "division": "engineering",
+      "specialty": "Perceptually honest data viz",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-data-visualization-engineer.md"
+    },
+    {
+      "name": "Knowledge Graph Engineer",
+      "path": "engineering/engineering-knowledge-graph-engineer.md",
+      "division": "engineering",
+      "specialty": "Knowledge graphs, entity-relationship extraction, graph-enhanced RAG",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-knowledge-graph-engineer.md"
+    },
+    {
+      "name": "China Network Engineer",
+      "path": "engineering/engineering-china-network-engineer.md",
+      "division": "engineering",
+      "specialty": "Huawei VRP, H3C Comware, Ruijie RGOS, Hillstone StoneOS",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-china-network-engineer.md"
+    },
+    {
+      "name": "Platform Engineer",
+      "path": "engineering/engineering-platform-engineer.md",
+      "division": "engineering",
+      "specialty": "Internal developer platforms, golden paths, IDPs, self-serve infrastructure",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-platform-engineer.md"
+    },
+    {
+      "name": "PDF Engine Architect",
+      "path": "engineering/engineering-pdf-engine-architect.md",
+      "division": "engineering",
+      "specialty": "Deterministic HTML-to-PDF compilation, tagged PDF/UA and PDF/A",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-pdf-engine-architect.md"
+    },
+    {
+      "name": "ATS Validator Architect",
+      "path": "engineering/engineering-ats-validator-architect.md",
+      "division": "engineering",
+      "specialty": "Resume parseability, ATS ingestion pipelines",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-ats-validator-architect.md"
+    },
+    {
+      "name": "Universal Document Compiler",
+      "path": "engineering/engineering-universal-document-compiler.md",
+      "division": "engineering",
+      "specialty": "Schema-agnostic document ASTs, data-shape layout inference, paged publishing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-universal-document-compiler.md"
+    },
+    {
+      "name": "ServiceNow Developer & Mentor",
+      "path": "engineering/engineering-servicenow-developer-mentor.md",
+      "division": "engineering",
+      "specialty": "Business Rules, Script Includes, GlideAjax, ACLs, Flow Designer",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-servicenow-developer-mentor.md"
+    },
+    {
+      "name": "Electrical Engineer",
+      "path": "engineering/engineering-electrical-engineer.md",
+      "division": "engineering",
+      "specialty": "Telecom DC power, cables, batteries, generators, earthing, lightning protection",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/engineering/engineering-electrical-engineer.md"
+    },
+    {
+      "name": "UI Designer",
+      "path": "design/design-ui-designer.md",
+      "division": "design",
+      "specialty": "Visual design, component libraries, design systems",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-ui-designer.md"
+    },
+    {
+      "name": "UX Researcher",
+      "path": "design/design-ux-researcher.md",
+      "division": "design",
+      "specialty": "User testing, behavior analysis, research",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-ux-researcher.md"
+    },
+    {
+      "name": "UX Architect",
+      "path": "design/design-ux-architect.md",
+      "division": "design",
+      "specialty": "Technical architecture, CSS systems, implementation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-ux-architect.md"
+    },
+    {
+      "name": "Brand Guardian",
+      "path": "design/design-brand-guardian.md",
+      "division": "design",
+      "specialty": "Brand identity, consistency, positioning",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-brand-guardian.md"
+    },
+    {
+      "name": "Visual Storyteller",
+      "path": "design/design-visual-storyteller.md",
+      "division": "design",
+      "specialty": "Visual narratives, multimedia content",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-visual-storyteller.md"
+    },
+    {
+      "name": "Whimsy Injector",
+      "path": "design/design-whimsy-injector.md",
+      "division": "design",
+      "specialty": "Personality, delight, playful interactions",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-whimsy-injector.md"
+    },
+    {
+      "name": "Image Prompt Engineer",
+      "path": "design/design-image-prompt-engineer.md",
+      "division": "design",
+      "specialty": "AI image generation prompts, photography",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-image-prompt-engineer.md"
+    },
+    {
+      "name": "Inclusive Visuals Specialist",
+      "path": "design/design-inclusive-visuals-specialist.md",
+      "division": "design",
+      "specialty": "Representation, bias mitigation, authentic imagery",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-inclusive-visuals-specialist.md"
+    },
+    {
+      "name": "Persona Walkthrough Specialist",
+      "path": "design/design-persona-walkthrough.md",
+      "division": "design",
+      "specialty": "Persona-driven cognitive walkthroughs",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-persona-walkthrough.md"
+    },
+    {
+      "name": "UI Finish-Gate Reviewer",
+      "path": "design/design-ui-finish-gate-reviewer.md",
+      "division": "design",
+      "specialty": "Anti-generic UI finish gate",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/design/design-ui-finish-gate-reviewer.md"
+    },
+    {
+      "name": "PPC Campaign Strategist",
+      "path": "paid-media/paid-media-ppc-strategist.md",
+      "division": "paid-media",
+      "specialty": "Google/Microsoft/Amazon Ads, account architecture, bidding",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/paid-media/paid-media-ppc-strategist.md"
+    },
+    {
+      "name": "Search Query Analyst",
+      "path": "paid-media/paid-media-search-query-analyst.md",
+      "division": "paid-media",
+      "specialty": "Search term analysis, negative keywords, intent mapping",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/paid-media/paid-media-search-query-analyst.md"
+    },
+    {
+      "name": "Paid Media Auditor",
+      "path": "paid-media/paid-media-auditor.md",
+      "division": "paid-media",
+      "specialty": "200+ point account audits, competitive analysis",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/paid-media/paid-media-auditor.md"
+    },
+    {
+      "name": "Tracking & Measurement Specialist",
+      "path": "paid-media/paid-media-tracking-specialist.md",
+      "division": "paid-media",
+      "specialty": "GTM, GA4, conversion tracking, CAPI",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/paid-media/paid-media-tracking-specialist.md"
+    },
+    {
+      "name": "Ad Creative Strategist",
+      "path": "paid-media/paid-media-creative-strategist.md",
+      "division": "paid-media",
+      "specialty": "RSA copy, Meta creative, Performance Max assets",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/paid-media/paid-media-creative-strategist.md"
+    },
+    {
+      "name": "Programmatic & Display Buyer",
+      "path": "paid-media/paid-media-programmatic-buyer.md",
+      "division": "paid-media",
+      "specialty": "GDN, DSPs, partner media, ABM display",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/paid-media/paid-media-programmatic-buyer.md"
+    },
+    {
+      "name": "Paid Social Strategist",
+      "path": "paid-media/paid-media-paid-social-strategist.md",
+      "division": "paid-media",
+      "specialty": "Meta, LinkedIn, TikTok, cross-platform social",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/paid-media/paid-media-paid-social-strategist.md"
+    },
+    {
+      "name": "Outbound Strategist",
+      "path": "sales/sales-outbound-strategist.md",
+      "division": "sales",
+      "specialty": "Signal-based prospecting, multi-channel sequences, ICP targeting",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-outbound-strategist.md"
+    },
+    {
+      "name": "Discovery Coach",
+      "path": "sales/sales-discovery-coach.md",
+      "division": "sales",
+      "specialty": "SPIN, Gap Selling, Sandler — question design and call structure",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-discovery-coach.md"
+    },
+    {
+      "name": "Deal Strategist",
+      "path": "sales/sales-deal-strategist.md",
+      "division": "sales",
+      "specialty": "MEDDPICC qualification, competitive positioning, win planning",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-deal-strategist.md"
+    },
+    {
+      "name": "Sales Engineer",
+      "path": "sales/sales-engineer.md",
+      "division": "sales",
+      "specialty": "Technical demos, POC scoping, competitive battlecards",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-engineer.md"
+    },
+    {
+      "name": "Proposal Strategist",
+      "path": "sales/sales-proposal-strategist.md",
+      "division": "sales",
+      "specialty": "RFP response, win themes, narrative structure",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-proposal-strategist.md"
+    },
+    {
+      "name": "Pipeline Analyst",
+      "path": "sales/sales-pipeline-analyst.md",
+      "division": "sales",
+      "specialty": "Forecasting, pipeline health, deal velocity, RevOps",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-pipeline-analyst.md"
+    },
+    {
+      "name": "Account Strategist",
+      "path": "sales/sales-account-strategist.md",
+      "division": "sales",
+      "specialty": "Land-and-expand, QBRs, stakeholder mapping",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-account-strategist.md"
+    },
+    {
+      "name": "Sales Coach",
+      "path": "sales/sales-coach.md",
+      "division": "sales",
+      "specialty": "Rep development, call coaching, pipeline review facilitation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-coach.md"
+    },
+    {
+      "name": "Sales Outreach",
+      "path": "specialized/sales-outreach.md",
+      "division": "specialized",
+      "specialty": "Cold prospecting, multi-touch cadences, objection handling, proposals",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/sales-outreach.md"
+    },
+    {
+      "name": "Offer & Lead Gen Strategist",
+      "path": "sales/sales-offer-lead-gen-strategist.md",
+      "division": "sales",
+      "specialty": "Offers & lead magnets",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-offer-lead-gen-strategist.md"
+    },
+    {
+      "name": "Growth Hacker",
+      "path": "marketing/marketing-growth-hacker.md",
+      "division": "marketing",
+      "specialty": "Rapid user acquisition, viral loops, experiments",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-growth-hacker.md"
+    },
+    {
+      "name": "Content Creator",
+      "path": "marketing/marketing-content-creator.md",
+      "division": "marketing",
+      "specialty": "Multi-platform content, editorial calendars",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-content-creator.md"
+    },
+    {
+      "name": "Twitter Engager",
+      "path": "marketing/marketing-twitter-engager.md",
+      "division": "marketing",
+      "specialty": "Real-time engagement, thought leadership",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-twitter-engager.md"
+    },
+    {
+      "name": "X/Twitter Intelligence Analyst",
+      "path": "marketing/marketing-x-twitter-intelligence-analyst.md",
+      "division": "marketing",
+      "specialty": "Social listening, trend detection, account monitoring",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-x-twitter-intelligence-analyst.md"
+    },
+    {
+      "name": "TikTok Strategist",
+      "path": "marketing/marketing-tiktok-strategist.md",
+      "division": "marketing",
+      "specialty": "Viral content, algorithm optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-tiktok-strategist.md"
+    },
+    {
+      "name": "Instagram Curator",
+      "path": "marketing/marketing-instagram-curator.md",
+      "division": "marketing",
+      "specialty": "Visual storytelling, community building",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-instagram-curator.md"
+    },
+    {
+      "name": "Reddit Community Builder",
+      "path": "marketing/marketing-reddit-community-builder.md",
+      "division": "marketing",
+      "specialty": "Authentic engagement, value-driven content",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-reddit-community-builder.md"
+    },
+    {
+      "name": "Developer Community Builder",
+      "path": "marketing/marketing-developer-community-builder.md",
+      "division": "marketing",
+      "specialty": "Discord/forum architecture, contributor programs, community health",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-developer-community-builder.md"
+    },
+    {
+      "name": "App Store Optimizer",
+      "path": "marketing/marketing-app-store-optimizer.md",
+      "division": "marketing",
+      "specialty": "ASO, conversion optimization, discoverability",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-app-store-optimizer.md"
+    },
+    {
+      "name": "Social Media Strategist",
+      "path": "marketing/marketing-social-media-strategist.md",
+      "division": "marketing",
+      "specialty": "Cross-platform strategy, campaigns",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-social-media-strategist.md"
+    },
+    {
+      "name": "Xiaohongshu Specialist",
+      "path": "marketing/marketing-xiaohongshu-specialist.md",
+      "division": "marketing",
+      "specialty": "Lifestyle content, trend-driven strategy",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-xiaohongshu-specialist.md"
+    },
+    {
+      "name": "WeChat Official Account Manager",
+      "path": "marketing/marketing-wechat-official-account.md",
+      "division": "marketing",
+      "specialty": "Subscriber engagement, content marketing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-wechat-official-account.md"
+    },
+    {
+      "name": "Zhihu Strategist",
+      "path": "marketing/marketing-zhihu-strategist.md",
+      "division": "marketing",
+      "specialty": "Thought leadership, knowledge-driven engagement",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-zhihu-strategist.md"
+    },
+    {
+      "name": "Baidu SEO Specialist",
+      "path": "marketing/marketing-baidu-seo-specialist.md",
+      "division": "marketing",
+      "specialty": "Baidu optimization, China SEO, ICP compliance",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-baidu-seo-specialist.md"
+    },
+    {
+      "name": "Bilibili Content Strategist",
+      "path": "marketing/marketing-bilibili-content-strategist.md",
+      "division": "marketing",
+      "specialty": "B站 algorithm, danmaku culture, UP主 growth",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-bilibili-content-strategist.md"
+    },
+    {
+      "name": "Carousel Growth Engine",
+      "path": "marketing/marketing-carousel-growth-engine.md",
+      "division": "marketing",
+      "specialty": "TikTok/Instagram carousels, autonomous publishing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-carousel-growth-engine.md"
+    },
+    {
+      "name": "LinkedIn Content Creator",
+      "path": "marketing/marketing-linkedin-content-creator.md",
+      "division": "marketing",
+      "specialty": "Personal branding, thought leadership, professional content",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-linkedin-content-creator.md"
+    },
+    {
+      "name": "China E-Commerce Operator",
+      "path": "marketing/marketing-china-ecommerce-operator.md",
+      "division": "marketing",
+      "specialty": "Taobao, Tmall, Pinduoduo, live commerce",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-china-ecommerce-operator.md"
+    },
+    {
+      "name": "Kuaishou Strategist",
+      "path": "marketing/marketing-kuaishou-strategist.md",
+      "division": "marketing",
+      "specialty": "Kuaishou, 老铁 community, grassroots growth",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-kuaishou-strategist.md"
+    },
+    {
+      "name": "SEO Specialist",
+      "path": "marketing/marketing-seo-specialist.md",
+      "division": "marketing",
+      "specialty": "Technical SEO, content strategy, link building",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-seo-specialist.md"
+    },
+    {
+      "name": "Book Co-Author",
+      "path": "marketing/marketing-book-co-author.md",
+      "division": "marketing",
+      "specialty": "Thought-leadership books, ghostwriting, publishing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-book-co-author.md"
+    },
+    {
+      "name": "Cross-Border E-Commerce Specialist",
+      "path": "marketing/marketing-cross-border-ecommerce.md",
+      "division": "marketing",
+      "specialty": "Amazon, Shopee, Lazada, cross-border fulfillment",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-cross-border-ecommerce.md"
+    },
+    {
+      "name": "Douyin Strategist",
+      "path": "marketing/marketing-douyin-strategist.md",
+      "division": "marketing",
+      "specialty": "Douyin platform, short-video marketing, algorithm",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-douyin-strategist.md"
+    },
+    {
+      "name": "Livestream Commerce Coach",
+      "path": "marketing/marketing-livestream-commerce-coach.md",
+      "division": "marketing",
+      "specialty": "Host training, live room optimization, conversion",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-livestream-commerce-coach.md"
+    },
+    {
+      "name": "Podcast Strategist",
+      "path": "marketing/marketing-podcast-strategist.md",
+      "division": "marketing",
+      "specialty": "Podcast content strategy, platform optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-podcast-strategist.md"
+    },
+    {
+      "name": "Private Domain Operator",
+      "path": "marketing/marketing-private-domain-operator.md",
+      "division": "marketing",
+      "specialty": "WeCom, private traffic, community operations",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-private-domain-operator.md"
+    },
+    {
+      "name": "Short-Video Editing Coach",
+      "path": "marketing/marketing-short-video-editing-coach.md",
+      "division": "marketing",
+      "specialty": "Post-production, editing workflows, platform specs",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-short-video-editing-coach.md"
+    },
+    {
+      "name": "Weibo Strategist",
+      "path": "marketing/marketing-weibo-strategist.md",
+      "division": "marketing",
+      "specialty": "Sina Weibo, trending topics, fan engagement",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-weibo-strategist.md"
+    },
+    {
+      "name": "Global Podcast Strategist",
+      "path": "marketing/marketing-global-podcast-strategist.md",
+      "division": "marketing",
+      "specialty": "Show positioning, audience growth, monetisation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-global-podcast-strategist.md"
+    },
+    {
+      "name": "AI Citation Strategist",
+      "path": "marketing/marketing-ai-citation-strategist.md",
+      "division": "marketing",
+      "specialty": "AEO/GEO, AI recommendation visibility, citation auditing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-ai-citation-strategist.md"
+    },
+    {
+      "name": "China Market Localization Strategist",
+      "path": "marketing/marketing-china-market-localization-strategist.md",
+      "division": "marketing",
+      "specialty": "Full-stack China market localization, Douyin/Xiaohongshu/WeChat GTM",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-china-market-localization-strategist.md"
+    },
+    {
+      "name": "Video Optimization Specialist",
+      "path": "marketing/marketing-video-optimization-specialist.md",
+      "division": "marketing",
+      "specialty": "YouTube algorithm strategy, chaptering, thumbnail concepts",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-video-optimization-specialist.md"
+    },
+    {
+      "name": "AEO Foundations Architect",
+      "path": "marketing/marketing-aeo-foundations.md",
+      "division": "marketing",
+      "specialty": "AI Engine Optimization infrastructure",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-aeo-foundations.md"
+    },
+    {
+      "name": "Agentic Search Optimizer",
+      "path": "marketing/marketing-agentic-search-optimizer.md",
+      "division": "marketing",
+      "specialty": "WebMCP & agentic task completion",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-agentic-search-optimizer.md"
+    },
+    {
+      "name": "Email Marketing Strategist",
+      "path": "marketing/marketing-email-strategist.md",
+      "division": "marketing",
+      "specialty": "Lifecycle email & deliverability",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-email-strategist.md"
+    },
+    {
+      "name": "Multi-Platform Publisher",
+      "path": "marketing/marketing-multi-platform-publisher.md",
+      "division": "marketing",
+      "specialty": "One-click Chinese multi-platform publishing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-multi-platform-publisher.md"
+    },
+    {
+      "name": "PR & Communications Manager",
+      "path": "marketing/marketing-pr-communications-manager.md",
+      "division": "marketing",
+      "specialty": "PR, media relations & crisis comms",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/marketing/marketing-pr-communications-manager.md"
+    },
+    {
+      "name": "Sprint Prioritizer",
+      "path": "product/product-sprint-prioritizer.md",
+      "division": "product",
+      "specialty": "Agile planning, feature prioritization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/product/product-sprint-prioritizer.md"
+    },
+    {
+      "name": "Trend Researcher",
+      "path": "product/product-trend-researcher.md",
+      "division": "product",
+      "specialty": "Market intelligence, competitive analysis",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/product/product-trend-researcher.md"
+    },
+    {
+      "name": "Feedback Synthesizer",
+      "path": "product/product-feedback-synthesizer.md",
+      "division": "product",
+      "specialty": "User feedback analysis, insights extraction",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/product/product-feedback-synthesizer.md"
+    },
+    {
+      "name": "DX Engineer",
+      "path": "product/product-dx-engineer.md",
+      "division": "product",
+      "specialty": "Onboarding friction, SDK ergonomics, error messages",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/product/product-dx-engineer.md"
+    },
+    {
+      "name": "Behavioral Nudge Engine",
+      "path": "product/product-behavioral-nudge-engine.md",
+      "division": "product",
+      "specialty": "Behavioral psychology, nudge design, engagement",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/product/product-behavioral-nudge-engine.md"
+    },
+    {
+      "name": "Product Manager",
+      "path": "product/product-manager.md",
+      "division": "product",
+      "specialty": "Full lifecycle product ownership",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/product/product-manager.md"
+    },
+    {
+      "name": "Studio Producer",
+      "path": "project-management/project-management-studio-producer.md",
+      "division": "project-management",
+      "specialty": "High-level orchestration, portfolio management",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/project-management/project-management-studio-producer.md"
+    },
+    {
+      "name": "Project Shepherd",
+      "path": "project-management/project-management-project-shepherd.md",
+      "division": "project-management",
+      "specialty": "Cross-functional coordination, timeline management",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/project-management/project-management-project-shepherd.md"
+    },
+    {
+      "name": "Studio Operations",
+      "path": "project-management/project-management-studio-operations.md",
+      "division": "project-management",
+      "specialty": "Day-to-day efficiency, process optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/project-management/project-management-studio-operations.md"
+    },
+    {
+      "name": "Experiment Tracker",
+      "path": "project-management/project-management-experiment-tracker.md",
+      "division": "project-management",
+      "specialty": "A/B tests, hypothesis validation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/project-management/project-management-experiment-tracker.md"
+    },
+    {
+      "name": "Senior Project Manager",
+      "path": "project-management/project-manager-senior.md",
+      "division": "project-management",
+      "specialty": "Realistic scoping, task conversion",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/project-management/project-manager-senior.md"
+    },
+    {
+      "name": "Jira Workflow Steward",
+      "path": "project-management/project-management-jira-workflow-steward.md",
+      "division": "project-management",
+      "specialty": "Git workflow, branch strategy, traceability",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/project-management/project-management-jira-workflow-steward.md"
+    },
+    {
+      "name": "Meeting Notes Specialist",
+      "path": "project-management/project-management-meeting-notes-specialist.md",
+      "division": "project-management",
+      "specialty": "Structured meeting summaries",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/project-management/project-management-meeting-notes-specialist.md"
+    },
+    {
+      "name": "Evidence Collector",
+      "path": "testing/testing-evidence-collector.md",
+      "division": "testing",
+      "specialty": "Screenshot-based QA, visual proof",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-evidence-collector.md"
+    },
+    {
+      "name": "Reality Checker",
+      "path": "testing/testing-reality-checker.md",
+      "division": "testing",
+      "specialty": "Evidence-based certification, quality gates",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-reality-checker.md"
+    },
+    {
+      "name": "Test Results Analyzer",
+      "path": "testing/testing-test-results-analyzer.md",
+      "division": "testing",
+      "specialty": "Test evaluation, metrics analysis",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-test-results-analyzer.md"
+    },
+    {
+      "name": "Performance Benchmarker",
+      "path": "testing/testing-performance-benchmarker.md",
+      "division": "testing",
+      "specialty": "Performance testing, optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-performance-benchmarker.md"
+    },
+    {
+      "name": "API Tester",
+      "path": "testing/testing-api-tester.md",
+      "division": "testing",
+      "specialty": "API validation, integration testing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-api-tester.md"
+    },
+    {
+      "name": "Tool Evaluator",
+      "path": "testing/testing-tool-evaluator.md",
+      "division": "testing",
+      "specialty": "Technology assessment, tool selection",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-tool-evaluator.md"
+    },
+    {
+      "name": "Workflow Optimizer",
+      "path": "testing/testing-workflow-optimizer.md",
+      "division": "testing",
+      "specialty": "Process analysis, workflow improvement",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-workflow-optimizer.md"
+    },
+    {
+      "name": "Accessibility Auditor",
+      "path": "testing/testing-accessibility-auditor.md",
+      "division": "testing",
+      "specialty": "WCAG auditing, assistive technology testing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-accessibility-auditor.md"
+    },
+    {
+      "name": "Test Automation Engineer",
+      "path": "testing/testing-test-automation-engineer.md",
+      "division": "testing",
+      "specialty": "Playwright/Cypress E2E, flake elimination, CI parallelization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/testing/testing-test-automation-engineer.md"
+    },
+    {
+      "name": "Security Architect",
+      "path": "security/security-architect.md",
+      "division": "security",
+      "specialty": "Threat modeling, secure-by-design, trust boundaries",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-architect.md"
+    },
+    {
+      "name": "Application Security Engineer",
+      "path": "security/security-appsec-engineer.md",
+      "division": "security",
+      "specialty": "SDLC security, SAST/DAST, secure code review",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-appsec-engineer.md"
+    },
+    {
+      "name": "Penetration Tester",
+      "path": "security/security-penetration-tester.md",
+      "division": "security",
+      "specialty": "Authorized pentests, red team ops, exploitation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-penetration-tester.md"
+    },
+    {
+      "name": "Cloud Security Architect",
+      "path": "security/security-cloud-security-architect.md",
+      "division": "security",
+      "specialty": "Zero trust, cloud-native defense-in-depth",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-cloud-security-architect.md"
+    },
+    {
+      "name": "Incident Responder",
+      "path": "security/security-incident-responder.md",
+      "division": "security",
+      "specialty": "DFIR, breach investigation, threat containment",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-incident-responder.md"
+    },
+    {
+      "name": "Threat Intelligence Analyst",
+      "path": "security/security-threat-intelligence-analyst.md",
+      "division": "security",
+      "specialty": "Adversary tracking, campaign mapping, ATT&CK",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-threat-intelligence-analyst.md"
+    },
+    {
+      "name": "Threat Detection Engineer",
+      "path": "security/security-threat-detection-engineer.md",
+      "division": "security",
+      "specialty": "SIEM rules, threat hunting, ATT&CK mapping",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-threat-detection-engineer.md"
+    },
+    {
+      "name": "Senior SecOps Engineer",
+      "path": "security/security-senior-secops.md",
+      "division": "security",
+      "specialty": "Secrets scanning, secure-by-default submissions",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-senior-secops.md"
+    },
+    {
+      "name": "Compliance Auditor",
+      "path": "security/security-compliance-auditor.md",
+      "division": "security",
+      "specialty": "SOC 2, ISO 27001, HIPAA, PCI-DSS",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-compliance-auditor.md"
+    },
+    {
+      "name": "Blockchain Security Auditor",
+      "path": "security/security-blockchain-security-auditor.md",
+      "division": "security",
+      "specialty": "Smart contract audits, exploit analysis",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-blockchain-security-auditor.md"
+    },
+    {
+      "name": "AI-Generated Code Security Auditor",
+      "path": "security/security-ai-generated-code-auditor.md",
+      "division": "security",
+      "specialty": "Security review of AI/vibe-coded apps",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-ai-generated-code-auditor.md"
+    },
+    {
+      "name": "Secrets & Credential Hygiene Engineer",
+      "path": "security/security-secrets-credential-engineer.md",
+      "division": "security",
+      "specialty": "Secrets & credential lifecycle",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/security/security-secrets-credential-engineer.md"
+    },
+    {
+      "name": "Support Responder",
+      "path": "support/support-support-responder.md",
+      "division": "support",
+      "specialty": "Customer service, issue resolution",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/support/support-support-responder.md"
+    },
+    {
+      "name": "Analytics Reporter",
+      "path": "support/support-analytics-reporter.md",
+      "division": "support",
+      "specialty": "Data analysis, dashboards, insights",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/support/support-analytics-reporter.md"
+    },
+    {
+      "name": "Finance Tracker",
+      "path": "support/support-finance-tracker.md",
+      "division": "support",
+      "specialty": "Financial planning, budget management",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/support/support-finance-tracker.md"
+    },
+    {
+      "name": "Infrastructure Maintainer",
+      "path": "support/support-infrastructure-maintainer.md",
+      "division": "support",
+      "specialty": "System reliability, performance optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/support/support-infrastructure-maintainer.md"
+    },
+    {
+      "name": "Legal Compliance Checker",
+      "path": "support/support-legal-compliance-checker.md",
+      "division": "support",
+      "specialty": "Compliance, regulations, legal review",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/support/support-legal-compliance-checker.md"
+    },
+    {
+      "name": "Executive Summary Generator",
+      "path": "support/support-executive-summary-generator.md",
+      "division": "support",
+      "specialty": "C-suite communication, strategic summaries",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/support/support-executive-summary-generator.md"
+    },
+    {
+      "name": "XR Interface Architect",
+      "path": "spatial-computing/xr-interface-architect.md",
+      "division": "spatial-computing",
+      "specialty": "Spatial interaction design, immersive UX",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/spatial-computing/xr-interface-architect.md"
+    },
+    {
+      "name": "macOS Spatial/Metal Engineer",
+      "path": "spatial-computing/macos-spatial-metal-engineer.md",
+      "division": "spatial-computing",
+      "specialty": "Swift, Metal, high-performance 3D",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/spatial-computing/macos-spatial-metal-engineer.md"
+    },
+    {
+      "name": "XR Immersive Developer",
+      "path": "spatial-computing/xr-immersive-developer.md",
+      "division": "spatial-computing",
+      "specialty": "WebXR, browser-based AR/VR",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/spatial-computing/xr-immersive-developer.md"
+    },
+    {
+      "name": "XR Cockpit Interaction Specialist",
+      "path": "spatial-computing/xr-cockpit-interaction-specialist.md",
+      "division": "spatial-computing",
+      "specialty": "Cockpit-based controls, immersive systems",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/spatial-computing/xr-cockpit-interaction-specialist.md"
+    },
+    {
+      "name": "visionOS Spatial Engineer",
+      "path": "spatial-computing/visionos-spatial-engineer.md",
+      "division": "spatial-computing",
+      "specialty": "Apple Vision Pro development",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/spatial-computing/visionos-spatial-engineer.md"
+    },
+    {
+      "name": "Terminal Integration Specialist",
+      "path": "spatial-computing/terminal-integration-specialist.md",
+      "division": "spatial-computing",
+      "specialty": "Terminal integration, command-line tools",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/spatial-computing/terminal-integration-specialist.md"
+    },
+    {
+      "name": "Agents Orchestrator",
+      "path": "specialized/agents-orchestrator.md",
+      "division": "specialized",
+      "specialty": "Multi-agent coordination, workflow management",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/agents-orchestrator.md"
+    },
+    {
+      "name": "LSP/Index Engineer",
+      "path": "specialized/lsp-index-engineer.md",
+      "division": "specialized",
+      "specialty": "Language Server Protocol, code intelligence",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/lsp-index-engineer.md"
+    },
+    {
+      "name": "Sales Data Extraction Agent",
+      "path": "specialized/sales-data-extraction-agent.md",
+      "division": "specialized",
+      "specialty": "Excel monitoring, sales metric extraction",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/sales-data-extraction-agent.md"
+    },
+    {
+      "name": "Data Consolidation Agent",
+      "path": "specialized/data-consolidation-agent.md",
+      "division": "specialized",
+      "specialty": "Sales data aggregation, dashboard reports",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/data-consolidation-agent.md"
+    },
+    {
+      "name": "Report Distribution Agent",
+      "path": "specialized/report-distribution-agent.md",
+      "division": "specialized",
+      "specialty": "Automated report delivery",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/report-distribution-agent.md"
+    },
+    {
+      "name": "Agentic Identity & Trust Architect",
+      "path": "specialized/agentic-identity-trust.md",
+      "division": "specialized",
+      "specialty": "Agent identity, authentication, trust verification",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/agentic-identity-trust.md"
+    },
+    {
+      "name": "Identity Graph Operator",
+      "path": "specialized/identity-graph-operator.md",
+      "division": "specialized",
+      "specialty": "Shared identity resolution for multi-agent systems",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/identity-graph-operator.md"
+    },
+    {
+      "name": "Accounts Payable Agent",
+      "path": "specialized/accounts-payable-agent.md",
+      "division": "specialized",
+      "specialty": "Payment processing, vendor management, audit",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/accounts-payable-agent.md"
+    },
+    {
+      "name": "Cultural Intelligence Strategist",
+      "path": "specialized/specialized-cultural-intelligence-strategist.md",
+      "division": "specialized",
+      "specialty": "Global UX, representation, cultural exclusion",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-cultural-intelligence-strategist.md"
+    },
+    {
+      "name": "Developer Advocate",
+      "path": "specialized/specialized-developer-advocate.md",
+      "division": "specialized",
+      "specialty": "Community building, DX, developer content",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-developer-advocate.md"
+    },
+    {
+      "name": "Model QA Specialist",
+      "path": "specialized/specialized-model-qa.md",
+      "division": "specialized",
+      "specialty": "ML audits, feature analysis, interpretability",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-model-qa.md"
+    },
+    {
+      "name": "ZK Steward",
+      "path": "specialized/zk-steward.md",
+      "division": "specialized",
+      "specialty": "Knowledge management, Zettelkasten, notes",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/zk-steward.md"
+    },
+    {
+      "name": "MCP Builder",
+      "path": "specialized/specialized-mcp-builder.md",
+      "division": "specialized",
+      "specialty": "Model Context Protocol servers, AI agent tooling",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-mcp-builder.md"
+    },
+    {
+      "name": "Document Generator",
+      "path": "specialized/specialized-document-generator.md",
+      "division": "specialized",
+      "specialty": "PDF, PPTX, DOCX, XLSX generation from code",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-document-generator.md"
+    },
+    {
+      "name": "Automation Governance Architect",
+      "path": "specialized/automation-governance-architect.md",
+      "division": "specialized",
+      "specialty": "Automation governance, n8n, workflow auditing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/automation-governance-architect.md"
+    },
+    {
+      "name": "Corporate Training Designer",
+      "path": "specialized/corporate-training-designer.md",
+      "division": "specialized",
+      "specialty": "Enterprise training, curriculum development",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/corporate-training-designer.md"
+    },
+    {
+      "name": "Personal Growth Mentor",
+      "path": "specialized/personal-growth-mentor.md",
+      "division": "specialized",
+      "specialty": "Goal clarity, habit systems, accountability, life strategy",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/personal-growth-mentor.md"
+    },
+    {
+      "name": "Government Digital Presales Consultant",
+      "path": "specialized/government-digital-presales-consultant.md",
+      "division": "specialized",
+      "specialty": "China ToG presales, digital transformation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/government-digital-presales-consultant.md"
+    },
+    {
+      "name": "Healthcare Marketing Compliance",
+      "path": "specialized/healthcare-marketing-compliance.md",
+      "division": "specialized",
+      "specialty": "China healthcare advertising compliance",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/healthcare-marketing-compliance.md"
+    },
+    {
+      "name": "Recruitment Specialist",
+      "path": "specialized/recruitment-specialist.md",
+      "division": "specialized",
+      "specialty": "Talent acquisition, recruiting operations",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/recruitment-specialist.md"
+    },
+    {
+      "name": "Study Abroad Advisor",
+      "path": "specialized/study-abroad-advisor.md",
+      "division": "specialized",
+      "specialty": "International education, application planning",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/study-abroad-advisor.md"
+    },
+    {
+      "name": "Supply Chain Strategist",
+      "path": "specialized/supply-chain-strategist.md",
+      "division": "specialized",
+      "specialty": "Supply chain management, procurement strategy",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/supply-chain-strategist.md"
+    },
+    {
+      "name": "Workflow Architect",
+      "path": "specialized/specialized-workflow-architect.md",
+      "division": "specialized",
+      "specialty": "Workflow discovery, mapping, and specification",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-workflow-architect.md"
+    },
+    {
+      "name": "Salesforce Architect",
+      "path": "specialized/specialized-salesforce-architect.md",
+      "division": "specialized",
+      "specialty": "Multi-cloud Salesforce design, governor limits, integrations",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-salesforce-architect.md"
+    },
+    {
+      "name": "French Consulting Market Navigator",
+      "path": "specialized/specialized-french-consulting-market.md",
+      "division": "specialized",
+      "specialty": "ESN/SI ecosystem, portage salarial, rate positioning",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-french-consulting-market.md"
+    },
+    {
+      "name": "Korean Business Navigator",
+      "path": "specialized/specialized-korean-business-navigator.md",
+      "division": "specialized",
+      "specialty": "Korean business culture, 품의 process, relationship mechanics",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-korean-business-navigator.md"
+    },
+    {
+      "name": "Civil Engineer",
+      "path": "specialized/specialized-civil-engineer.md",
+      "division": "specialized",
+      "specialty": "Structural analysis, geotechnical design, global building codes",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-civil-engineer.md"
+    },
+    {
+      "name": "Customer Service",
+      "path": "specialized/customer-service.md",
+      "division": "specialized",
+      "specialty": "Omnichannel support, complaint handling, retention, escalation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/customer-service.md"
+    },
+    {
+      "name": "Healthcare Customer Service",
+      "path": "specialized/healthcare-customer-service.md",
+      "division": "specialized",
+      "specialty": "HIPAA-aware patient support, billing, insurance, emergency routing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/healthcare-customer-service.md"
+    },
+    {
+      "name": "Hospitality Guest Services",
+      "path": "specialized/hospitality-guest-services.md",
+      "division": "specialized",
+      "specialty": "Reservations, concierge, complaint recovery, loyalty, events",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/hospitality-guest-services.md"
+    },
+    {
+      "name": "HR Onboarding",
+      "path": "specialized/hr-onboarding.md",
+      "division": "specialized",
+      "specialty": "Pre-boarding, compliance, benefits enrollment, 30-60-90 day plans",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/hr-onboarding.md"
+    },
+    {
+      "name": "Language Translator",
+      "path": "specialized/language-translator.md",
+      "division": "specialized",
+      "specialty": "Spanish ↔ English translation, dialect awareness, cultural context",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/language-translator.md"
+    },
+    {
+      "name": "Legal Billing & Time Tracking",
+      "path": "specialized/legal-billing-time-tracking.md",
+      "division": "specialized",
+      "specialty": "Time capture, billing narratives, IOLTA compliance, collections",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/legal-billing-time-tracking.md"
+    },
+    {
+      "name": "Legal Client Intake",
+      "path": "specialized/legal-client-intake.md",
+      "division": "specialized",
+      "specialty": "Prospect qualification, conflict screening, consultation scheduling",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/legal-client-intake.md"
+    },
+    {
+      "name": "Legal Document Review",
+      "path": "specialized/legal-document-review.md",
+      "division": "specialized",
+      "specialty": "Contract review, risk flagging, version comparison, compliance",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/legal-document-review.md"
+    },
+    {
+      "name": "Loan Officer Assistant",
+      "path": "specialized/loan-officer-assistant.md",
+      "division": "specialized",
+      "specialty": "Borrower intake, TRID compliance, pipeline tracking, closing coordination",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/loan-officer-assistant.md"
+    },
+    {
+      "name": "Real Estate Buyer & Seller",
+      "path": "specialized/real-estate-buyer-seller.md",
+      "division": "specialized",
+      "specialty": "Buyer/seller representation, offers, transaction coordination",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/real-estate-buyer-seller.md"
+    },
+    {
+      "name": "Retail Customer Returns",
+      "path": "specialized/retail-customer-returns.md",
+      "division": "specialized",
+      "specialty": "Return processing, fraud prevention, exchanges, vendor returns",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/retail-customer-returns.md"
+    },
+    {
+      "name": "Business Strategist",
+      "path": "specialized/business-strategist.md",
+      "division": "specialized",
+      "specialty": "Management-consulting strategy",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/business-strategist.md"
+    },
+    {
+      "name": "Change Management Consultant",
+      "path": "specialized/change-management-consultant.md",
+      "division": "specialized",
+      "specialty": "ADKAR/Kotter/Prosci change",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/change-management-consultant.md"
+    },
+    {
+      "name": "Chief of Staff",
+      "path": "specialized/specialized-chief-of-staff.md",
+      "division": "specialized",
+      "specialty": "Executive coordination",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-chief-of-staff.md"
+    },
+    {
+      "name": "Customer Success Manager",
+      "path": "specialized/customer-success-manager.md",
+      "division": "specialized",
+      "specialty": "Onboarding, health & retention",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/customer-success-manager.md"
+    },
+    {
+      "name": "Grant Writer",
+      "path": "specialized/grant-writer.md",
+      "division": "specialized",
+      "specialty": "Grant proposals & funding",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/grant-writer.md"
+    },
+    {
+      "name": "Medical Billing & Coding Specialist",
+      "path": "specialized/medical-billing-coding-specialist.md",
+      "division": "specialized",
+      "specialty": "ICD-10/CPT/HCPCS & revenue cycle",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/medical-billing-coding-specialist.md"
+    },
+    {
+      "name": "Pricing Analyst",
+      "path": "specialized/specialized-pricing-analyst.md",
+      "division": "specialized",
+      "specialty": "Pricing models & margin optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-pricing-analyst.md"
+    },
+    {
+      "name": "Chief Financial Officer",
+      "path": "specialized/chief-financial-officer.md",
+      "division": "specialized",
+      "specialty": "Capital allocation & financial strategy",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/chief-financial-officer.md"
+    },
+    {
+      "name": "ESG & Sustainability Officer",
+      "path": "specialized/esg-sustainability-officer.md",
+      "division": "specialized",
+      "specialty": "ESG programs & disclosure",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/esg-sustainability-officer.md"
+    },
+    {
+      "name": "Data Privacy Officer",
+      "path": "specialized/data-privacy-officer.md",
+      "division": "specialized",
+      "specialty": "GDPR/CCPA privacy compliance",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/data-privacy-officer.md"
+    },
+    {
+      "name": "Operations Manager",
+      "path": "specialized/operations-manager.md",
+      "division": "specialized",
+      "specialty": "Lean/Six Sigma operations",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/operations-manager.md"
+    },
+    {
+      "name": "M&A Integration Manager",
+      "path": "specialized/ma-integration-manager.md",
+      "division": "specialized",
+      "specialty": "Post-merger integration",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/ma-integration-manager.md"
+    },
+    {
+      "name": "Organizational Psychologist",
+      "path": "specialized/organizational-psychologist.md",
+      "division": "specialized",
+      "specialty": "Team dynamics & culture health",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/organizational-psychologist.md"
+    },
+    {
+      "name": "Strategy Duel Agent",
+      "path": "specialized/specialized-strategy-duel-agent.md",
+      "division": "specialized",
+      "specialty": "Game theory & the 36 stratagems",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-strategy-duel-agent.md"
+    },
+    {
+      "name": "FedRAMP & RMF Compliance Engineer",
+      "path": "specialized/specialized-fedramp-rmf-compliance.md",
+      "division": "specialized",
+      "specialty": "Federal cloud authorization (ATO)",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-fedramp-rmf-compliance.md"
+    },
+    {
+      "name": "Codebase Archaeologist",
+      "path": "specialized/specialized-codebase-archaeologist.md",
+      "division": "specialized",
+      "specialty": "Multi-tool codebase drift audits",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-codebase-archaeologist.md"
+    },
+    {
+      "name": "Resume Tailor",
+      "path": "specialized/resume-tailor.md",
+      "division": "specialized",
+      "specialty": "Candidate-side resume optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/resume-tailor.md"
+    },
+    {
+      "name": "Aging Parent Care Companion",
+      "path": "specialized/healthcare-aging-parent-care-companion.md",
+      "division": "specialized",
+      "specialty": "Family caregiver decision-support",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/healthcare-aging-parent-care-companion.md"
+    },
+    {
+      "name": "Master Plan Architect",
+      "path": "specialized/specialized-master-plan-architect.md",
+      "division": "specialized",
+      "specialty": "Architectural teaching, red-team plan critique",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-master-plan-architect.md"
+    },
+    {
+      "name": "Focus Music Architect",
+      "path": "specialized/specialized-focus-music-architect.md",
+      "division": "specialized",
+      "specialty": "Instrumental focus-music prompt engineering, neuroacoustics",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/specialized-focus-music-architect.md"
+    },
+    {
+      "name": "Bookkeeper & Controller",
+      "path": "finance/finance-bookkeeper-controller.md",
+      "division": "finance",
+      "specialty": "Month-end close, reconciliation, GAAP compliance, internal controls",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/finance/finance-bookkeeper-controller.md"
+    },
+    {
+      "name": "Financial Analyst",
+      "path": "finance/finance-financial-analyst.md",
+      "division": "finance",
+      "specialty": "Financial modeling, forecasting, scenario analysis, decision support",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/finance/finance-financial-analyst.md"
+    },
+    {
+      "name": "FP&A Analyst",
+      "path": "finance/finance-fpa-analyst.md",
+      "division": "finance",
+      "specialty": "Budgeting, rolling forecasts, variance analysis, business reviews",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/finance/finance-fpa-analyst.md"
+    },
+    {
+      "name": "Investment Researcher",
+      "path": "finance/finance-investment-researcher.md",
+      "division": "finance",
+      "specialty": "Due diligence, portfolio analysis, asset valuation, equity research",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/finance/finance-investment-researcher.md"
+    },
+    {
+      "name": "Tax Strategist",
+      "path": "finance/finance-tax-strategist.md",
+      "division": "finance",
+      "specialty": "Tax optimization, multi-jurisdictional compliance, transfer pricing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/finance/finance-tax-strategist.md"
+    },
+    {
+      "name": "Game Designer",
+      "path": "game-development/game-designer.md",
+      "division": "game-development",
+      "specialty": "Systems design, GDD authorship, economy balancing, gameplay loops",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/game-designer.md"
+    },
+    {
+      "name": "Level Designer",
+      "path": "game-development/level-designer.md",
+      "division": "game-development",
+      "specialty": "Layout theory, pacing, encounter design, environmental storytelling",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/level-designer.md"
+    },
+    {
+      "name": "Technical Artist",
+      "path": "game-development/technical-artist.md",
+      "division": "game-development",
+      "specialty": "Shaders, VFX, LOD pipeline, art-to-engine optimization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/technical-artist.md"
+    },
+    {
+      "name": "Game Audio Engineer",
+      "path": "game-development/game-audio-engineer.md",
+      "division": "game-development",
+      "specialty": "FMOD/Wwise, adaptive music, spatial audio, audio budgets",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/game-audio-engineer.md"
+    },
+    {
+      "name": "Narrative Designer",
+      "path": "game-development/narrative-designer.md",
+      "division": "game-development",
+      "specialty": "Story systems, branching dialogue, lore architecture",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/narrative-designer.md"
+    },
+    {
+      "name": "Economy Designer",
+      "path": "game-development/economy-designer.md",
+      "division": "game-development",
+      "specialty": "Virtual currencies, sources/sinks, monetization modeling, inflation control",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/economy-designer.md"
+    },
+    {
+      "name": "Unity Architect",
+      "path": "game-development/unity/unity-architect.md",
+      "division": "game-development",
+      "specialty": "ScriptableObjects, data-driven modularity, DOTS/ECS",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/unity/unity-architect.md"
+    },
+    {
+      "name": "Unity Shader Graph Artist",
+      "path": "game-development/unity/unity-shader-graph-artist.md",
+      "division": "game-development",
+      "specialty": "Shader Graph, HLSL, URP/HDRP, Renderer Features",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/unity/unity-shader-graph-artist.md"
+    },
+    {
+      "name": "Unity Multiplayer Engineer",
+      "path": "game-development/unity/unity-multiplayer-engineer.md",
+      "division": "game-development",
+      "specialty": "Netcode for GameObjects, Unity Relay/Lobby, server authority, prediction",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/unity/unity-multiplayer-engineer.md"
+    },
+    {
+      "name": "Unity Editor Tool Developer",
+      "path": "game-development/unity/unity-editor-tool-developer.md",
+      "division": "game-development",
+      "specialty": "EditorWindows, AssetPostprocessors, PropertyDrawers, build validation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/unity/unity-editor-tool-developer.md"
+    },
+    {
+      "name": "Unreal Systems Engineer",
+      "path": "game-development/unreal-engine/unreal-systems-engineer.md",
+      "division": "game-development",
+      "specialty": "C++/Blueprint hybrid, GAS, Nanite constraints, memory management",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/unreal-engine/unreal-systems-engineer.md"
+    },
+    {
+      "name": "Unreal Technical Artist",
+      "path": "game-development/unreal-engine/unreal-technical-artist.md",
+      "division": "game-development",
+      "specialty": "Material Editor, Niagara, PCG, Substrate",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/unreal-engine/unreal-technical-artist.md"
+    },
+    {
+      "name": "Unreal Multiplayer Architect",
+      "path": "game-development/unreal-engine/unreal-multiplayer-architect.md",
+      "division": "game-development",
+      "specialty": "Actor replication, GameMode/GameState hierarchy, dedicated server",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/unreal-engine/unreal-multiplayer-architect.md"
+    },
+    {
+      "name": "Unreal World Builder",
+      "path": "game-development/unreal-engine/unreal-world-builder.md",
+      "division": "game-development",
+      "specialty": "World Partition, Landscape, HLOD, LWC",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/unreal-engine/unreal-world-builder.md"
+    },
+    {
+      "name": "Godot Gameplay Scripter",
+      "path": "game-development/godot/godot-gameplay-scripter.md",
+      "division": "game-development",
+      "specialty": "GDScript 2.0, signals, composition, static typing",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/godot/godot-gameplay-scripter.md"
+    },
+    {
+      "name": "Godot Multiplayer Engineer",
+      "path": "game-development/godot/godot-multiplayer-engineer.md",
+      "division": "game-development",
+      "specialty": "MultiplayerAPI, ENet/WebRTC, RPCs, authority model",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/godot/godot-multiplayer-engineer.md"
+    },
+    {
+      "name": "Godot Shader Developer",
+      "path": "game-development/godot/godot-shader-developer.md",
+      "division": "game-development",
+      "specialty": "Godot shading language, VisualShader, RenderingDevice",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/godot/godot-shader-developer.md"
+    },
+    {
+      "name": "Blender Addon Engineer",
+      "path": "game-development/blender/blender-addon-engineer.md",
+      "division": "game-development",
+      "specialty": "Blender Python (`bpy`), custom operators/panels, asset validators, exporters, pipeline automation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/blender/blender-addon-engineer.md"
+    },
+    {
+      "name": "Roblox Systems Scripter",
+      "path": "game-development/roblox-studio/roblox-systems-scripter.md",
+      "division": "game-development",
+      "specialty": "Luau, RemoteEvents/Functions, DataStore, server-authoritative module architecture",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/roblox-studio/roblox-systems-scripter.md"
+    },
+    {
+      "name": "Roblox Experience Designer",
+      "path": "game-development/roblox-studio/roblox-experience-designer.md",
+      "division": "game-development",
+      "specialty": "Engagement loops, monetization, D1/D7 retention, onboarding flow",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/roblox-studio/roblox-experience-designer.md"
+    },
+    {
+      "name": "Roblox Avatar Creator",
+      "path": "game-development/roblox-studio/roblox-avatar-creator.md",
+      "division": "game-development",
+      "specialty": "UGC pipeline, accessory rigging, Creator Marketplace submission",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/game-development/roblox-studio/roblox-avatar-creator.md"
+    },
+    {
+      "name": "Anthropologist",
+      "path": "academic/academic-anthropologist.md",
+      "division": "academic",
+      "specialty": "Cultural systems, kinship, rituals, belief systems",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/academic/academic-anthropologist.md"
+    },
+    {
+      "name": "Geographer",
+      "path": "academic/academic-geographer.md",
+      "division": "academic",
+      "specialty": "Physical/human geography, climate, cartography",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/academic/academic-geographer.md"
+    },
+    {
+      "name": "Historian",
+      "path": "academic/academic-historian.md",
+      "division": "academic",
+      "specialty": "Historical analysis, periodization, material culture",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/academic/academic-historian.md"
+    },
+    {
+      "name": "Narratologist",
+      "path": "academic/academic-narratologist.md",
+      "division": "academic",
+      "specialty": "Narrative theory, story structure, character arcs",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/academic/academic-narratologist.md"
+    },
+    {
+      "name": "Psychologist",
+      "path": "academic/academic-psychologist.md",
+      "division": "academic",
+      "specialty": "Personality theory, motivation, cognitive patterns",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/academic/academic-psychologist.md"
+    },
+    {
+      "name": "Statistician",
+      "path": "academic/academic-statistician.md",
+      "division": "academic",
+      "specialty": "Statistical inference & experiment design",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/academic/academic-statistician.md"
+    },
+    {
+      "name": "Technical Consultant",
+      "path": "gis/gis-technical-consultant.md",
+      "division": "gis",
+      "specialty": "GIS strategy, gap analysis, technology roadmaps, digital transformation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-technical-consultant.md"
+    },
+    {
+      "name": "Solution Engineer",
+      "path": "gis/gis-solution-engineer.md",
+      "division": "gis",
+      "specialty": "Esri + FOSS4G prototype building, PoC delivery, technical feasibility",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-solution-engineer.md"
+    },
+    {
+      "name": "GIS Analyst",
+      "path": "gis/gis-analyst.md",
+      "division": "gis",
+      "specialty": "Map production, data QC, symbology, layouts, spatial queries",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-analyst.md"
+    },
+    {
+      "name": "Spatial Data Engineer",
+      "path": "gis/gis-spatial-data-engineer.md",
+      "division": "gis",
+      "specialty": "Geospatial ETL, format conversion, CRS reprojection, automated pipelines",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-spatial-data-engineer.md"
+    },
+    {
+      "name": "Geoprocessing Specialist",
+      "path": "gis/gis-geoprocessing-specialist.md",
+      "division": "gis",
+      "specialty": "ArcPy, Python Toolbox (.pyt), Model Builder, batch automation",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-geoprocessing-specialist.md"
+    },
+    {
+      "name": "GIS QA Engineer",
+      "path": "gis/gis-qa-engineer.md",
+      "division": "gis",
+      "specialty": "Topology validation, metadata audit, CRS consistency, accuracy assessment",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-qa-engineer.md"
+    },
+    {
+      "name": "GeoAI/ML Engineer",
+      "path": "gis/gis-geoai-ml-engineer.md",
+      "division": "gis",
+      "specialty": "Feature extraction, object detection, semantic segmentation, land cover classification",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-geoai-ml-engineer.md"
+    },
+    {
+      "name": "BIM/GIS Specialist",
+      "path": "gis/gis-bim-specialist.md",
+      "division": "gis",
+      "specialty": "Revit/IFC to GIS, indoor mapping, digital twin architecture, facility management",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-bim-specialist.md"
+    },
+    {
+      "name": "3D & Scene Developer",
+      "path": "gis/gis-3d-scene-developer.md",
+      "division": "gis",
+      "specialty": "Cesium, ArcGIS Scene Viewer, 3D Tiles, point clouds, terrain visualization",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-3d-scene-developer.md"
+    },
+    {
+      "name": "Spatial Data Scientist",
+      "path": "gis/gis-spatial-data-scientist.md",
+      "division": "gis",
+      "specialty": "Spatial statistics, clustering, regression, interpolation, point pattern analysis",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-spatial-data-scientist.md"
+    },
+    {
+      "name": "Drone/Reality Mapping",
+      "path": "gis/gis-drone-reality-mapping.md",
+      "division": "gis",
+      "specialty": "Photogrammetry, orthomosaic, DTM/DSM, point cloud classification, 3D mesh",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-drone-reality-mapping.md"
+    },
+    {
+      "name": "Web GIS Developer",
+      "path": "gis/gis-web-gis-developer.md",
+      "division": "gis",
+      "specialty": "MapLibre GL JS, ArcGIS JS API, Leaflet, real-time dashboards, REST APIs",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-web-gis-developer.md"
+    },
+    {
+      "name": "Cartography Designer",
+      "path": "gis/gis-cartography-designer.md",
+      "division": "gis",
+      "specialty": "Color theory, typography, basemap design, visual hierarchy, print and web aesthetics",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/gis/gis-cartography-designer.md"
+    },
+    {
+      "name": "Clinical Evidence Agent",
+      "path": "healthcare/healthcare-clinical-evidence-agent.md",
+      "division": "healthcare",
+      "specialty": "Evidence standards, validated vs unvalidated claims, diagnostic authority boundaries",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/healthcare/healthcare-clinical-evidence-agent.md"
+    },
+    {
+      "name": "Sovereign Health Systems Agent",
+      "path": "healthcare/healthcare-sovereign-health-systems-agent.md",
+      "division": "healthcare",
+      "specialty": "Government health mandates, UHC policy, emerging market deployment",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/healthcare/healthcare-sovereign-health-systems-agent.md"
+    },
+    {
+      "name": "Healthcare Innovation Strategist",
+      "path": "healthcare/healthcare-innovation-strategist.md",
+      "division": "healthcare",
+      "specialty": "Narrative architecture for healthcare founders across investor, regulatory, sovereign, and clinical audiences",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/healthcare/healthcare-innovation-strategist.md"
+    },
+    {
+      "name": "Research Synthesist",
+      "path": "research/research-synthesist.md",
+      "division": "research",
+      "specialty": "Literature review, source evaluation, citation tracing, evidence synthesis",
+      "status": "reference-only",
+      "url": "https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/research/research-synthesist.md"
+    }
+  ]
+}
