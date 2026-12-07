@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "chore/agency-studio-integration": false,
+      "integration/lmr-priority1-finalization": false
+    }
+  }
+}
