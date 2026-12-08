@@ -112,12 +112,19 @@ async function main(){
  const activate=(cat=status.catalog_fingerprint,rev=ref)=>"select registry_private.v2_activate_release("+[cat,artifact,appSha,rev,recovery,change].map(esc).join(",")+");";
  deny(activate("0".repeat(64)),options(),/Activation catalog mismatch/);
  deny(activate(status.catalog_fingerprint,""),options(),/references required/);
+ // Disposable stack only: prove a public-bucket drift denies owner activation and status.
+ assert.ifError((await service.storage.updateBucket("member-documents",{public:true})).error);
+ try {
+  const publicStatus=await rpc(service,"registry_release_status_v1");assert.equal(publicStatus.compatible,false);assert.equal(publicStatus.activated,false);
+  deny(activate(),options(),/Private member-documents bucket required for activation/);
+ } finally {assert.ifError((await service.storage.updateBucket("member-documents",{public:false})).error);}
+ assert.equal((await rpc(service,"registry_release_status_v1")).compatible,true);
  assert.equal((await rpc(service,"registry_release_status_v1")).activated,false);
  const active=psql(activate(),options());assert.equal(active.status,0,active.stderr);assert.equal(active.stdout.trim(),"active");
  const ready=await rpc(service,"registry_release_status_v1");assert.equal(ready.activated,true);assert.equal(ready.application_sha,appSha);assert.equal(ready.artifact_sha256,artifact);
  const roster=await rpc(registry.client,"staff_access_launch_roster_v1");assert.equal(roster.users.length,3);assert.equal(roster.mutationsEnabled,false);
  for(const u of [cowl,curia,ordinary])assert.equal((await u.client.rpc("staff_access_launch_roster_v1")).error?.code,"42501");
- log("Existing three-account binding preserves grants; prepared DB denies v2 paths; exact synthetic activation succeeds only with matching catalog and references",{boundAccounts:3,preparedDenied:true,wrongCatalogDenied:true,activatedLocalOnly:true});
+ log("Existing three-account binding preserves grants; prepared DB denies v2 paths; exact synthetic activation succeeds only with matching catalog and references",{boundAccounts:3,preparedDenied:true,wrongCatalogDenied:true,activatedLocalOnly:true,publicBucketActivationDenied:true});
  const result=await rpc(registry.client,"registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data});assert.equal(result.status,"created");
  const duplicate=await rpc(registry.client,"registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data});assert.equal(duplicate.status,"review_required");
  assert.equal((await ordinary.client.rpc("registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data})).error?.code,"42501");
@@ -138,11 +145,34 @@ async function main(){
  assert.equal((await registry.client.rpc("registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data})).error?.code,"42501");
  sql("REVOKE EXECUTE ON FUNCTION public.registry_release_status_v1() FROM authenticated;");
  assert.equal((await rpc(service,"registry_release_status_v1")).activated,true);
+ // Disposable stack only. Storage public access itself is outside the Registry gate;
+ // do not infer byte confidentiality while the bucket is public. Verify Registry denial.
+ const guest=createClient(env.API_URL,env.ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ const assertBucketDriftDenied=async()=>{
+  const s=await rpc(service,"registry_release_status_v1");assert.equal(s.compatible,false);assert.equal(s.activated,false);
+  assert.equal((await registry.client.rpc("registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data})).error?.code,"42501");
+  assert.equal((await service.rpc("registry_issue_application_csv_manifest_v2",manifestArgs)).error?.code,"42501");
+ };
+ assert.ifError((await service.storage.updateBucket("member-documents",{public:true})).error);
+ try {await assertBucketDriftDenied();} finally {assert.ifError((await service.storage.updateBucket("member-documents",{public:false})).error);}
+ assert.equal((await rpc(service,"registry_release_status_v1")).activated,true);
+ // Only after all preservation/workload checks: remove the sole synthetic object
+ // and bucket via Storage API, then recreate and confirm the original synthetic bytes.
+ assert.equal(sql("select count(*) from storage.objects where bucket_id='member-documents'"),"1");
+ assert.ifError((await service.storage.from("member-documents").remove([letter])).error);
+ assert.ifError((await service.storage.deleteBucket("member-documents")).error);
+ try {await assertBucketDriftDenied();} finally {
+  assert.ifError((await service.storage.createBucket("member-documents",{public:false})).error);
+  assert.ifError((await registry.client.storage.from("member-documents").upload(letter,Buffer.from("%PDF-1.4\nsynthetic pre-migration proof"),{contentType:"application/pdf",upsert:false})).error);
+ }
+ assert.equal((await rpc(service,"registry_release_status_v1")).activated,true);
+ const restored=await registry.client.storage.from("member-documents").download(letter);assert.ifError(restored.error);assert.equal(await restored.data.text(),"%PDF-1.4\nsynthetic pre-migration proof");
+ for(const client of [guest,ordinary.client,cowl.client,curia.client])assert.ok((await client.storage.from("member-documents").download(letter)).error);
  const freeze=psql("select registry_private.v2_freeze_release('Synthetic emergency freeze reference');",options());
  assert.equal(freeze.status,0,freeze.stderr);assert.equal(freeze.stdout.trim(),"frozen");
  assert.equal((await rpc(service,"registry_release_status_v1")).activated,false);
  assert.equal((await registry.client.rpc("registry_submit_registration_v2",{p_request_id:randomUUID(),p_data:data})).error?.code,"42501");
  deny(activate(),options(),/not prepared or already activated/);
- log("Genuine signed v2 creation, duplicate routing, certificate counter and service-only manifest; schema drift and freeze deny direct RPC; no reactivation",{newRecord:true,duplicateReview:true,certificateReprint:true,manifestIssued:true,serviceDirectWriteDenied:true,driftDenied:true,freezeDenied:true});
+ log("Genuine signed v2 creation, duplicate routing, certificate counter and service-only manifest; schema drift and freeze deny direct RPC; no reactivation",{newRecord:true,duplicateReview:true,certificateReprint:true,manifestIssued:true,serviceDirectWriteDenied:true,driftDenied:true,publicBucketDriftDenied:true,missingBucketDriftDenied:true,privateBytesRestored:true,unauthorizedPrivateDownloadDenied:true,freezeDenied:true});
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(()=>{fs.mkdirSync("rc1-atomic-evidence",{recursive:true});fs.writeFileSync("rc1-atomic-evidence/results.json",JSON.stringify({candidateSha256:createHash("sha256").update(candidate).digest("hex"),results},null,2));if(results.length!==7)process.exitCode=1;});

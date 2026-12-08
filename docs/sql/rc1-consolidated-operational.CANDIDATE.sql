@@ -3795,6 +3795,9 @@ WITH rels AS (
  SELECT 'api_roles',a.rolname||':'||b.rolname,jsonb_build_array(a.rolsuper,a.rolbypassrls,a.rolcreaterole,a.rolcreatedb,pg_has_role(a.oid,b.oid,'MEMBER'))
  FROM pg_roles a CROSS JOIN pg_roles b WHERE a.rolname IN ('anon','authenticated','service_role') AND b.rolname IN ('anon','authenticated','service_role','postgres')
  UNION ALL
+ SELECT 'document_bucket_visibility',b.id,jsonb_build_array(b.public)
+ FROM storage.buckets b WHERE b.id='member-documents'
+ UNION ALL
  SELECT 'native_distance_extension',e.extname,jsonb_build_array(e.extversion,n.nspname,pg_get_userbyid(e.extowner))
  FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='fuzzystrmatch'
  UNION ALL
@@ -3827,6 +3830,7 @@ BEGIN
  SELECT encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex')
  INTO target FROM pg_catalog.pg_control_system();
  RETURN s.target_fingerprint=target AND s.catalog_fingerprint=registry_private.v2_release_catalog_fingerprint()
+ AND EXISTS(SELECT 1 FROM storage.buckets WHERE id='member-documents' AND public IS FALSE)
  AND registry_private.v2_release_staff_matches();
 END $ready$;
 CREATE FUNCTION registry_private.v2_assert_release_active() RETURNS void
@@ -3852,6 +3856,9 @@ BEGIN
  INTO target FROM pg_catalog.pg_control_system();
  IF target IS DISTINCT FROM s.target_fingerprint OR current_setting('lmr.release_target_fingerprint',true) IS DISTINCT FROM target
  THEN RAISE EXCEPTION 'Activation target mismatch' USING ERRCODE='42501'; END IF;
+ -- Guard the approved private bucket row while activating. Missing, NULL or public denies activation.
+ PERFORM 1 FROM storage.buckets WHERE id='member-documents' AND public IS FALSE FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Private member-documents bucket required for activation' USING ERRCODE='42501'; END IF;
  IF p_catalog IS DISTINCT FROM s.catalog_fingerprint OR p_catalog IS DISTINCT FROM registry_private.v2_release_catalog_fingerprint()
  THEN RAISE EXCEPTION 'Activation catalog mismatch' USING ERRCODE='42501'; END IF;
  IF coalesce(p_artifact,'') !~ '^[0-9a-f]{64}$' OR coalesce(p_application,'') !~ '^[0-9a-f]{40}$'
@@ -3895,7 +3902,8 @@ BEGIN
  SELECT encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex')
  INTO target FROM pg_catalog.pg_control_system();
  observed:=registry_private.v2_release_catalog_fingerprint();
- compatible:=target=s.target_fingerprint AND observed=s.catalog_fingerprint;
+ compatible:=target=s.target_fingerprint AND observed=s.catalog_fingerprint
+  AND EXISTS(SELECT 1 FROM storage.buckets WHERE id='member-documents' AND public IS FALSE);
  RETURN jsonb_build_object('contract_version',s.contract_version,
   'target_fingerprint',target,'catalog_fingerprint',observed,'phase',s.phase,
   'artifact_sha256',s.artifact_sha256,'application_sha',s.application_sha,
