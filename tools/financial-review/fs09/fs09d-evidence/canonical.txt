@@ -1,0 +1,133 @@
+schema.REVIEW-ONLY.sql: OK
+test.py: OK
+run-disposable.sh: OK
+README.md: OK
+ARCHITECTURE.md: OK
+ACCEPTANCE.md: OK
+postgresql-test-output.txt: OK
+inherited-domain-tests.txt: OK
+inherited-manifest-verification.txt: OK
+bridge.REVIEW-ONLY.sql: OK
+test-bridge.py: OK
+run-bridge.sh: OK
+operations.REVIEW-ONLY.sql: OK
+test-operations.py: OK
+run-operations.sh: OK
+operations-test-output.txt: OK
+documents.REVIEW-ONLY.sql: OK
+test-documents.py: OK
+run-documents.sh: OK
+documents-test-output.txt: OK
+schema.REVIEW-ONLY.sql: OK
+commands.REVIEW-ONLY.sql: OK
+fixtures.REVIEW-ONLY.sql: OK
+run-disposable.sh: OK
+test.py: OK
+audit.py: OK
+run-audit.sh: OK
+audit-corrected-test-output.txt: OK
+schema.REVIEW-ONLY.sql: OK
+test.py: OK
+run-disposable.sh: OK
+README.md: OK
+ARCHITECTURE.md: OK
+ACCEPTANCE.md: OK
+postgresql-test-output.txt: OK
+inherited-domain-tests.txt: OK
+inherited-manifest-verification.txt: OK
+waiting for server to start.... done
+server started
+                                                             version                                                             |  current_database   | unix_socket_only 
+---------------------------------------------------------------------------------------------------------------------------------+---------------------+------------------
+ PostgreSQL 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit | lmr_fs08_disposable | t
+(1 row)
+
+PASS incorrect remittance packet denied at signed evidence intake
+PASS document recorder cannot accept own acknowledgment
+PASS signed acknowledgment commits both stores
+PASS premature validation rolls back both stores
+PASS remaining acknowledgment
+PASS open discrepancy denies validation
+PASS signed discrepancy resolution
+PASS signed receipt validation
+PASS remittance balances correct
+PASS signed requisition authorization
+PASS release before receipt confirmation denied atomically
+PASS signed release receipt attestation
+PASS confirmed receipt cannot be rejected
+PASS signed release accepted after attestation
+PASS signed liquidation
+PASS signed return acknowledgment
+PASS signed direct payment
+PASS exact documentary replay
+PASS documentary replay cannot change reason
+PASS rejection retains both documentary records
+PASS recorder cancellation retains both documentary records
+PASS terminal rejection cannot be accepted
+PASS closure excludes terminal rejected/cancelled records
+PASS final approved budget exact actual and commitment
+PASS all nine kinds exercised with accepted disposition
+PASS old direct-pay bridge inaccessible in combined documentary fixture
+PASS private document helper inaccessible
+PASS authoritative ledger reconciles
+PASS integrated documentary linkage reconciles
+PASS revoked document verifier blocks accepted replay
+PASS privileged documentary reviewer substitution detected
+PASS two independent reviewers race on one documentary decision
+PASS document action revocation during observed lock wait
+PASS legacy review permission expiry during observed lock wait
+PASS authenticated stock flag
+PASS authenticated full inventory count
+PASS independent inventory review
+PASS inventory hold resolved against actual serial status
+PASS independent authenticated print recovery
+PASS authenticated calibration retirement
+PASS final combined authoritative reconciliation
+FS09C DOCUMENT NAMED CASES PASSED 41
+FS09C DOCUMENT FINAL REPORT {"ledger_revision": 172, "report": {"acknowledged": "10000", "actual": "15000", "budget": "40000", "collected": "10500", "committed": "19000", "curia_balance": null, "handed": "10000", "trial": {"1100": "500", "1200": "0", "1300": "10000", "1310": "0", "2100": "-500", "2300": "-10000", "3100": "0"}, "validated": "10000"}, "review_only": true}
+PASS canonical report exposes only one external revision
+PASS old gateway entrypoints inaccessible
+PASS canonical event and projection raw reads denied
+PASS canonical helper execution denied
+PASS canonical tables forced RLS
+PASS canonical forged assertion rejected
+PASS canonical wrong scope rejected
+PASS canonical stale verification denied
+PASS canonical verification increments revision
+PASS canonical proof replay does not increment revision
+PASS canonical changed verification replay denied
+PASS canonical stale financial apply denied after verification
+PASS canonical financial apply increments same revision
+PASS canonical financial replay is idempotent
+PASS canonical changed apply replay denied
+PASS canonical failed operation rolls back both revisions and proof consumption
+PASS canonical cross-channel request conflict denied
+PASS canonical document stage increments same revision
+PASS canonical document verify increments same revision
+PASS canonical document recording increments same revision
+PASS canonical documentary cancellation increments same revision
+PASS canonical signed scope hold increments shared revision
+PASS canonical hold blocks financial mutation
+PASS canonical signed hold release increments shared revision
+PASS canonical authorized retry after hold release succeeds
+PASS canonical nonmonetary correction docket advances revision
+PASS canonical correction requester cannot review own docket
+PASS canonical independent correction review does not post money
+PASS canonical incomplete period seal not exposed
+PASS canonical competing connections share one revision
+PASS canonical scoped operation revocation advances revision
+PASS canonical action revocation denies operation replay
+PASS canonical signed scoped revocation replay is idempotent
+PASS canonical scoped document revocation advances revision
+PASS canonical revoked document action denies stage
+PASS canonical scoped revocation private audit is complete
+PASS canonical scoped revocation self-target denied
+PASS canonical signed grant revocation advances revision
+PASS canonical revoked grant denies prior exact financial replay
+PASS canonical signed session revocation advances revision
+PASS canonical revoked session denies proof replay
+PASS canonical immutable event history matches revision
+PASS canonical event history denies owner update
+PASS canonical integrated dump restore preserves report and denies raw access
+FS09D CANONICAL NAMED CASES PASSED 44
+FS09D FINAL EXTERNAL REVISION 20

@@ -1,0 +1,15 @@
+Pinned parent: 91e1a4eb84dbf3141bd19e94d60efaa53dbc4a74
+Approved FS08 ancestor: 4f461fe5b3b1a5e44b499e24d22437d7a1bd2b4a
+Fresh domain: 415/415; named identity multiset matches historical log; no skips or failures.
+Fresh domain toolchain: v24.23.0, Version 5.2.2
+Verified 36 FS07 runtime source/test/adapter/config original SHA256 manifest entries; full 136-entry archive not reconstructed.
+fs08: 97 named PASS records match exact historical order, exit 0.
+fs09: 82 named PASS records match exact historical order, exit 0.
+bridge: 24 named PASS records match exact historical order, exit 0.
+operations: 46 named PASS records match exact historical order, exit 0.
+documents: 41 named PASS records match exact historical order, exit 0.
+Canonical gateway: 44/44 new named PASS records match exact source test names; exit 0.
+Canonical runner also repeated the 41 inherited documentary cases; not added twice.
+FS08 restore: 2 additional checks, not included in named count. New combined restore test is included in 44.
+Totals: 618 inherited + 87 prior additional + 44 new = 749 distinct suite-qualified named cases. Separate test suites, not a single full application/production run.
+Evidence provenance: observed disposable execution by one assistant; not independent reviewer signatures, not CI.
