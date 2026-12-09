@@ -22,12 +22,15 @@ jobs:
           # Use the official release binary, not npm lifecycle scripts.
           curl --fail --location --silent --show-error https://github.com/supabase/cli/releases/download/v2.84.2/supabase_linux_amd64.tar.gz -o cli.tar.gz
           tar -xzf cli.tar.gz supabase
-          test "$(./supabase --version)" = 2.84.2
-          ./supabase init --help >/dev/null
-          ./supabase start --help >/dev/null
-          ./supabase init
-          trap './supabase stop --no-backup >stop.private.log 2>&1 || true' EXIT
-          ./supabase start -x realtime,studio,pgadmin-schema-diff,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor >start.private.log 2>&1
+          mv supabase supabase-cli
+          mkdir project
+          cd project
+          test "$(../supabase-cli --version)" = 2.84.2
+          ../supabase-cli init --help >/dev/null
+          ../supabase-cli start --help >/dev/null
+          ../supabase-cli init
+          trap '../supabase-cli stop --no-backup >stop.private.log 2>&1 || true' EXIT
+          ../supabase-cli start -x realtime,studio,pgadmin-schema-diff,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor >start.private.log 2>&1
           curl --fail --silent --show-error http://127.0.0.1:54321/auth/v1/health >/dev/null
           echo 'PASS local Auth health'
           docker ps --format '{{.Names}} {{.Status}}'
