@@ -1,0 +1,27 @@
+name: FS09D-01R isolated regression checkpoint
+on:
+  push:
+    branches: [feature/p2-financial-stewardship-v2]
+    paths:
+      - '.github/workflows/fs09d-01r.yml'
+permissions:
+  contents: read
+jobs:
+  canonical-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify candidate and run disposable SQL regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$GITHUB_REF" = refs/heads/feature/p2-financial-stewardship-v2
+          cd tools/financial-review/fs09
+          sha256sum -c CANONICAL-SHA256SUMS
+          export PG_BIN=/usr/lib/postgresql/16/bin
+          test -x "$PG_BIN/initdb"
+          bash run-canonical.sh ../postgresql
