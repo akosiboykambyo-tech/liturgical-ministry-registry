@@ -135,7 +135,8 @@ def run(status_file, project):
              "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres", "-c", sql],
             capture_output=True, text=True, timeout=10, check=True
         )
-        require(result.stdout.strip() in ("t", "f"), "unexpected session lookup")
+        if result.stdout.strip() not in ("t", "f"):
+            raise RuntimeError("unexpected session lookup")
         return result.stdout.strip() == "t"
 
     def verify(token):
@@ -145,7 +146,8 @@ def run(status_file, project):
         code, user = request("/auth/v1/user", anon, token)
         if code in (400, 401, 403):
             raise Denied("provider rejected token")
-        require(code == 200 and isinstance(user, dict), "provider verification unavailable")
+        if code != 200 or not isinstance(user, dict):
+            raise RuntimeError("provider verification unavailable")
         try:
             claims = decode_segment(token.split(".")[1])
         except (ValueError, UnicodeError):
