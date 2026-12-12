@@ -1,0 +1,82 @@
+# REVIEW ONLY — deliberately outside .github/workflows.
+# Promote to .github/workflows/fs09e-e02-provider.yml only after no-charge
+# Actions allowance / hard spending limit is verified. Promotion triggers CI.
+name: FS09E E02-A genuine provider identity acceptance slice
+on:
+  push:
+    branches: [feature/p2-financial-stewardship-v2]
+    paths:
+      - '.github/workflows/fs09e-e02-provider.yml'
+      - 'tools/financial-review/fs09/e02-provider-probe.py'
+permissions:
+  contents: read
+jobs:
+  provider-identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify branch and offline claim contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/feature/p2-financial-stewardship-v2
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          git rev-parse HEAD
+          python3 -m py_compile tools/financial-review/fs09/e02-provider-probe.py
+          python3 tools/financial-review/fs09/e02-provider-probe.py --self-test
+      - name: Provision, test and clean isolated provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD DATABASE_URL PGHOST PGPORT PGUSER PGPASSWORD PGSERVICE PGSERVICEFILE PGHOSTADDR PGPASSFILE PGOPTIONS || true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_REF" = refs/heads/feature/p2-financial-stewardship-v2
+          test -z "$(docker ps -aq)"
+          work=$(mktemp -d)
+          project=lmr-e02-${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}
+          docker volume ls -q | sort > "$work/volumes.before"
+          mkdir "$work/$project"
+          cd "$work"
+          curl --fail --location --silent --show-error https://github.com/supabase/cli/releases/download/v2.84.2/supabase_linux_amd64.tar.gz -o cli.tar.gz
+          tar -xzf cli.tar.gz supabase
+          mv supabase supabase-cli
+          test "$(./supabase-cli --version)" = 2.84.2
+          cd "$project"
+          ../supabase-cli init
+          python3 -c 'import sys,tomllib; assert tomllib.load(open("supabase/config.toml","rb"))["project_id"]==sys.argv[1]' "$project"
+          cleanup() {
+            original=$?
+            trap - EXIT
+            set +e
+            ../supabase-cli stop --no-backup > "$work/stop.private.log" 2>&1
+            stopped=$?
+            docker ps -aq > "$work/containers.after"
+            listed=$?
+            docker volume ls -q | sort > "$work/volumes.after"
+            volumes=$?
+            cmp -s "$work/volumes.before" "$work/volumes.after"
+            same=$?
+            docker network ls --format '{{.Name}}' > "$work/networks.after"
+            networks=$?
+            grep -Fq "$project" "$work/networks.after"
+            network_present=$?
+            if test "$stopped" -eq 0 && test "$listed" -eq 0 && test ! -s "$work/containers.after" && test "$volumes" -eq 0 && test "$same" -eq 0 && test "$networks" -eq 0 && test "$network_present" -eq 1; then
+              echo E02_A_CLEANUP=PASS
+            else
+              echo E02_A_CLEANUP=FAIL
+              original=1
+            fi
+            cd /
+            rm -rf -- "$work"
+            exit "$original"
+          }
+          trap cleanup EXIT
+          ../supabase-cli start -x realtime,studio,pgadmin-schema-diff,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor > "$work/start.private.log" 2>&1
+          ../supabase-cli status -o json > "$work/status.private.json" 2> "$work/status.private.log"
+          curl --fail --silent --show-error http://127.0.0.1:54321/auth/v1/health >/dev/null
+          python3 "$GITHUB_WORKSPACE/tools/financial-review/fs09/e02-provider-probe.py" "$work/status.private.json" "$project"
+          # This slice does not assert that any financial gateway transaction ran.
