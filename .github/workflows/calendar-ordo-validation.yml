@@ -34,6 +34,32 @@ jobs:
           git merge-base --is-ancestor e0a20c3b8642e8e6dc2b9cd00475cdb6e667a215 HEAD
       - name: Locked dependencies (no lifecycle scripts)
         run: npm ci --ignore-scripts
+      - name: Dependency compatibility checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { z } from 'zod';
+          import { zodResolver } from '@hookform/resolvers/zod';
+          import { WebSocket } from 'ws';
+          import { jsPDF } from 'jspdf';
+          const schema = z.object({ name: z.string().min(1), rows: z.array(z.string()).max(4) });
+          const resolver = zodResolver(schema);
+          const valid = { name: 'Synthetic test', rows: ['a', 'b'] };
+          assert.deepEqual((await resolver(valid, {}, { fields: {}, shouldUseNativeValidation: false })).values, valid);
+          const rejected = await resolver({ name: '', rows: ['a','b','c','d','e'] }, {}, { fields: {}, shouldUseNativeValidation: false });
+          assert.ok(rejected.errors.name && rejected.errors.rows);
+          assert.equal(typeof WebSocket, 'function');
+          assert.ok(new jsPDF().output('arraybuffer').byteLength > 0);
+          console.log('PASS Zod 4 and form resolver valid/invalid bounded input; WebSocket and PDF imports');
+          NODE
+          ESLINT_USE_FLAT_CONFIG=false ./node_modules/.bin/eslint --print-config app/ordo/page.tsx > "$RUNNER_TEMP/lmr-eslint-config.json"
+          node -e 'const c=require(process.env.RUNNER_TEMP+"/lmr-eslint-config.json");if(!c.rules)process.exit(1);console.log("PASS existing ESLint configuration resolves")'
+      - name: Full and production dependency audit
+        run: |
+          npm audit --package-lock-only --audit-level=low
+          npm audit --package-lock-only --omit=dev --audit-level=low
       - name: Registration and production-registration offline regressions
         run: |
           npm run test:registration

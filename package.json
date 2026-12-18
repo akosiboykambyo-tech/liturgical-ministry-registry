@@ -19,7 +19,7 @@
     "test:resources": "node --test tests/ordo-feed-endpoints.test.cjs tests/ordo-feed.test.mjs tests/ordo-native-print.test.cjs tests/resource-navigation.test.cjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^3.9.0",
+    "@hookform/resolvers": "^5.2.2",
     "@netlify/plugin-nextjs": "^5.15.1",
     "@next/swc-wasm-nodejs": "13.5.1",
     "@radix-ui/react-accordion": "^1.2.0",
@@ -55,7 +55,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@vercel/functions": "^3.10.1",
+    "@vercel/functions": "^3.13.0",
     "autoprefixer": "10.4.15",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
@@ -65,7 +65,7 @@
     "gsap": "^3.15.0",
     "input-otp": "^1.2.4",
     "jspdf": "^4.2.1",
-    "next": "^15.5.28",
+    "next": "^15.5.31",
     "next-themes": "^0.4.6",
     "papaparse": "^5.5.3",
     "qrcode": "^1.5.4",
@@ -79,13 +79,13 @@
     "tailwind-merge": "^2.5.2",
     "typescript": "5.2.2",
     "vaul": "^1.1.2",
-    "ws": "^8.22.0",
-    "zod": "^3.23.8",
+    "ws": "^8.23.3",
+    "zod": "^4.6.7",
     "@phosphor-icons/react": "^2.1.10"
   },
   "devDependencies": {
-    "eslint": "^8.57.1",
-    "eslint-config-next": "^15.5.28",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.31",
     "postcss": "^8.5.31",
     "tailwindcss": "3.3.3",
     "tailwindcss-animate": "^1.0.7"
