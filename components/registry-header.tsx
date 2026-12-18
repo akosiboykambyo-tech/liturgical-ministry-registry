@@ -7,7 +7,7 @@ import { Menu, X } from "@/components/phosphor-icons";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type RegistryHeaderProps = {
-  current?: "home" | "verify" | "calendar";
+  current?: "home" | "verify" | "calendar" | "resources" | "ordo";
 };
 
 const MARQUEE_SETTING_KEY = "public_marquee";
@@ -146,7 +146,7 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
           </Link>
 
           <nav aria-label="Primary navigation" className="hidden shrink-0 items-center gap-6 lg:flex">
-            <Link href="/calendar" aria-current={current === "calendar" ? "page" : undefined} className="border-b-2 border-transparent py-2 text-[15px] font-medium uppercase tracking-[0.045em] transition-colors duration-200 text-[#0B5C5A] hover:border-[#0B5C5A] hover:text-[#084644] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5C5A]/30 aria-[current=page]:border-[#0B5C5A] motion-reduce:transition-none">Annual Calendar</Link>
+            <Link href="/resources" aria-current={current === "resources" ? "page" : current === "calendar" || current === "ordo" ? "location" : undefined} className="border-b-2 border-transparent py-2 text-[15px] font-medium uppercase tracking-[0.045em] transition-colors duration-200 text-[#0B5C5A] hover:border-[#0B5C5A] hover:text-[#084644] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5C5A]/30 aria-[current=page]:border-[#0B5C5A] aria-[current=location]:border-[#0B5C5A] motion-reduce:transition-none">Resources</Link>
             <Link
               href="/how-it-works"
               className="border-b-2 border-transparent py-2 text-[15px] font-medium uppercase tracking-[0.045em] transition-colors duration-200 text-[#0B5C5A] hover:border-[#0B5C5A] hover:text-[#084644] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5C5A]/30"
@@ -175,7 +175,7 @@ export function RegistryHeader({ current }: RegistryHeaderProps) {
         {menuOpen && (
           <nav aria-label="Mobile navigation" className="border-t border-[#E6DADC] px-6 py-3 sm:px-8 lg:hidden">
             <div className="mx-auto flex max-w-[1120px] flex-col text-[15px] font-medium uppercase tracking-[0.045em]">
-              <Link href="/calendar" aria-current={current === "calendar" ? "page" : undefined} className="border-b border-[#E6DADC] py-4 text-[#0B5C5A] transition-colors hover:text-[#084644] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B5C5A] aria-[current=page]:underline aria-[current=page]:underline-offset-4 motion-reduce:transition-none" onClick={() => setMenuOpen(false)}>Annual Calendar</Link>
+              <Link href="/resources" aria-current={current === "resources" ? "page" : current === "calendar" || current === "ordo" ? "location" : undefined} className="border-b border-[#E6DADC] py-4 text-[#0B5C5A] transition-colors hover:text-[#084644] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B5C5A] aria-[current=page]:underline aria-[current=page]:underline-offset-4 aria-[current=location]:underline aria-[current=location]:underline-offset-4 motion-reduce:transition-none" onClick={() => setMenuOpen(false)}>Resources</Link>
               <Link href="/how-it-works" className="border-b border-[#E6DADC] py-4 text-[#0B5C5A] transition-colors hover:text-[#084644]" onClick={() => setMenuOpen(false)}>
                 How it works
               </Link>

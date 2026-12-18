@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { parseResourceDate, ordoForDate } from "@/lib/resource-navigation";
 import type { Metadata } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { PublicCalendarFilters } from "@/components/calendar-filter-controls";
@@ -115,10 +116,11 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   const read=(key:string)=>typeof query[key]==="string"?query[key] as string:"";
   const today=manilaDate(Date.now());
   const currentYear=Number(today.slice(0,4)),currentMonth=Number(today.slice(5,7));
+  const resourceDate=parseResourceDate(query.date);
   const suppliedYear=Number(read("year")),suppliedMonth=Number(read("month"));
-  const year=Number.isInteger(suppliedYear)&&suppliedYear>=2000&&suppliedYear<=2100?suppliedYear:currentYear;
-  const month=Number.isInteger(suppliedMonth)&&suppliedMonth>=1&&suppliedMonth<=12?suppliedMonth:currentMonth;
-  const view=["annual","monthly","agenda"].includes(read("view"))?read("view"):"annual";
+  const year=resourceDate?Number(resourceDate.slice(0,4)):Number.isInteger(suppliedYear)&&suppliedYear>=2000&&suppliedYear<=2100?suppliedYear:currentYear;
+  const month=resourceDate?Number(resourceDate.slice(5,7)):Number.isInteger(suppliedMonth)&&suppliedMonth>=1&&suppliedMonth<=12?suppliedMonth:currentMonth;
+  const view=resourceDate?"monthly":["annual","monthly","agenda"].includes(read("view"))?read("view"):"annual";
   const {events,error}=await loadEvents(year);
   const organizers=Array.from(new Set(events.flatMap(e=>[...(eventLevel(e)==="ministry"?[e.organizer]:[]),...e.ministries]))).sort((a,b)=>a.localeCompare(b));
   const parishNames=Array.from(new Set(events.flatMap(e=>[...(e.parish?[e.parish]:[]),...(e.parishes??[])]))).sort((a,b)=>a.localeCompare(b));
@@ -140,6 +142,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   };
   const firstWeekday=new Date(Date.UTC(year,month-1,1)).getUTCDay(),days=new Date(Date.UTC(year,month,0)).getUTCDate();
   const monthEvents=inMonth(month);
+  const selectedEvents=resourceDate?monthEvents.filter(e=>onDay(e,resourceDate)):[];
 
   return <PublicMaintenanceGate><div className="min-h-screen bg-[#FBF9F9] text-[#1E1114]">
     <RegistryHeader current="calendar"/>
@@ -161,6 +164,11 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
       </div>
       <PublicCalendarFilters key={JSON.stringify([year,month,view,levels,parishes,ministries,term])} year={year} month={month} view={view} levels={levels} parishes={parishes} ministries={ministries} term={term} parishOptions={parishOptions} ministryOptions={options}/>
 
+      {resourceDate&&<section id="selected-calendar-day" aria-label="Selected date" className={card+" mt-5 scroll-mt-4 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4"}>
+        <div><h2 className={ebGaramond.className+" text-2xl font-medium"}>{dateLabel(resourceDate)}</h2>
+          <p className="mt-1 text-sm text-[#5F4A4F]">{error?"Activities temporarily unavailable":activityCount(selectedEvents.length)+" matching your filters"}{!error&&selectedEvents.length>0&&<> · <a href={"#date-"+resourceDate} className={"underline underline-offset-4 "+focus}>View activities</a></>}</p></div>
+        <Link href={ordoForDate(resourceDate)} className={"mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#890022] underline underline-offset-4 sm:mt-0 "+focus}>View Ordo for this date <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true"/></Link>
+      </section>}
       {error?<p role="alert" className={card+" mt-6 p-5"}>The calendar is temporarily unavailable. Please try again later.</p>:<>
         <div className="my-5 flex flex-wrap items-center justify-between gap-2 text-sm text-[#5F4A4F]">
           <p aria-live="polite">{filtered.length} matching {filtered.length===1?"activity":"activities"} in {year}</p>
@@ -195,7 +203,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
                 const key=year+"-"+pad(month)+"-"+pad(day);
                 const list=monthEvents.filter(e=>onDay(e,key));
                 return <td key={col} className={"align-top p-1 sm:p-2 "+(today===key?"border border-[#890022] bg-[#F3E7EA]":"bg-[#F4F0F1]")}>
-                  <span aria-current={today===key?"date":undefined} className={"block text-center text-sm font-medium sm:text-left "+(today===key?"text-[#890022]":"text-[#1E1114]")}>{day}</span>
+                  {parseResourceDate(key)?<Link href={href({date:key})+"#selected-calendar-day"} aria-label={"Select "+dateLabel(key)} aria-current={resourceDate===key?"date":undefined} className={"flex min-h-11 items-center justify-center text-sm font-medium sm:justify-start sm:px-1 "+(resourceDate===key?"bg-[#890022] text-white":today===key?"text-[#890022] hover:bg-white":"text-[#1E1114] hover:bg-white")+" "+focus}>{day}</Link>:<span aria-current={today===key?"date":undefined} className={"block text-center text-sm font-medium sm:text-left "+(today===key?"text-[#890022]":"text-[#1E1114]")}>{day}</span>}
                   {list.length>0&&<a href={"#date-"+key} aria-label={activityCount(list.length)+" on "+dateLabel(key)} className={"mt-1 block min-h-11 bg-white px-0.5 py-1 text-center text-xs font-medium text-[#890022] hover:bg-[#F3E7EA] sm:text-left "+focus}>
                     <span className="block lg:hidden">{list.length}<span className="sr-only"> activities</span></span>
                     <span className="hidden space-y-1 lg:block" aria-hidden="true">

@@ -1,0 +1,106 @@
+name: Calendar and Ordo isolated validation
+on:
+  push:
+    branches: [validation/calendar-ordo-20261218]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: calendar-ordo-validation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  application:
+    if: github.ref == 'refs/heads/validation/calendar-ordo-20261218'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-only-placeholder-not-an-auth-key
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Confirm isolated branch and exact revision
+        run: |
+          test "$GITHUB_REF" = refs/heads/validation/calendar-ordo-20261218
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node -e 'if(require("./vercel.json").git.deploymentEnabled["validation/calendar-ordo-20261218"]!==false)process.exit(1)'
+          git merge-base --is-ancestor e0a20c3b8642e8e6dc2b9cd00475cdb6e667a215 HEAD
+      - name: Locked dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+      - name: Registration and production-registration offline regressions
+        run: |
+          npm run test:registration
+          npm run test:production-registration
+      - name: Full repository typecheck
+        run: npm run typecheck
+      - name: Full Next build and inherited prebuild gates
+        run: npm run build
+  disposable-provider:
+    if: github.ref == 'refs/heads/validation/calendar-ordo-20261218'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Locked dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.84.2
+      - name: Prepare isolated local project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/validation/calendar-ordo-20261218
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "${SUPABASE_ACCESS_TOKEN:-}"
+          test -z "${SUPABASE_DB_URL:-}"
+          directory="$(mktemp -d "$RUNNER_TEMP/lmr-cal-ordo-XXXXXX")"
+          printf 'QA_SUPABASE_DIR=%s\n' "$directory" >> "$GITHUB_ENV"
+          cd "$directory"
+          supabase init
+          test -f supabase/config.toml
+          project_id="$(basename "$directory")"
+          sed -i "s/^project_id = .*/project_id = \"$project_id\"/" supabase/config.toml
+          grep -Fqx "project_id = \"$project_id\"" supabase/config.toml
+          test ! -e supabase/.temp/project-ref
+          test ! -e supabase/migrations || test -z "$(find supabase/migrations -type f -print -quit)"
+          # Start only a fresh runner-local stack; never link, db push or read repo migrations.
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector
+          umask 077
+          supabase status -o json > "$directory/status.json"
+          command -v psql || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+      - name: Actual Auth, PostgREST, API isolation and concurrent writes
+        run: node scripts/calendar-ordo-provider-ci.cjs
+      - name: Stop disposable project and prove cleanup
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${QA_SUPABASE_DIR:-}" ]]; then
+            echo "No disposable project was initialized."
+            exit 0
+          fi
+          case "$QA_SUPABASE_DIR" in "$RUNNER_TEMP"/lmr-cal-ordo-*) ;; *) exit 1 ;; esac
+          cd "$QA_SUPABASE_DIR"
+          test -f supabase/config.toml
+          grep -Fqx "project_id = \"$(basename "$QA_SUPABASE_DIR")\"" supabase/config.toml
+          test ! -e supabase/.temp/project-ref
+          supabase stop --no-backup
+          if supabase status >/dev/null 2>&1; then echo "Disposable provider still running"; exit 1; fi
+          if docker ps --format '{{.Names}}' | grep -F "supabase_" | grep -F "$(basename "$QA_SUPABASE_DIR")"; then echo "Disposable containers remain"; exit 1; fi
+          rm -f "$QA_SUPABASE_DIR/status.json"
+          echo "Disposable provider stopped and local status file removed"

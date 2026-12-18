@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ExternalLink,
   FileBadge,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -29,6 +30,7 @@ import { ebGaramond, inter } from "@/app/fonts";
 const NAV_ITEMS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/calendar", label: "CALENDAR", icon: CalendarDots },
+  { href: "/admin/ordo", label: "ORDO", icon: FileText },
   { href: "/admin/verification", label: "MEMBER MANAGEMENT", icon: ShieldCheck },
   { href: "/admin/members", label: "RECORD MANAGEMENT", icon: Users },
   { href: "/admin/certificates", label: "CERTIFICATE MANAGEMENT", icon: FileBadge },
@@ -94,6 +96,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [registryAccess, setRegistryAccess] = useState<"checking" | "granted" | "unavailable">("checking");
   const [financeEntry, setFinanceEntry] = useState<string | null>(null);
   const [calendarGrant, setCalendarGrant] = useState<{ token: string } | null>(null);
+  const [ordoAccess,setOrdoAccess]=useState<{token:string;status:"granted"|"denied"|"unavailable"}|null>(null);
+  const ordoStatus=ordoAccess?.token===session?.access_token?ordoAccess?.status:undefined;
 
   const isLoginPage = LOGIN_ROUTES.includes(pathname ?? "");
   const desktopExpanded = hoverOpen || focusOpen || pinnedOpen;
@@ -177,6 +181,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => { cancelled = true; };
   }, [loading, isLoginPage, registryAccess, session?.access_token, pathname]);
 
+  useEffect(() => {
+    setOrdoAccess(null);
+    if(loading||isLoginPage||registryAccess!=="granted"||!session?.access_token)return;
+    const token=session.access_token, abort=new AbortController();
+    void (async()=>{
+      try {
+        const response=await fetch("/api/admin/ordo",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:abort.signal});
+        const granted=response.ok&&(await response.json()).canPublish===true;
+        if(!abort.signal.aborted)setOrdoAccess({token,status:granted?"granted":response.status===401||response.status===403?"denied":"unavailable"});
+      } catch { if(!abort.signal.aborted)setOrdoAccess({token,status:"unavailable"}); }
+    })();
+    return ()=>abort.abort();
+  },[loading,isLoginPage,registryAccess,session?.access_token,pathname]);
+
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
   useEffect(() => {
@@ -250,7 +268,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const renderNavigation = (expanded: boolean, mobile = false) => (
     <>
       <nav aria-label={mobile ? "Mobile admin navigation" : "Admin navigation"} className="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-2.5 py-5">
-        {NAV_ITEMS.filter(item => (item.href !== "/financial-stewardship" || financeEntry) && (item.href !== "/admin/calendar" || (calendarGrant !== null && calendarGrant.token === session?.access_token))).map((item) => {
+        {NAV_ITEMS.filter(item => (item.href !== "/financial-stewardship" || financeEntry) && (item.href !== "/admin/calendar" || (calendarGrant !== null && calendarGrant.token === session?.access_token)) && (item.href!=="/admin/ordo" || ordoStatus==="granted")).map((item) => {
           const Icon = item.icon;
           const active = isActiveRoute(pathname, item.href);
           return (
@@ -396,7 +414,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </aside>
 
         <main id="admin-content" className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 xl:px-10">
-          {children}
+          {isActiveRoute(pathname,"/admin/ordo")&&ordoStatus!=="granted"?
+            <section className="border border-[#E6DADC] bg-white p-6" aria-live="polite">
+              <h1 className={ebGaramond.className+" text-3xl font-medium"}>Ordo Management</h1>
+              <p className="mt-3 text-sm text-[#5F4A4F]">{ordoStatus==="denied"?"This account does not have permission to manage the Ordo.":ordoStatus==="unavailable"?"Ordo permission verification is unavailable. Please try again.":session?.access_token?"Checking Ordo authorization…":"Sign in again to verify Ordo authorization."}</p>
+              {ordoStatus==="unavailable"&&<button type="button" onClick={()=>window.location.reload()} className="mt-4 min-h-11 text-sm font-semibold text-[#890022] underline">Retry verification</button>}
+            </section>:children}
         </main>
       </div>
 

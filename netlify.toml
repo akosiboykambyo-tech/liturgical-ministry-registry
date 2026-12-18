@@ -1,6 +1,8 @@
 [build]
 command = "npx next build"
 publish = ".next"
+# CI validation branch only; retain baseline behavior on every other branch.
+ignore = "test \"$BRANCH\" = validation/calendar-ordo-20261218"
 
 [[plugins]]
 package = "@netlify/plugin-nextjs"
