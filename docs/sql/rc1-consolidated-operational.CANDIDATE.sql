@@ -3856,8 +3856,10 @@ BEGIN
  INTO target FROM pg_catalog.pg_control_system();
  IF target IS DISTINCT FROM s.target_fingerprint OR current_setting('lmr.release_target_fingerprint',true) IS DISTINCT FROM target
  THEN RAISE EXCEPTION 'Activation target mismatch' USING ERRCODE='42501'; END IF;
- -- Guard the approved private bucket row while activating. Missing, NULL or public denies activation.
- PERFORM 1 FROM storage.buckets WHERE id='member-documents' AND public IS FALSE FOR SHARE;
+ -- Check private-bucket state without a row lock: this owner-only activation
+ -- must not require UPDATE privilege on Supabase-managed storage.buckets.
+ -- Missing, NULL or public denies activation; readiness/status recheck drift.
+ PERFORM 1 FROM storage.buckets WHERE id='member-documents' AND public IS FALSE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Private member-documents bucket required for activation' USING ERRCODE='42501'; END IF;
  IF p_catalog IS DISTINCT FROM s.catalog_fingerprint OR p_catalog IS DISTINCT FROM registry_private.v2_release_catalog_fingerprint()
  THEN RAISE EXCEPTION 'Activation catalog mismatch' USING ERRCODE='42501'; END IF;
