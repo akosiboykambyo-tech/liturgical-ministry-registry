@@ -11,14 +11,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   candidate-bound:
-    if: ${{ github.event.before == '8749931ff92ccb1d149000a30b5f01c0a54ccacf' && github.event.repository.private == false && github.run_attempt == 1 && github.repository == 'akosiboykambyo-tech/liturgical-ministry-registry' }}
+    if: ${{ github.event.before == '04043aa9fd6f23237d4922360ce98fdd8a32dc95' && github.event.repository.private == false && github.run_attempt == 1 && github.repository == 'akosiboykambyo-tech/liturgical-ministry-registry' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify prepared runner and execute bounded candidate review
         shell: bash
@@ -27,5 +27,5 @@ jobs:
           umask 077
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$GITHUB_RUN_ATTEMPT" = 1
-          printf '%s  %s\n' '1dec7d6a1be15a611724625fd394e207bbe9e697920b1abff4c20a3c1f13126c' tools/financial-review/f07/run.py '5071ab730212701188db164d1c9e7f625202f1753d7be8318b87582b8e6b8c68' tools/financial-review/f07/pins.json | sha256sum --check --strict -
+          printf '%s  %s\n' '32d6a252c0d1dec4d4ddbb3540b4bc0f102c25be98fe0d9f39a10da273d93ef9' tools/financial-review/f07/run.py '5071ab730212701188db164d1c9e7f625202f1753d7be8318b87582b8e6b8c68' tools/financial-review/f07/pins.json | sha256sum --check --strict -
           python3 -B tools/financial-review/f07/run.py

@@ -6,7 +6,10 @@ P=pathlib.Path
 ROOT=P(__file__).resolve().parents[3]
 PIN=json.loads(P(__file__).with_name('pins.json').read_text())
 CANDIDATE=PIN['candidate']
+PREVIOUS='04043aa9fd6f23237d4922360ce98fdd8a32dc95'
+PRIOR_RUN='50949426425'
 FILES=['.github/workflows/f07-candidate-bound.yml','tools/financial-review/f07/pins.json','tools/financial-review/f07/run.py']
+CORRECTIONS=[FILES[0],FILES[2]]
 COUNTS={'domain':415,'fs08':97,'fs09':82,'bridge':24,'operations':46,'documents':41,'canonical':44}
 MANIFESTS=['postgresql/SHA256SUMS',*['fs09/'+m for m in ['SHA256SUMS','BRIDGE-SHA256SUMS','OPERATIONS-SHA256SUMS','DOCUMENTS-SHA256SUMS','CANONICAL-SHA256SUMS']]]
 def require(ok,reason):
@@ -27,25 +30,34 @@ def emit(name,b):
     for i,c in enumerate(chunks,1):print(f'F07_DATA {name} {i} {c}',flush=True)
     print(f'F07_END {name}',flush=True)
 def emit_json(name,x):emit(name,(json.dumps(x,indent=2,sort_keys=True)+'\n').encode())
-def validate_event(e,event,head,parents,diff,workflow_sha):
+def validate_event(e,event,head,parents,diff,workflow_sha,prior_parents,prior_diff,correction_diff):
     require(e.get('GITHUB_ACTIONS')=='true' and e.get('RUNNER_ENVIRONMENT')=='github-hosted' and e.get('RUNNER_OS')=='Linux' and e.get('RUNNER_ARCH')=='X64','standard Linux hosted runner required')
     require(e.get('GITHUB_REPOSITORY')==PIN['repository'] and e.get('GITHUB_REF')=='refs/heads/'+PIN['branch'],'wrong repository/ref')
     require(e.get('GITHUB_EVENT_NAME')=='push' and e.get('GITHUB_RUN_ATTEMPT')=='1','no dispatch or repeat attempts')
     require(event.get('repository',{}).get('full_name')==PIN['repository'] and event['repository'].get('private') is False,'public repository prerequisite failed')
-    require(event.get('before')==CANDIDATE and event.get('after')==head==e.get('GITHUB_SHA')==workflow_sha,'wrong trigger or workflow SHA')
-    require(parents==[CANDIDATE],'single exact candidate parent required')
+    require(event.get('before')==PREVIOUS and event.get('after')==head==e.get('GITHUB_SHA')==workflow_sha,'wrong trigger or workflow SHA')
+    require(parents==[PREVIOUS] and prior_parents==[CANDIDATE],'exact two-carrier ancestry required')
+    require(sorted(prior_diff)==sorted(['A\t'+f for f in FILES]),'previous carrier contents mismatch')
+    require(sorted(correction_diff)==sorted(['M\t'+f for f in CORRECTIONS]),'not the exact two modified recovery paths')
     require(sorted(diff)==sorted(['A\t'+f for f in FILES]),'not the exact three additive publication paths')
     require(all(event.get(k) is False for k in ('forced','deleted','created')),'not an existing-branch fast-forward push')
-    require(re.fullmatch(r'\d+',e.get('GITHUB_RUN_ID','')) is not None,'invalid run ID')
+    require(re.fullmatch(r'\d+',e.get('GITHUB_RUN_ID','')) is not None and e['GITHUB_RUN_ID']!=PRIOR_RUN,'invalid or previous run ID')
 def scoped_preflight(work):
     require(os.geteuid()!=0,'runner must be unprivileged')
     e=os.environ
     event=json.loads(P(e['GITHUB_EVENT_PATH']).read_text())
     head=git('rev-parse','HEAD').decode().strip()
-    # Shallow checkout depth 2 still contains the candidate parent/tree.
+    # Checkout depth 3 includes the immutable candidate and exact failed carrier.
     parents=git('rev-list','--parents','-n','1',head).decode().split()[1:]
     diff=git('diff','--name-status','--no-renames',CANDIDATE,head).decode().splitlines()
-    validate_event(e,event,head,parents,diff,e.get('GITHUB_WORKFLOW_SHA'))
+    prior_parents=git('rev-list','--parents','-n','1',PREVIOUS).decode().split()[1:]
+    prior_diff=git('diff','--name-status','--no-renames',CANDIDATE,PREVIOUS).decode().splitlines()
+    correction_diff=git('diff','--name-status','--no-renames',PREVIOUS,head).decode().splitlines()
+    validate_event(e,event,head,parents,diff,e.get('GITHUB_WORKFLOW_SHA'),prior_parents,prior_diff,correction_diff)
+    for path in FILES:
+        entry=git('ls-tree',head,'--',path).decode().strip()
+        require(entry.startswith('100644 blob '),'expected regular file '+path)
+    require(git('show',PREVIOUS+':'+FILES[1])==git('show',head+':'+FILES[1]),'pins changed')
     vc=git('show',CANDIDATE+':vercel.json')
     require(blob(vc)==PIN['vercel_blob'] and vc==git('show',head+':vercel.json'),'Vercel blob changed')
     require(json.loads(vc)['git']['deploymentEnabled']=={PIN['branch']:False,'chore/agency-studio-integration':False},'exclusion mismatch')
@@ -67,7 +79,7 @@ def scoped_preflight(work):
             require(not rel.is_absolute() and '..' not in rel.parts,'manifest path')
             require(sha((p.parent/rel).read_bytes())==h,'manifest mismatch '+m+' '+n);manifest_count+=1
     require(manifest_count==40,'manifest inventory changed')
-    pr={'candidate_sha':CANDIDATE,'trigger_sha':head,'workflow_sha':e['GITHUB_WORKFLOW_SHA'],'run_id':e['GITHUB_RUN_ID'],'run_attempt':e['GITHUB_RUN_ATTEMPT'],'repository':e['GITHUB_REPOSITORY'],'ref':e['GITHUB_REF'],'runner_environment':e['RUNNER_ENVIRONMENT'],'runner_os':e['RUNNER_OS'],'runner_arch':e['RUNNER_ARCH'],'runner_image':e.get('ImageOS'),'runner_image_version':e.get('ImageVersion'),'changed_paths':diff,'verified_blobs':179,'verified_manifest_entries':manifest_count,'source_manifest_sha256':sha(P(__file__).with_name('pins.json').read_bytes())}
+    pr={'candidate_sha':CANDIDATE,'trigger_sha':head,'workflow_sha':e['GITHUB_WORKFLOW_SHA'],'run_id':e['GITHUB_RUN_ID'],'run_attempt':e['GITHUB_RUN_ATTEMPT'],'repository':e['GITHUB_REPOSITORY'],'ref':e['GITHUB_REF'],'runner_environment':e['RUNNER_ENVIRONMENT'],'runner_os':e['RUNNER_OS'],'runner_arch':e['RUNNER_ARCH'],'runner_image':e.get('ImageOS'),'runner_image_version':e.get('ImageVersion'),'changed_paths':diff,'previous_carrier_sha':PREVIOUS,'previous_failed_run_id':PRIOR_RUN,'correction_paths':correction_diff,'verified_blobs':179,'verified_manifest_entries':manifest_count,'source_manifest_sha256':sha(P(__file__).with_name('pins.json').read_bytes())}
     emit_json('provenance.json',pr);return src
 def download(url,path,limit=120):
     call(['curl','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--max-time',str(limit),url,'-o',path],limit=limit+10)
@@ -95,51 +107,86 @@ def key_fingerprint(data):
             require(len(row)>9,'invalid key fingerprint');prim.append(row[9]);pending=False
     require(not pending and len(prim)==1,'exactly one primary key required')
     return prim[0]
+UBUNTU_KEYRING=P('/usr/share/keyrings/ubuntu-archive-keyring.gpg')
+UBUNTU_ARCHIVE='https://archive.ubuntu.com/ubuntu'
+UBUNTU_SECURITY='https://security.ubuntu.com/ubuntu'
+PGDG_ARCHIVE='https://apt.postgresql.org/pub/repos/apt'
+def verify_platform(release,arch):
+    fields={}
+    for line in release.splitlines():
+        if '=' in line and not line.startswith('#'):
+            k,v=line.split('=',1);fields[k]=v.strip('"')
+    require(fields.get('ID')=='ubuntu' and fields.get('VERSION_ID')=='24.04' and fields.get('VERSION_CODENAME')=='noble' and arch=='amd64','requires Ubuntu 24.04 noble amd64')
+def apt_sources(ubuntu_key,pgdg_key):
+    # No inherited mirror/source discovery. Exact official suites and explicit keyring per repository.
+    return (
+        f'deb [arch=amd64 signed-by={ubuntu_key}] {UBUNTU_ARCHIVE} noble main restricted universe multiverse\n'
+        f'deb [arch=amd64 signed-by={ubuntu_key}] {UBUNTU_ARCHIVE} noble-updates main restricted universe multiverse\n'
+        f'deb [arch=amd64 signed-by={ubuntu_key}] {UBUNTU_SECURITY} noble-security main restricted universe multiverse\n'
+        f'deb [arch=amd64 signed-by={pgdg_key}] {PGDG_ARCHIVE} noble-pgdg main\n'
+    )
+def apt_options(source,lists,empty):
+    return ['-o','Dir::Etc::sourcelist='+str(source),'-o','Dir::Etc::sourceparts='+str(empty),
+            '-o','Dir::State::lists='+str(lists),'-o','Dir::Cache::pkgcache=','-o','Dir::Cache::srcpkgcache=',
+            '-o','Dir::Etc::trusted=/dev/null',
+            '-o','Dir::Etc::trustedparts='+str(empty),
+            '-o','APT::Get::AllowUnauthenticated=false','-o','Acquire::AllowInsecureRepositories=false',
+            '-o','Acquire::AllowDowngradeToInsecureRepositories=false','-o','Acquire::Check-Valid-Until=true',
+            '-o','Acquire::Check-Date=true','-o','APT::Update::Error-Mode=any','-o','Acquire::Retries=0',
+            '-o','Acquire::https::AllowRedirect=false','-o','Acquire::https::Verify-Peer=true','-o','Acquire::https::Verify-Host=true']
+def selected_pgdg_version(info,package):
+    match=re.search(r'^\s*Candidate:\s*(\S+)\s*$',info,re.M)
+    require(match is not None and 'pgdg' in match.group(1),'expected PGDG candidate package '+package)
+    version=match.group(1); in_candidate=False; found=False
+    for line in info.splitlines():
+        v=re.match(r'^\s*(?:\*\*\*\s+)?(\S+)\s+(\d+)\s*$',line)
+        if v: in_candidate=v.group(1)==version
+        elif in_candidate and re.match(r'^\s*\d+\s+'+re.escape(PGDG_ARCHIVE)+r'/?\s+noble-pgdg/main\s+amd64\s+Packages\s*$',line):
+            found=True
+    require(found,'selected version not supplied by expected PGDG origin '+package)
+    return version
 def provision_pg(work,env):
+    verify_platform(P('/etc/os-release').read_text(),call(['dpkg','--print-architecture']).stdout.decode().strip())
+    # The Ubuntu runner image is the bootstrap trust boundary. Require its packaged,
+    # root-owned archive trust anchor, not network-fetched Ubuntu keys or global APT trust.
+    st=UBUNTU_KEYRING.lstat()
+    require(UBUNTU_KEYRING.is_file() and not UBUNTU_KEYRING.is_symlink() and st.st_uid==0 and st.st_mode&0o022==0,'unsafe Ubuntu archive keyring')
+    require(call(['dpkg-query','-S',UBUNTU_KEYRING]).stdout.decode().strip()=='ubuntu-keyring: '+str(UBUNTU_KEYRING),'Ubuntu archive keyring ownership mismatch')
+    require(not call(['dpkg','--verify','ubuntu-keyring']).stdout.strip(),'Ubuntu keyring package integrity mismatch')
     key=work/'pgdg.asc'; ghome=work/'gnupg';ghome.mkdir(mode=0o700)
     download(PIN['pgdg']['url'],key)
     r=call(['gpg','--no-options','--batch','--homedir',ghome,'--with-colons','--show-keys',key])
     require(key_fingerprint(r.stdout)==PIN['pgdg']['fingerprint'],'PGDG trust-anchor mismatch')
-    # The runner's existing sources can include a PGDG definition; isolate apt to
-    # verified Ubuntu source files and the newly fingerprint-pinned PGDG source.
-    sources=[P('/etc/apt/sources.list'),*P('/etc/apt/sources.list.d').glob('*.list'),*P('/etc/apt/sources.list.d').glob('*.sources')]
-    selected=[]
-    for p in sources:
-        if not p.is_file():continue
-        txt=p.read_text(errors='strict')
-        active='\n'.join(line for line in txt.splitlines() if not line.lstrip().startswith('#'))
-        hosts=re.findall(r'https?://([^/\s]+)',active)
-        if hosts and all(h=='ubuntu.com' or h.endswith('.ubuntu.com') for h in hosts):
-            require('trusted=yes' not in active.lower() and not re.search(r'^Trusted:\s*yes',active,re.M|re.I),'insecure Ubuntu source')
-            selected.append(p)
-    require(bool(selected),'no official Ubuntu apt source file found')
-    source_dir=P('/etc/apt/f07-isolated-'+os.environ['GITHUB_RUN_ID'])
-    require(not source_dir.exists(),'unexpected apt source directory')
-    call(['sudo','install','-d','-m','0755',source_dir])
-    for i,p in enumerate(selected):
-        call(['sudo','install','-m','0644',p,source_dir/(str(i)+(p.suffix or '.list'))])
-    opts=['-o','Dir::Etc::sourcelist=/dev/null','-o','Dir::Etc::sourceparts='+str(source_dir),'-o','APT::Get::AllowUnauthenticated=false']
-    # Configure only this disposable runner; no managed service credentials or remote DB.
-    call(['sudo','install','-d','-m','0755','/usr/share/postgresql-common/pgdg'])
-    call(['sudo','install','-m','0644',key,'/usr/share/postgresql-common/pgdg/f07.asc'])
-    listfile=work/'f07-pgdg.list';listfile.write_text('deb [signed-by=/usr/share/postgresql-common/pgdg/f07.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main\n')
-    call(['sudo','install','-m','0644',listfile,source_dir/'f07-pgdg.list'])
+    # No apt sources or lists inherited. All writes below are on the ephemeral runner.
+    run=os.environ['GITHUB_RUN_ID'];require(re.fullmatch(r'\d+',run) is not None,'invalid run ID')
+    source_dir=P('/etc/apt/f07-isolated-'+run)
+    lists=P('/var/lib/apt/f07-lists-'+run)
+    require(not source_dir.exists() and not lists.exists(),'unexpected apt isolation directory')
+    empty=source_dir/'empty';source=source_dir/'sources.list'
+    for d in (source_dir,empty,lists):call(['sudo','install','-d','-m','0755',d])
+    pgdg_key=source_dir/'pgdg.asc'
+    call(['sudo','install','-m','0644',key,pgdg_key])
+    listfile=work/'f07-sources.list';listfile.write_text(apt_sources(UBUNTU_KEYRING,pgdg_key))
+    call(['sudo','install','-m','0644',listfile,source])
+    opts=apt_options(source,lists,empty)
+    emit_json('apt-source-plan.json',{'ubuntu_keyring':str(UBUNTU_KEYRING),'ubuntu_keyring_sha256':sha(UBUNTU_KEYRING.read_bytes()),
+        'pgdg_fingerprint':PIN['pgdg']['fingerprint'],'sources':listfile.read_text(),'options':opts,'platform':'ubuntu 24.04 noble amd64'})
     # Apt may create local system clusters; suppress newly created defaults, then use only private runner sockets.
     cfg=P('/etc/postgresql-common/createcluster.conf')
     call(['sudo','install','-d','-m','0755',cfg.parent])
     cc=work/'createcluster.conf';cc.write_text((cfg.read_text() if cfg.exists() else '')+'\ncreate_main_cluster = false\n')
     call(['sudo','install','-m','0644',cc,cfg])
-    log=call(['sudo','apt-get',*opts,'update'],limit=240,okay=False);emit('apt-update.log',log.stdout);require(log.returncode==0,'apt update failed')
-    # Require PGDG package version (not any distro fallback), using signed apt metadata.
+    log=call(['sudo','/usr/bin/apt-get',*opts,'update'],limit=240,okay=False);emit('apt-update.log',log.stdout);require(log.returncode==0,'apt update failed')
     versions={}
     for m in (17,18):
         package=f'postgresql-{m}'
-        info=call(['apt-cache',*opts,'policy',package]).stdout.decode()
-        version=re.search(r'^\s*Candidate:\s*(\S+)',info,re.M)
-        require(version is not None and 'pgdg' in version.group(1) and 'https://apt.postgresql.org/pub/repos/apt' in info,'expected PGDG candidate package '+package)
-        versions[package]=version.group(1);emit(f'apt-policy-pg{m}.txt',info.encode())
-    r=call(['sudo','env','DEBIAN_FRONTEND=noninteractive','apt-get',*opts,'install','-y','--no-install-recommends','-o','Dpkg::Options::=--force-confold',*[f'{k}={v}' for k,v in versions.items()]],limit=420,okay=False)
+        info=call(['/usr/bin/apt-cache',*opts,'policy',package]).stdout.decode()
+        emit(f'apt-policy-pg{m}.txt',info.encode());versions[package]=selected_pgdg_version(info,package)
+    r=call(['sudo','env','DEBIAN_FRONTEND=noninteractive','/usr/bin/apt-get',*opts,'install','-y','--no-install-recommends','-o','Dpkg::Options::=--force-confold',*[f'{k}={v}' for k,v in versions.items()]],limit=420,okay=False)
     emit('apt-install.log',r.stdout);require(r.returncode==0,'apt install failed')
+    for package,version in versions.items():
+        actual=call(['dpkg-query','-W','-f=${Status}|${Version}',package]).stdout.decode().strip()
+        require(actual=='install ok installed|'+version,'installed package version mismatch '+package)
     emit_json('toolchain-pg.json',{'package_versions':versions,'fingerprint':PIN['pgdg']['fingerprint']})
 def runner_postgres_count():
     r=call(['ps','-u',str(os.getuid()),'-o','comm='])
