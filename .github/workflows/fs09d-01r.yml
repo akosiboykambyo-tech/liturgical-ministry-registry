@@ -19,8 +19,19 @@ jobs:
         run: |
           set -euo pipefail
           if ! test -x /usr/lib/postgresql/18/bin/initdb; then
+            # Verify the repository trust anchor before installing it, including
+            # rejection of bundles containing any additional primary key.
+            pgdg_tmp=$(mktemp -d)
+            trap 'rm -rf -- "$pgdg_tmp"' EXIT
+            curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$pgdg_tmp/key.asc"
+            pgdg_fingerprint=$(
+              gpg --no-options --batch --homedir "$pgdg_tmp" --with-colons --show-keys "$pgdg_tmp/key.asc" |
+                awk -F: '$1 == "pub" {count++; primary=1; next} $1 == "fpr" && primary {print $10; primary=0} END {if (count != 1 || primary) exit 1}'
+            )
+            test "$pgdg_fingerprint" = 'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8'
+            echo 'PASS PGDG repository key fingerprint'
             sudo install -d -m 0755 /usr/share/postgresql-common/pgdg
-            sudo curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+            sudo install -m 0644 "$pgdg_tmp/key.asc" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
             echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
             sudo apt-get update
             sudo apt-get install -y postgresql-18
