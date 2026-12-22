@@ -1,38 +1,25 @@
-name: FS09D-01R disposable provider provisioning
+name: F02 isolated provider provisioning
 on:
-  push:
-    branches: [feature/p2-financial-stewardship-v2]
-    paths:
-      - '.github/workflows/fs09d-provider.yml'
+  workflow_call:
 permissions:
   contents: read
 jobs:
   provider-provision:
+    if: ${{ github.event.before == '688ee1fd552da3c61d514ee53d643e31a4fd5ade' && github.event.repository.private == false && github.run_attempt == 1 && github.repository == 'akosiboykambyo-tech/liturgical-ministry-registry' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
-      - name: Provision isolated Supabase and check provider readiness
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 5
+          persist-credentials: false
+      - name: Verify reviewed helper and execute provider
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          test "$GITHUB_REF" = refs/heads/feature/p2-financial-stewardship-v2
-          work=$(mktemp -d)
-          cd "$work"
-          # Use the official release binary, not npm lifecycle scripts.
-          curl --fail --location --silent --show-error https://github.com/supabase/cli/releases/download/v2.84.2/supabase_linux_amd64.tar.gz -o cli.tar.gz
-          # Pin the official v2.84.2 Linux amd64 release asset before extraction.
-          printf '%s  %s\n' '620a5f6ea7b60f9b4fe112a5d72464ea0e53d04022035641674a2e6d121e0eb5' cli.tar.gz | sha256sum --check --strict -
-          tar -xzf cli.tar.gz supabase
-          mv supabase supabase-cli
-          mkdir project
-          cd project
-          test "$(../supabase-cli --version)" = 2.84.2
-          ../supabase-cli init --help >/dev/null
-          ../supabase-cli start --help >/dev/null
-          ../supabase-cli init
-          trap '../supabase-cli stop --no-backup >stop.private.log 2>&1 || true' EXIT
-          ../supabase-cli start -x realtime,studio,pgadmin-schema-diff,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor >start.private.log 2>&1
-          curl --fail --silent --show-error http://127.0.0.1:54321/auth/v1/health >/dev/null
-          echo 'PASS local Auth health'
-          docker ps --format '{{.Names}} {{.Status}}'
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          printf '%s  %s\n' '96ef306c069a48606560d9e48f47ec466165db05d6057ab26386db6dd44b8ba0' tools/financial-review/f02/run.py 'e40ebc994b9fa3bc1ef24b355569241f49321e81da3a991e07d8cd8d70dc65bd' tools/financial-review/f02/key-guard.py | sha256sum --check --strict -
+          python3 -B tools/financial-review/f02/run.py provider

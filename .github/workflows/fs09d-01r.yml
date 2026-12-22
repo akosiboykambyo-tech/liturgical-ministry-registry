@@ -1,4 +1,4 @@
-name: FS09D-01R isolated regression checkpoint
+name: F02 isolated canonical and provider acceptance
 on:
   push:
     branches: [feature/p2-financial-stewardship-v2]
@@ -6,45 +6,30 @@ on:
       - '.github/workflows/fs09d-01r.yml'
 permissions:
   contents: read
+concurrency:
+  group: f02-8749931-single-validation
+  cancel-in-progress: false
 jobs:
   canonical-regression:
+    if: ${{ github.event.before == '688ee1fd552da3c61d514ee53d643e31a4fd5ade' && github.event.repository.private == false && github.run_attempt == 1 && github.repository == 'akosiboykambyo-tech/liturgical-ministry-registry' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ github.sha }}
+          fetch-depth: 5
           persist-credentials: false
-      - name: Provision PostgreSQL 18 on ephemeral runner
+      - name: Verify reviewed helper and execute canonical
         shell: bash
         run: |
           set -euo pipefail
-          if ! test -x /usr/lib/postgresql/18/bin/initdb; then
-            # Verify the repository trust anchor before installing it, including
-            # rejection of bundles containing any additional primary key.
-            pgdg_tmp=$(mktemp -d)
-            trap 'rm -rf -- "$pgdg_tmp"' EXIT
-            curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$pgdg_tmp/key.asc"
-            pgdg_fingerprint=$(
-              gpg --no-options --batch --homedir "$pgdg_tmp" --with-colons --show-keys "$pgdg_tmp/key.asc" |
-                awk -F: '$1 == "pub" {count++; primary=1; next} $1 == "fpr" && primary {print $10; primary=0} END {if (count != 1 || primary) exit 1}'
-            )
-            test "$pgdg_fingerprint" = 'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8'
-            echo 'PASS PGDG repository key fingerprint'
-            sudo install -d -m 0755 /usr/share/postgresql-common/pgdg
-            sudo install -m 0644 "$pgdg_tmp/key.asc" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
-            echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-            sudo apt-get update
-            sudo apt-get install -y postgresql-18
-          fi
-          /usr/lib/postgresql/18/bin/postgres --version
-      - name: Verify candidate and run disposable SQL regression
-        shell: bash
-        run: |
-          set -euo pipefail
-          git rev-parse HEAD
-          test "$GITHUB_REF" = refs/heads/feature/p2-financial-stewardship-v2
-          cd tools/financial-review/fs09
-          sha256sum -c CANONICAL-SHA256SUMS
-          export PG_BIN=/usr/lib/postgresql/18/bin
-          test -x "$PG_BIN/initdb"
-          bash run-canonical.sh ../postgresql
+          umask 077
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          printf '%s  %s\n' '96ef306c069a48606560d9e48f47ec466165db05d6057ab26386db6dd44b8ba0' tools/financial-review/f02/run.py 'e40ebc994b9fa3bc1ef24b355569241f49321e81da3a991e07d8cd8d70dc65bd' tools/financial-review/f02/key-guard.py | sha256sum --check --strict -
+          python3 -B tools/financial-review/f02/run.py canonical
+  provider-provision:
+    needs: canonical-regression
+    if: ${{ needs.canonical-regression.result == 'success' }}
+    uses: ./.github/workflows/fs09d-provider.yml
