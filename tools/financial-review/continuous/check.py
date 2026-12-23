@@ -8,6 +8,8 @@ REPO = 'akosiboykambyo-tech/liturgical-ministry-registry'
 FLOW = '.github/workflows/financial-regression.yml'
 PREFIX = 'tools/financial-review/'
 HASHES = {
+    "continuous/provider.py": "79cf310c00c6be4fc0b2cb7c554a2693a8ef5f02e56777d008c16e8e280faa5c",
+    "fs09/e02-provider-probe.py": "ef94c41621ce50967b77b475d60bbce87c01371a028bb81e31e591c678a9a06e",
     "f02/key-guard.py": "e40ebc994b9fa3bc1ef24b355569241f49321e81da3a991e07d8cd8d70dc65bd",
     "f02/run.py": "96ef306c069a48606560d9e48f47ec466165db05d6057ab26386db6dd44b8ba0",
     "f02/provider.py": "357635858a98476c8bb8066682aa0f28cd0039dbebee2795acfabdb91233e262",
@@ -100,7 +102,7 @@ def execute(mode,f,base,work,src,env):
             f.regression(src,work,env,major)
     elif mode=='provider':
         f.phase('provider')
-        load(base,'f02/provider.py').provider(f,work,env)
+        load(base,'continuous/provider.py').provider(f,work,env)
         require(f.PHASE=='cleanup','cleanup absent')
     else:
         raise RuntimeError('unknown phase')

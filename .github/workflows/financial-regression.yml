@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          echo '1a134110c248e93e6340d60a3ff0664b5b905fbc11136b2726ecd18ba6ca59ee  tools/financial-review/continuous/check.py' | sha256sum --check --strict -
+          echo '43abc966268456e3612d565e37920565bc8a8affbd94f780c6313b5c56f73e7c  tools/financial-review/continuous/check.py' | sha256sum --check --strict -
           python3 -I -B tools/financial-review/continuous/check.py database
   provider:
     needs: database
@@ -39,5 +39,5 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          echo '1a134110c248e93e6340d60a3ff0664b5b905fbc11136b2726ecd18ba6ca59ee  tools/financial-review/continuous/check.py' | sha256sum --check --strict -
+          echo '43abc966268456e3612d565e37920565bc8a8affbd94f780c6313b5c56f73e7c  tools/financial-review/continuous/check.py' | sha256sum --check --strict -
           python3 -I -B tools/financial-review/continuous/check.py provider
