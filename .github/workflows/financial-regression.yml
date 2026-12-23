@@ -1,0 +1,43 @@
+name: Financial regression
+on:
+  push:
+    branches: [feature/p2-financial-stewardship-v2]
+    paths:
+      - 'tools/financial-review/**'
+      - '.github/workflows/financial-regression.yml'
+permissions:
+  contents: read
+jobs:
+  database:
+    if: ${{ success() && github.repository == 'akosiboykambyo-tech/liturgical-ministry-registry' && github.event.repository.private == false && github.run_attempt == 1 && !github.event.forced && !github.event.created && !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          echo '1a134110c248e93e6340d60a3ff0664b5b905fbc11136b2726ecd18ba6ca59ee  tools/financial-review/continuous/check.py' | sha256sum --check --strict -
+          python3 -I -B tools/financial-review/continuous/check.py database
+  provider:
+    needs: database
+    if: ${{ success() && github.repository == 'akosiboykambyo-tech/liturgical-ministry-registry' && github.event.repository.private == false && github.run_attempt == 1 && !github.event.forced && !github.event.created && !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          echo '1a134110c248e93e6340d60a3ff0664b5b905fbc11136b2726ecd18ba6ca59ee  tools/financial-review/continuous/check.py' | sha256sum --check --strict -
+          python3 -I -B tools/financial-review/continuous/check.py provider
