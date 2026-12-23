@@ -1,0 +1,34 @@
+name: F02 isolated provider-only validation
+on:
+  push:
+    branches: [feature/p2-financial-stewardship-v2]
+    paths:
+      - '.github/workflows/f02-provider-only.yml'
+permissions:
+  contents: read
+concurrency:
+  group: f02-provider-only-6d067df
+  cancel-in-progress: false
+jobs:
+  provider-only:
+    if: ${{ github.event.before == '6d067df5589232e4f2429e75234dfe22878db0c1' && github.event.repository.private == false && github.run_attempt == 1 && github.repository == 'akosiboykambyo-tech/liturgical-ministry-registry' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 6
+          persist-credentials: false
+      - name: Verify reviewed helper and execute provider only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          sha256sum --check --strict - <<'PINS'
+          357635858a98476c8bb8066682aa0f28cd0039dbebee2795acfabdb91233e262  tools/financial-review/f02/provider.py
+          cb470af741ba818d7214b4fcc8fdebc77fe87d566b4a692f016d7146f8c4eeff  tools/financial-review/f02/provider_only.py
+          PINS
+          python3 -I -B tools/financial-review/f02/provider_only.py
