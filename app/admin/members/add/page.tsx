@@ -197,12 +197,12 @@ export default function AddMemberPage() {
                   ) : (
                     <Popover open={parishOpen} onOpenChange={setParishOpen}>
                       <PopoverTrigger asChild>
-                        <button type="button" id="parish" role="combobox" aria-expanded={parishOpen} aria-label="Parish or mission station" className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 border border-[#DCCFD2] bg-white px-3 py-2 text-left text-[14px] text-[#1E1114] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#890022]">
+                        <button type="button" id="parish" role="combobox" aria-haspopup="dialog" aria-controls={parishOpen ? "parish-search-panel" : undefined} aria-expanded={parishOpen} aria-label="Parish or mission station" className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 border border-[#DCCFD2] bg-white px-3 py-2 text-left text-[14px] text-[#1E1114] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#890022]">
                           <span className={parish ? "truncate" : "truncate text-[#5F4A4F]"}>{parish || "Search and select a parish..."}</span>
                           <ChevronsUpDown className="h-4 w-4 shrink-0 text-[#5F4A4F]" aria-hidden="true" />
                         </button>
                       </PopoverTrigger>
-                      <PopoverContent align="start" className="w-[min(90vw,430px)] rounded-none border-[#DCCFD2] p-0">
+                      <PopoverContent id="parish-search-panel" aria-label="Search parishes" align="start" className="w-[min(90vw,430px)] rounded-none border-[#DCCFD2] p-0">
                         <Command>
                           <CommandInput placeholder="Type a parish or mission station..." className="text-[14px]" />
                           <CommandList className="max-h-[260px]">

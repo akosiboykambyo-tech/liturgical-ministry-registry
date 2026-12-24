@@ -1,5 +1,6 @@
 "use client";
 
+import NextImage from "next/image";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { CertificateElement, CertificateTemplateSettings, Signatory, SignatureComposition } from "@/lib/types";
 import {
@@ -98,7 +99,7 @@ export function SignatoryArtwork({
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
       {asset && image ? (
-        <img alt="" src={asset.url} draggable={false} style={{
+        <NextImage unoptimized loading="eager" width={Math.max(1, Math.round(image.width))} height={Math.max(1, Math.round(image.height))} alt="" src={asset.url} draggable={false} style={{
           position: "absolute", left: element.width / 2 + image.left,
           top: y(image.top), width: image.width, height: image.height,
           maxWidth: "none", maxHeight: "none",

@@ -108,7 +108,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [loading, user, isLoginPage, router]);
 
   useEffect(() => {
-    if (isLoginPage || loading || !user || !session?.access_token) return;
+    if (isLoginPage || loading || !user?.id || !session?.access_token) return;
     let cancelled = false;
     const token = session.access_token;
     setRegistryAccess("checking");

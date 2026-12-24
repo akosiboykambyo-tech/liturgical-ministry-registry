@@ -328,11 +328,11 @@ export default function MembersListPage() {
     }
 
     setLoading(false);
-  }, [supabase, search, filters, page, toast, attention]);
+  }, [supabase, search, filters, page, toast]);
 
   useEffect(() => {
     loadMembers();
-  }, [loadMembers]);
+  }, [loadMembers, attention]);
 
   // Reset page when filters change
   useEffect(() => {
@@ -427,7 +427,7 @@ export default function MembersListPage() {
 
       return query;
     },
-    [supabase, search, filters, attention]
+    [supabase, search, filters]
   );
 
   const fetchAllFilteredMemberIds = useCallback(async (): Promise<string[]> => {

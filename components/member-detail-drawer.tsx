@@ -1,5 +1,6 @@
 "use client";
 
+import NextImage from "next/image";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { registryAdminWrite } from "@/lib/registry-admin-writes";
@@ -868,7 +869,7 @@ export function MemberDetailDrawer({
                       aria-label="Enlarge full certificate preview"
                       title="View full certificate"
                     >
-                      <img
+                      <NextImage unoptimized loading="eager" width={certificateSettings.canvas_width || 600} height={certificateSettings.canvas_height || 850}
                         src={visibleCertificateThumbnail}
                         alt={`Complete certificate preview for ${member.first_name} ${member.last_name}`}
                         className="block max-h-[360px] max-w-full h-auto w-auto object-contain shadow-sm"
@@ -897,7 +898,7 @@ export function MemberDetailDrawer({
                     </DialogHeader>
                     <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-2">
                       {fullCertificatePreview?.key === certificatePreviewKey ? (
-                        <img
+                        <NextImage unoptimized loading="eager" width={certificateSettings.canvas_width || 600} height={certificateSettings.canvas_height || 850}
                           src={fullCertificatePreview.src}
                           alt={`Full-resolution certificate for ${member.first_name} ${member.last_name}`}
                           className="block max-h-[80vh] max-w-full h-auto w-auto object-contain"

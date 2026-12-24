@@ -29,9 +29,11 @@ export default function GlobalError({
               <button type="button" onClick={reset} style={{ minHeight: 44, padding: "10px 20px", backgroundColor: "#970E24", color: "#fff", border: "2px solid #970E24", borderRadius: 0, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
                 Try again
               </button>
-              <a href="/" style={{ display: "inline-flex", minHeight: 44, boxSizing: "border-box", alignItems: "center", justifyContent: "center", padding: "10px 20px", backgroundColor: "#fff", color: "#890022", border: "2px solid #890022", textDecoration: "none", fontSize: 14, fontWeight: 700 }}>
-                Return to registry
-              </a>
+              <form action="/" method="get">
+                <button type="submit" style={{ cursor: "pointer", fontFamily: "inherit", display: "inline-flex", minHeight: 44, boxSizing: "border-box", alignItems: "center", justifyContent: "center", padding: "10px 20px", backgroundColor: "#fff", color: "#890022", border: "2px solid #890022", textDecoration: "none", fontSize: 14, fontWeight: 700 }}>
+                  Return to registry
+                </button>
+              </form>
             </div>
           </section>
         </main>
