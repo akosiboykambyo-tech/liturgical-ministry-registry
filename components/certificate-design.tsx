@@ -2,6 +2,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useRef,
   forwardRef,
@@ -44,7 +45,7 @@ export const CertificateDesign = forwardRef<
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderQueueRef = useRef<Promise<void>>(Promise.resolve());
 
-  const queueRender = (reprintSuffix?: string, scale = 1) => {
+  const queueRender = useCallback((reprintSuffix?: string, scale = 1) => {
     const canvas = canvasRef.current;
 
     if (!canvas) {
@@ -76,11 +77,11 @@ export const CertificateDesign = forwardRef<
     renderQueueRef.current = renderJob.catch(() => undefined);
 
     return renderJob;
-  };
+  }, [data, settings, signatories]);
 
   useEffect(() => {
     void queueRender().catch(() => undefined);
-  }, [data, settings, signatories]);
+  }, [queueRender]);
 
   useImperativeHandle(ref, () => ({
     download: async (

@@ -1,4 +1,5 @@
 import type { CertificateTemplateSettings } from "@/lib/types";
+import { isRegistrationDate, todayInManila } from "@/lib/registration-validity";
 export const MINISTRIES = [
   "Mother Butler Guild",
   "Ministry of Greeters and Collectors",
@@ -86,22 +87,11 @@ export type ExpirationStatus = "valid" | "expiring_soon" | "expired" | "none";
 
 export const EXPIRING_SOON_DAYS = 30;
 
-export function getExpirationStatus(expirationDate: string | null): ExpirationStatus {
-  if (!expirationDate || !/^\d{4}-\d{2}-\d{2}$/.test(expirationDate)) return "none";
-  // Inclusive date-only validity must not vary with the visitor's local timezone
-  // or across daylight-saving transitions.
-  const expiry = new Date(expirationDate + "T00:00:00Z");
-  if (!Number.isFinite(expiry.getTime()) ||
-      expiry.toISOString().slice(0, 10) !== expirationDate) return "none";
-  const manilaParts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const civilPart = (name: string) =>
-    manilaParts.find((part) => part.type === name)?.value ?? "";
-  const today = new Date(
-    `${civilPart("year")}-${civilPart("month")}-${civilPart("day")}T00:00:00Z`
-  );
-  const daysRemaining = Math.round((expiry.getTime() - today.getTime()) / 86400000);
+export function getExpirationStatus(expirationDate: string | null, now = new Date()): ExpirationStatus {
+  if (!isRegistrationDate(expirationDate)) return "none";
+  const expiry = Date.parse(expirationDate + "T00:00:00Z");
+  const today = Date.parse(todayInManila(now) + "T00:00:00Z");
+  const daysRemaining = Math.round((expiry - today) / 86400000);
   if (daysRemaining < 0) return "expired";
   if (daysRemaining <= EXPIRING_SOON_DAYS) return "expiring_soon";
   return "valid";

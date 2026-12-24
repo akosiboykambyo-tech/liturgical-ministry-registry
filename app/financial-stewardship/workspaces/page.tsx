@@ -16,7 +16,7 @@ export default function FinancialWorkspaceSelectionPage() {
 
   useEffect(() => {
     if (loading) return;
-    if (!user || !session?.access_token) { router.replace("/admin"); return; }
+    if (!user?.id || !session?.access_token) { router.replace("/admin"); return; }
     const controller = new AbortController();
     void (async () => {
       try {

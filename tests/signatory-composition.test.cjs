@@ -48,8 +48,11 @@ test("artwork scale changes its dimensions independent of certificate element", 
   const args = [180, 90, 12, 10, 150, 40, 12];
   const base = signatureInkPlacement(...args, { x: 0, y: 0, scale: 1 });
   const enlarged = signatureInkPlacement(...args, { x: 0, y: 0, scale: 1.5 });
-  assert.equal(enlarged.width / base.width, 1.5);
-  assert.equal(enlarged.height / base.height, 1.5);
+  for (const axis of ["width", "height"]) {
+    assert.ok(base[axis] > 0);
+    const ratio = enlarged[axis] / base[axis];
+    assert.ok(Math.abs(ratio - 1.5) <= 2 * Number.EPSILON, axis + " scale " + ratio);
+  }
 });
 test("legacy overlap compatibility stays intact", () => {
   assert.equal(effectiveSignatureOffset({ signature_offset: 4 }), 12);

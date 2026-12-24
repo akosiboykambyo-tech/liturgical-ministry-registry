@@ -2,11 +2,12 @@
 
 import { ebGaramond } from "@/app/fonts";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { registryAdminWrite } from "@/lib/registry-admin-writes";
+import { registryV2Enabled, submitRegistryIdentityCorrection, type IdentityRequest } from "@/lib/registry-v2-client";
 import { StatusBadge } from "@/components/status-badge";
 import { MinistryMultiSelect } from "@/components/ministry-multi-select";
 import { Member, AuditLog } from "@/lib/types";
@@ -97,6 +98,7 @@ export default function MemberDetailPage() {
     load();
   }, [load]);
 
+  const correctionRequest = useRef<IdentityRequest|null>(null);
   const handleSave = async () => {
     if (!member) return;
 
@@ -112,6 +114,16 @@ export default function MemberDetailPage() {
     setError(null);
 
     try {
+      if(registryV2Enabled && (firstName!==member.first_name || lastName!==member.last_name)) {
+        if(notes.trim()!==(member.notes??"").trim() || JSON.stringify([...editMinistries].sort())!==JSON.stringify([...(member.ministries??[])].sort())) {
+          throw new Error("Save identity corrections separately from notes or ministry changes. No changes were made.");
+        }
+        const message=await submitRegistryIdentityCorrection(member,{first_name:firstName,last_name:lastName,parish:member.parish},correctionRequest);
+        correctionRequest.current=null;
+        setSuccess(message);setEditingName(false);
+        await load();
+        return;
+      }
       await registryAdminWrite("save", {
         member_id: member.id,
         first_name: firstName,

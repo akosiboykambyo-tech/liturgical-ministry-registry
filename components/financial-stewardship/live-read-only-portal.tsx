@@ -164,7 +164,7 @@ function RemittancesContent() {
     <section className={SURFACE + " p-5 sm:p-6"}>
       <h3 className="text-sm font-semibold">Required separation of duties</h3>
       <p className="mt-2 text-sm leading-6 text-[#5F4A4F]">
-        The Commission's recording of a verified collection does not equal Curia acknowledgment. Curia must independently confirm
+        The Commission&apos;s recording of a verified collection does not equal Curia acknowledgment. Curia must independently confirm
         funds received and receipt copies, under a different authorized treasury identity. Registration approval is another separate decision.
       </p>
     </section>

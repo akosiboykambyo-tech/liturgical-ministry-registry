@@ -17,6 +17,7 @@ function tsModule(file, cache = new Map()) {
   mod.filename = filename;
   mod.paths = module.paths;
   mod.require = (name) => {
+    if (name === "@/lib/registration-validity") return tsModule("lib/registration-validity.ts", cache);
     if (name === "@/lib/verification-public-status") {
       return tsModule("lib/verification-public-status.ts", cache);
     }

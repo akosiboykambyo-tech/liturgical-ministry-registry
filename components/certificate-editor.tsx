@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlignCenter,
   AlignJustify,
@@ -317,7 +317,7 @@ export function CertificateEditor({
 
     setSelectedId(element.id);
   };
-  const deleteElement = (id: string) => {
+  const deleteElement = useCallback((id: string) => {
     const element = settings.elements.find((item) => item.id === id);
 
     if (!element || element.locked) return;
@@ -328,7 +328,7 @@ export function CertificateEditor({
     });
 
     setSelectedId(null);
-  };
+  }, [settings, onChange]);
 
   const duplicateElement = (id: string) => {
     const element = settings.elements.find((item) => item.id === id);
@@ -385,7 +385,7 @@ export function CertificateEditor({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [selectedId, settings]);
+  }, [selectedId, settings, deleteElement]);
 
   const handlePointerDown = (
     event: React.PointerEvent<HTMLDivElement>,
