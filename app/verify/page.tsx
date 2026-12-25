@@ -31,6 +31,7 @@ import type { CertificateDesignHandle } from "@/components/certificate-design";
 import { NameCorrectionForm } from "@/components/name-correction-form";
 import { RegistryFooter } from "@/components/registry-footer";
 import { PublicMaintenanceGate } from "@/components/public-maintenance-gate";
+import { VerificationGuide } from "@/components/verification-guide";
 import { RegistryHeader } from "@/components/registry-header";
 import { VerificationResultSelector } from "@/components/verification-result-selector";
 import { DEFAULT_TEMPLATE_SETTINGS } from "@/lib/constants";
@@ -101,6 +102,9 @@ function VerifyPage() {
   const initialQuery = params.get("uid") ?? params.get("q") ?? "";
   const printParam = params.get("print") === "1";
 
+  // Never show the introductory panel in front of a QR or print request.
+  const [submitted, setSubmitted] = useState(false);
+  const showIntro = !printParam && !initialQuery && !submitted;
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<PublicMember[]>([]);
   const [settings, setSettings] =
@@ -457,19 +461,36 @@ function VerifyPage() {
     <div className="min-h-screen bg-[#FBF9F9] text-[#1E1114]">
       {!printParam && <RegistryHeader current="verify" />}
 
-      <main className={printParam ? "" : "min-h-[60vh]"}>
+      <main id="main" tabIndex={-1} className={printParam ? "" : "min-h-[60vh]"}>
         {!printParam && (
           <section className="bg-[#890022] text-white">
-            <div className="mx-auto w-full max-w-[1120px] px-6 py-8 sm:px-8 lg:px-0 lg:py-10">
+            <div className="mx-auto w-full max-w-[1120px] px-6 sm:px-8 lg:px-0" data-verify-panel={showIntro ? "intro" : "results"}>
+              {showIntro && (
+                <div className="pt-14 sm:pt-16 lg:pt-20">
+                  <p className={`${ebGaramond.className} text-[26px] font-normal italic leading-tight text-[#F3C6D0] sm:text-[32px] lg:text-[36px]`}>
+              Is this person a
+            </p>
+            <h1 className={`${ebGaramond.className} mt-1 max-w-[980px] text-[52px] font-medium not-italic leading-[0.95] tracking-[-0.035em] sm:text-[72px] lg:text-[100px]`}>
+              registered liturgical minister?
+            </h1>
+
+            <p className="mt-8 max-w-[560px] text-[17px] leading-7 text-white/90 sm:text-[18px]">
+              Type a name or Registry ID to see their ministry, their parish, and
+              whether their registration is current.
+            </p>
+                </div>
+              )}
               <form
+                className={showIntro ? "mt-8 max-w-[760px] pb-14 sm:pb-16 lg:pb-20" : "py-8 lg:py-10"}
                 onSubmit={(event) => {
                   event.preventDefault();
+                  setSubmitted(true);
                   void doSearch(query);
                 }}
               >
                 <label
                   htmlFor="member-search"
-                  className={`${ebGaramond.className} text-[18px] font-medium uppercase tracking-[0.12em] text-[#F3C6D0]`}
+                  className={showIntro ? "sr-only" : `${ebGaramond.className} text-[18px] font-medium uppercase tracking-[0.12em] text-[#F3C6D0]`}
                 >
                   Full name or Registry ID
                 </label>
@@ -477,6 +498,7 @@ function VerifyPage() {
                 <div className="mt-2 flex flex-col gap-3 sm:flex-row">
                   <input
                     id="member-search"
+                    required
                     value={query}
                     onChange={(event) => {
                       setQuery(event.target.value);
@@ -489,13 +511,13 @@ function VerifyPage() {
                     }}
                     placeholder="Name or Registry ID"
                     aria-invalid={Boolean(error)}
-                    className="min-h-14 flex-1 rounded-[3px] border-0 bg-white px-5 text-[17px] text-[#1E1114] outline-none placeholder:text-[#7A6C70] focus-visible:ring-2 focus-visible:ring-white/85"
+                    className="min-h-[56px] min-w-0 flex-1 rounded-[3px] border-0 bg-white px-5 text-[17px] text-[#1E1114] outline-none placeholder:text-[#7A6C70] focus-visible:ring-2 focus-visible:ring-white/85"
                   />
 
                   <button
                     type="submit"
                     disabled={searching}
-                    className="min-h-14 shrink-0 rounded-[3px] bg-[#3A0010] px-8 text-[16px] font-semibold text-white transition-colors hover:bg-[#26000A] disabled:opacity-60"
+                    className="min-h-[56px] shrink-0 rounded-[3px] bg-[#3A0010] px-8 text-[16px] font-semibold text-white transition-colors hover:bg-[#26000A] disabled:opacity-60"
                   >
                     {searching ? "Looking up…" : "Look up"}
                   </button>
@@ -512,6 +534,8 @@ function VerifyPage() {
             </div>
           </section>
         )}
+
+        {showIntro && <VerificationGuide />}
 
         {results.length === 1 && results[0].uid && settings && (
           <CertificateDesign
@@ -541,7 +565,7 @@ function VerifyPage() {
           />
         )}
 
-        {!printParam && (
+        {!printParam && !showIntro && (
           <section className="mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-8 lg:px-0 lg:py-14">
             {searching && (
               <div className="py-14 text-center" role="status">
@@ -604,7 +628,7 @@ function VerifyPage() {
                         key={parish}
                         type="button"
                         onClick={() => setParishFilter(parish)}
-                        className="flex min-h-14 w-full items-center justify-between gap-6 border-b border-[#E6DADC] py-3 text-left text-[16px] hover:text-[#970E24]"
+                        className="flex min-h-[56px] w-full items-center justify-between gap-6 border-b border-[#E6DADC] py-3 text-left text-[16px] hover:text-[#970E24]"
                       >
                         <span>{parish}</span>
                         <span
