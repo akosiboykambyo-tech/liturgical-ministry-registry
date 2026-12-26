@@ -1,6 +1,7 @@
 /**
  * Pure activation policy. Browser feature intent is not authorization.
- * Production activation must match both configuration and current DB state.
+ * Production must match the configured database, and that database must list
+ * the exact deployed commit as an owner-approved version.
  * No credentials, network calls or environment reads in this module.
  */
 export interface RegistryReleaseConfig {
@@ -10,16 +11,13 @@ export interface RegistryReleaseConfig {
   serverMode?: string;
   expectedOrigin?: string;
   targetFingerprint?: string;
-  catalogFingerprint?: string;
-  artifactSha256?: string;
-  applicationSha?: string;
   deployedApplicationSha?: string;
 }
 export type RegistryReleaseMode =
   | { kind: "disabled" }
   | { kind: "local"; url: string }
   | { kind: "restricted"; url: string; targetFingerprint: string;
-      catalogFingerprint: string; artifactSha256: string; applicationSha: string };
+      applicationSha: string };
 
 const hash = (value: unknown, length: 40 | 64): value is string =>
   typeof value === "string" && (length === 40 ? /^[a-f0-9]{40}$/ : /^[a-f0-9]{64}$/).test(value);
@@ -30,12 +28,9 @@ export function resolveRegistryReleaseMode(c: RegistryReleaseConfig): RegistryRe
     if (c.publicMode !== "restricted" || c.serverMode !== "restricted" ||
         !c.url || !c.expectedOrigin || !/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(c.expectedOrigin) ||
         (c.url !== c.expectedOrigin && c.url !== c.expectedOrigin + "/") ||
-        !hash(c.targetFingerprint,64) || !hash(c.catalogFingerprint,64) ||
-        !hash(c.artifactSha256,64) || !hash(c.applicationSha,40) ||
-        c.applicationSha !== c.deployedApplicationSha) return { kind: "disabled" };
+        !hash(c.targetFingerprint,64) || !hash(c.deployedApplicationSha,40)) return { kind: "disabled" };
     return { kind: "restricted", url: c.expectedOrigin, targetFingerprint: c.targetFingerprint,
-      catalogFingerprint: c.catalogFingerprint, artifactSha256: c.artifactSha256,
-      applicationSha: c.applicationSha };
+      applicationSha: c.deployedApplicationSha };
   }
   if (c.localFlag === "true" && c.url && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(c.url))
     return { kind: "local", url: c.url };
@@ -48,8 +43,8 @@ export function matchesRegistryReleaseStatus(mode: RegistryReleaseMode, value: u
   return s.contract_version === "rc1-restricted-v1" &&
     s.phase === "active" && s.compatible === true && s.activated === true &&
     s.target_fingerprint === mode.targetFingerprint &&
-    s.catalog_fingerprint === mode.catalogFingerprint &&
-    s.artifact_sha256 === mode.artifactSha256 && s.application_sha === mode.applicationSha;
+    // The database compares its own structure with the approved one (compatible).
+    Array.isArray(s.approved_application_shas) && s.approved_application_shas.includes(mode.applicationSha);
 }
 
 export async function verifyRegistryReleaseMode(

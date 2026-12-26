@@ -10,9 +10,6 @@ export function registryV2ServerMode(): RegistryReleaseMode {
     serverMode: process.env.LMR_V2_RELEASE_MODE,
     expectedOrigin: process.env.LMR_V2_EXPECTED_SUPABASE_ORIGIN,
     targetFingerprint: process.env.LMR_V2_EXPECTED_TARGET_FINGERPRINT,
-    catalogFingerprint: process.env.LMR_V2_EXPECTED_CATALOG_FINGERPRINT,
-    artifactSha256: process.env.LMR_V2_EXPECTED_ARTIFACT_SHA256,
-    applicationSha: process.env.LMR_V2_EXPECTED_APP_SHA,
     deployedApplicationSha: process.env.VERCEL_GIT_COMMIT_SHA,
   });
 }

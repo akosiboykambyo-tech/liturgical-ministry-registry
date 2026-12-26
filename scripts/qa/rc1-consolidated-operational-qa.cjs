@@ -168,6 +168,12 @@ async function main(){
  assert.equal((await rpc(service,"registry_release_status_v1")).activated,true);
  const restored=await registry.client.storage.from("member-documents").download(letter);assert.ifError(restored.error);assert.equal(await restored.data.text(),"%PDF-1.4\nsynthetic pre-migration proof");
  for(const client of [guest,ordinary.client,cowl.client,curia.client])assert.ok((await client.storage.from("member-documents").download(letter)).error);
+ // A second app version, then withdrawal: registration never needs a new activation.
+ const nextSha="c".repeat(40),versions=async()=>(await rpc(service,"registry_release_status_v1")).approved_application_shas;
+ const approve=psql("select registry_private.v2_approve_release_version("+[status.catalog_fingerprint,artifact,nextSha,ref,recovery,change].map(esc).join(",")+");",options());
+ assert.equal(approve.status,0,approve.stderr);assert.equal(approve.stdout.trim(),"approved");assert.deepEqual(await versions(),[nextSha,appSha]);
+ const withdraw=psql("select registry_private.v2_withdraw_release_version("+esc(nextSha)+",'Synthetic withdrawal reference');",options());
+ assert.equal(withdraw.status,0,withdraw.stderr);assert.deepEqual(await versions(),[appSha]);
  const freeze=psql("select registry_private.v2_freeze_release('Synthetic emergency freeze reference');",options());
  assert.equal(freeze.status,0,freeze.stderr);assert.equal(freeze.stdout.trim(),"frozen");
  assert.equal((await rpc(service,"registry_release_status_v1")).activated,false);

@@ -41,7 +41,7 @@ async function run({root,env,sql,registry,ordinary,service,selected,rpc,log}){
   const first=await status();
   // Pure remote policy tested using actual signed service response, without
   // sending a credential to any remote or placeholder origin.
-  const mode={kind:"restricted",url:"https://aaaaaaaaaaaaaaaaaaaa.supabase.co",targetFingerprint:first.target_fingerprint,catalogFingerprint:first.catalog_fingerprint,artifactSha256:first.artifact_sha256,applicationSha:first.application_sha};
+  const mode={kind:"restricted",url:"https://aaaaaaaaaaaaaaaaaaaa.supabase.co",targetFingerprint:first.target_fingerprint,applicationSha:first.application_sha};
   assert.equal(matchesRegistryReleaseStatus(mode,first),true);
   for(let i=0;i<25;i++)await timed("readiness",status);
   const names=JSON.parse(sql("select jsonb_agg(to_jsonb(q) order by first_name,last_name) from (select distinct first_name,last_name from public.members where parish like 'Synthetic diverse parish %' order by first_name,last_name limit 100) q"));

@@ -19,6 +19,7 @@
     "test:rc1-consolidated": "npm run prebuild",
     "test:investigation": "node --test tests/registry-v2-investigation.test.cjs",
     "test:investigation:sql": "scripts/qa/rc1-v2-investigation-local.sh tests/qa/rc1-v2-investigation-contract.sql",
+    "test:release-update:sql": "scripts/qa/rc1-v2-investigation-local.sh tests/qa/rc1-v2-release-update-contract.sql",
     "test:staff-access": "node --test tests/staff-and-access-contract.test.cjs",
     "test:public-motion": "node --test tests/public-motion-stabilization.test.cjs",
     "test:bulk-certificates": "node --test tests/member-bulk-certificate-plan.test.cjs",

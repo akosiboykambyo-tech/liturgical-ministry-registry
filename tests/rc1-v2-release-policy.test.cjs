@@ -6,9 +6,9 @@ m._compile(ts.transpileModule(fs.readFileSync(src,"utf8"),{compilerOptions:{modu
 const {resolveRegistryReleaseMode,verifyRegistryReleaseMode,matchesRegistryReleaseStatus}=m.exports;
 const target="a".repeat(64),catalog="b".repeat(64),artifact="c".repeat(64),application="d".repeat(40);
 const origin="https://aaaaaaaaaaaaaaaaaaaa.supabase.co";
-const config={url:origin,expectedOrigin:origin,publicMode:"restricted",serverMode:"restricted",targetFingerprint:target,catalogFingerprint:catalog,artifactSha256:artifact,applicationSha:application,deployedApplicationSha:application};
+const config={url:origin,expectedOrigin:origin,publicMode:"restricted",serverMode:"restricted",targetFingerprint:target,deployedApplicationSha:application};
 const mode=resolveRegistryReleaseMode(config);
-const status={contract_version:"rc1-restricted-v1",phase:"active",compatible:true,activated:true,target_fingerprint:target,catalog_fingerprint:catalog,artifact_sha256:artifact,application_sha:application};
+const status={contract_version:"rc1-restricted-v1",phase:"active",compatible:true,activated:true,target_fingerprint:target,catalog_fingerprint:catalog,artifact_sha256:artifact,application_sha:application,approved_application_shas:[application]};
 test("disabled default; disposable flag never enables remote URL",()=>{
  assert.equal(resolveRegistryReleaseMode({}).kind,"disabled");
  assert.equal(resolveRegistryReleaseMode({url:origin,localFlag:"true"}).kind,"disabled");
@@ -17,7 +17,7 @@ test("disabled default; disposable flag never enables remote URL",()=>{
 });
 test("restricted mode requires exact origin, dual flags and runtime deployment SHA",()=>{
  assert.equal(mode.kind,"restricted");
- for(const patch of [{publicMode:""},{serverMode:""},{serverMode:"true"},{url:origin+"/rest/v1"},{url:origin+"?wrong=1"},{url:"https://bbbbbbbbbbbbbbbbbbbb.supabase.co"},{expectedOrigin:"https://not-supabase.invalid"},{targetFingerprint:""},{catalogFingerprint:""},{artifactSha256:""},{applicationSha:""},{deployedApplicationSha:""},{deployedApplicationSha:"e".repeat(40)}]){
+ for(const patch of [{publicMode:""},{serverMode:""},{serverMode:"true"},{url:origin+"/rest/v1"},{url:origin+"?wrong=1"},{url:"https://bbbbbbbbbbbbbbbbbbbb.supabase.co"},{expectedOrigin:"https://not-supabase.invalid"},{targetFingerprint:""},{deployedApplicationSha:""},{deployedApplicationSha:"main"}]){
   assert.equal(resolveRegistryReleaseMode({...config,...patch}).kind,"disabled",JSON.stringify(patch));
  }
 });
@@ -31,11 +31,19 @@ test("no status probe or credential use on invalid configuration",async()=>{
 test("every required status field is checked; failure and prepared/frozen deny",async()=>{
  assert.equal(matchesRegistryReleaseStatus(mode,status),true);
  assert.equal(await verifyRegistryReleaseMode(mode,async()=>status),true);
- for(const patch of [{phase:"prepared"},{phase:"frozen"},{compatible:false},{activated:false},{activated:"true"},{contract_version:"old"},{target_fingerprint:"0".repeat(64)},{catalog_fingerprint:"0".repeat(64)},{artifact_sha256:"0".repeat(64)},{application_sha:"0".repeat(40)}]){
+ for(const patch of [{phase:"prepared"},{phase:"frozen"},{compatible:false},{activated:false},{activated:"true"},{contract_version:"old"},{target_fingerprint:"0".repeat(64)},{approved_application_shas:[]},{approved_application_shas:undefined},{approved_application_shas:application},{approved_application_shas:["0".repeat(40)]}]){
   assert.equal(matchesRegistryReleaseStatus(mode,{...status,...patch}),false,JSON.stringify(patch));
  }
  assert.equal(await verifyRegistryReleaseMode(mode,async()=>null),false);
  assert.equal(await verifyRegistryReleaseMode(mode,async()=>{throw Error("timeout");}),false);
+});
+test("a second deployment and a rollback both work once approved, with no setting to change",()=>{
+ const next="e".repeat(40),deployed=resolveRegistryReleaseMode({...config,deployedApplicationSha:next});
+ assert.equal(matchesRegistryReleaseStatus(deployed,status),false,"an unapproved deployment stays closed");
+ const both={...status,application_sha:next,approved_application_shas:[next,application]};
+ assert.equal(matchesRegistryReleaseStatus(deployed,both),true);
+ assert.equal(matchesRegistryReleaseStatus(mode,both),true,"the previous version can be rolled back to");
+ assert.equal(matchesRegistryReleaseStatus(deployed,{...both,approved_application_shas:[application]}),false,"a withdrawn version is closed");
 });
 test("both server routes and browser RPC use readiness fence; no legacy fallback",()=>{
  const read=p=>fs.readFileSync(path.join(root,p),"utf8");

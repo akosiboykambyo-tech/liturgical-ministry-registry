@@ -4256,6 +4256,27 @@ CREATE TABLE registry_private.v2_release_state(
 );
 ALTER TABLE registry_private.v2_release_state ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON registry_private.v2_release_state FROM PUBLIC,anon,authenticated,service_role;
+-- Permanent record of every version the owner approved, withdrew or froze.
+CREATE TABLE registry_private.v2_release_history(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ action text NOT NULL CHECK(action IN ('activated','version_approved','version_withdrawn','frozen')),
+ application_sha text NOT NULL CHECK(application_sha ~ '^[0-9a-f]{40}$'),
+ catalog_fingerprint text NOT NULL CHECK(catalog_fingerprint ~ '^[0-9a-f]{64}$'),
+ artifact_sha256 text CHECK(artifact_sha256 ~ '^[0-9a-f]{64}$'),
+ review_reference text,
+ recovery_reference text,
+ change_reference text NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(action NOT IN ('activated','version_approved') OR (artifact_sha256 IS NOT NULL AND review_reference IS NOT NULL AND recovery_reference IS NOT NULL))
+);
+ALTER TABLE registry_private.v2_release_history ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON registry_private.v2_release_history FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON SEQUENCE registry_private.v2_release_history_id_seq FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER v2_release_history_immutable BEFORE UPDATE OR DELETE ON registry_private.v2_release_history
+ FOR EACH ROW EXECUTE FUNCTION registry_private.v2_forbid_destructive();
+CREATE TRIGGER v2_release_history_no_truncate BEFORE TRUNCATE ON registry_private.v2_release_history
+ FOR EACH STATEMENT EXECUTE FUNCTION registry_private.v2_forbid_destructive();
+-- Major PostgreSQL version only: a routine minor upgrade must not stop registration.
 CREATE FUNCTION registry_private.v2_release_catalog_fingerprint() RETURNS text
 LANGUAGE sql STABLE SET search_path='' AS $catalog$
 WITH rels AS (
@@ -4315,7 +4336,7 @@ WITH rels AS (
 ), digest AS (
  SELECT section,count(*)::int AS objects,encode(sha256(convert_to(jsonb_agg(jsonb_build_array(name,value) ORDER BY name COLLATE "C")::text,'UTF8')),'hex') AS sha256 FROM catalog GROUP BY section
 )
-SELECT encode(sha256(convert_to(jsonb_build_object('version',current_setting('server_version_num'),'catalog_fingerprints',jsonb_agg(to_jsonb(digest) ORDER BY section))::text,'UTF8')),'hex') FROM digest
+SELECT encode(sha256(convert_to(jsonb_build_object('major_version',current_setting('server_version_num')::int/10000,'catalog_fingerprints',jsonb_agg(to_jsonb(digest) ORDER BY section))::text,'UTF8')),'hex') FROM digest
 $catalog$;
 REVOKE ALL ON FUNCTION registry_private.v2_release_catalog_fingerprint() FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION registry_private.v2_release_staff_matches() RETURNS boolean
@@ -4384,8 +4405,78 @@ BEGIN
  IF NOT registry_private.v2_release_staff_matches() THEN RAISE EXCEPTION 'Approved staff binding mismatch' USING ERRCODE='42501'; END IF;
  UPDATE registry_private.v2_release_state SET phase='active',activated_at=clock_timestamp(),artifact_sha256=p_artifact,
  application_sha=p_application,review_reference=p_review,recovery_reference=p_recovery,change_reference=p_change WHERE singleton;
+ INSERT INTO registry_private.v2_release_history(action,application_sha,catalog_fingerprint,artifact_sha256,review_reference,recovery_reference,change_reference)
+ VALUES('activated',p_application,p_catalog,p_artifact,p_review,p_recovery,p_change);
  RETURN 'active';
 END $activate$;
+-- App versions approved for the database structure in force now. A version
+-- approved for an older structure must be approved again before it counts.
+CREATE FUNCTION registry_private.v2_approved_versions() RETURNS text[]
+LANGUAGE sql STABLE SET search_path='' AS $approved$
+ SELECT coalesce(array_agg(q.application_sha ORDER BY q.id DESC),'{}'::text[]) FROM (
+  SELECT DISTINCT ON (h.application_sha) h.id,h.application_sha,h.action,h.catalog_fingerprint
+  FROM registry_private.v2_release_history h WHERE h.action<>'frozen' ORDER BY h.application_sha,h.id DESC
+ ) q JOIN registry_private.v2_release_state s ON s.singleton AND s.phase='active'
+ WHERE q.action<>'version_withdrawn' AND q.catalog_fingerprint=s.catalog_fingerprint
+$approved$;
+-- Owner-only. Approves one exact app version against the exact live database
+-- structure. Use before a deployment, or in the same transaction as a reviewed
+-- migration. It cannot reopen a frozen release or move to another database.
+CREATE FUNCTION registry_private.v2_approve_release_version(
+ p_catalog text,p_artifact text,p_application text,p_review text,p_recovery text,p_change text
+) RETURNS text LANGUAGE plpgsql VOLATILE SET search_path='' SET lock_timeout='3s' AS $approve$
+DECLARE s registry_private.v2_release_state%ROWTYPE; target text;
+BEGIN
+ IF current_user<>'postgres' THEN RAISE EXCEPTION 'Owner-only approval' USING ERRCODE='42501'; END IF;
+ SELECT * INTO s FROM registry_private.v2_release_state WHERE singleton FOR UPDATE;
+ IF NOT FOUND OR s.phase<>'active' THEN RAISE EXCEPTION 'Active release required; a frozen release stays frozen' USING ERRCODE='42501'; END IF;
+ SELECT encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex')
+ INTO target FROM pg_catalog.pg_control_system();
+ IF target IS DISTINCT FROM s.target_fingerprint OR current_setting('lmr.release_target_fingerprint',true) IS DISTINCT FROM target
+ THEN RAISE EXCEPTION 'Approval target mismatch' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM storage.buckets WHERE id='member-documents' AND public IS FALSE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Private member-documents bucket required for approval' USING ERRCODE='42501'; END IF;
+ IF p_catalog IS DISTINCT FROM registry_private.v2_release_catalog_fingerprint()
+ THEN RAISE EXCEPTION 'Approval catalog mismatch' USING ERRCODE='42501'; END IF;
+ IF coalesce(p_artifact,'') !~ '^[0-9a-f]{64}$' OR coalesce(p_application,'') !~ '^[0-9a-f]{40}$'
+ OR length(btrim(coalesce(p_review,''))) NOT BETWEEN 12 AND 160
+ OR length(btrim(coalesce(p_recovery,''))) NOT BETWEEN 12 AND 160
+ OR length(btrim(coalesce(p_change,''))) NOT BETWEEN 12 AND 160
+ OR current_setting('lmr.release_review_reference',true) IS DISTINCT FROM p_review
+ OR p_review=p_recovery OR p_review=p_change OR p_recovery=p_change
+ THEN RAISE EXCEPTION 'Exact artifact, application, independent review, recovery and change references required' USING ERRCODE='42501'; END IF;
+ IF p_catalog=s.catalog_fingerprint AND p_application=ANY(registry_private.v2_approved_versions())
+ THEN RAISE EXCEPTION 'Version already approved' USING ERRCODE='42501'; END IF;
+ UPDATE registry_private.v2_release_state SET catalog_fingerprint=p_catalog,artifact_sha256=p_artifact,application_sha=p_application,
+  review_reference=p_review,recovery_reference=p_recovery,change_reference=p_change WHERE singleton;
+ INSERT INTO registry_private.v2_release_history(action,application_sha,catalog_fingerprint,artifact_sha256,review_reference,recovery_reference,change_reference)
+ VALUES('version_approved',p_application,p_catalog,p_artifact,p_review,p_recovery,p_change);
+ RETURN CASE WHEN registry_private.v2_release_ready() THEN 'approved' ELSE 'approved_but_staff_accounts_need_attention' END;
+END $approve$;
+-- Owner-only. Stops one bad version, for example after rolling back from it.
+CREATE FUNCTION registry_private.v2_withdraw_release_version(p_application text,p_reference text) RETURNS text
+LANGUAGE plpgsql VOLATILE SET search_path='' SET lock_timeout='3s' AS $withdraw$
+DECLARE s registry_private.v2_release_state%ROWTYPE; remaining text[]; h registry_private.v2_release_history%ROWTYPE;
+BEGIN
+ IF current_user<>'postgres' OR length(btrim(coalesce(p_reference,''))) NOT BETWEEN 12 AND 160
+ OR current_setting('lmr.release_target_fingerprint',true) IS DISTINCT FROM
+  (SELECT encode(sha256(convert_to(system_identifier::text||':'||current_database(),'UTF8')),'hex') FROM pg_catalog.pg_control_system())
+ THEN RAISE EXCEPTION 'Owner, correct target and withdrawal reference required' USING ERRCODE='42501'; END IF;
+ SELECT * INTO s FROM registry_private.v2_release_state WHERE singleton FOR UPDATE;
+ IF NOT FOUND OR s.phase<>'active' THEN RAISE EXCEPTION 'Active release required' USING ERRCODE='42501'; END IF;
+ remaining:=registry_private.v2_approved_versions();
+ IF p_application IS NULL OR NOT p_application=ANY(remaining) THEN RAISE EXCEPTION 'Version is not approved now' USING ERRCODE='42501'; END IF;
+ remaining:=array_remove(remaining,p_application);
+ IF cardinality(remaining)=0 THEN RAISE EXCEPTION 'Approve a replacement first, or use the emergency freeze' USING ERRCODE='42501'; END IF;
+ INSERT INTO registry_private.v2_release_history(action,application_sha,catalog_fingerprint,change_reference)
+ VALUES('version_withdrawn',p_application,s.catalog_fingerprint,p_reference);
+ IF s.application_sha=p_application THEN
+  SELECT * INTO h FROM registry_private.v2_release_history WHERE application_sha=remaining[1] AND action IN ('activated','version_approved') ORDER BY id DESC LIMIT 1;
+  UPDATE registry_private.v2_release_state SET application_sha=h.application_sha,artifact_sha256=h.artifact_sha256,
+   review_reference=h.review_reference,recovery_reference=h.recovery_reference,change_reference=h.change_reference WHERE singleton;
+ END IF;
+ RETURN 'withdrawn';
+END $withdraw$;
 CREATE FUNCTION registry_private.v2_freeze_release(p_reference text) RETURNS text
 LANGUAGE plpgsql VOLATILE SET search_path='' SET lock_timeout='3s' AS $freeze$
 BEGIN
@@ -4396,11 +4487,14 @@ BEGIN
  UPDATE registry_private.v2_release_state SET phase='frozen',frozen_at=clock_timestamp(),freeze_reference=p_reference
  WHERE singleton AND phase='active';
  IF NOT FOUND THEN RAISE EXCEPTION 'Active release required' USING ERRCODE='42501'; END IF;
+ INSERT INTO registry_private.v2_release_history(action,application_sha,catalog_fingerprint,change_reference)
+ SELECT 'frozen',application_sha,catalog_fingerprint,p_reference FROM registry_private.v2_release_state WHERE singleton;
  RETURN 'frozen';
 END $freeze$;
 REVOKE ALL ON FUNCTION registry_private.v2_release_staff_matches(),registry_private.v2_release_ready(),
  registry_private.v2_assert_release_active(),registry_private.v2_activate_release(text,text,text,text,text,text),
- registry_private.v2_freeze_release(text) FROM PUBLIC,anon,authenticated,service_role;
+ registry_private.v2_approved_versions(),registry_private.v2_approve_release_version(text,text,text,text,text,text),
+ registry_private.v2_withdraw_release_version(text,text),registry_private.v2_freeze_release(text) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION public.registry_release_status_v1() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $status$
 DECLARE s registry_private.v2_release_state%ROWTYPE; target text; observed text; compatible boolean;
@@ -4415,6 +4509,7 @@ BEGIN
  RETURN jsonb_build_object('contract_version',s.contract_version,
   'target_fingerprint',target,'catalog_fingerprint',observed,'phase',s.phase,
   'artifact_sha256',s.artifact_sha256,'application_sha',s.application_sha,
+  'approved_application_shas',to_jsonb(registry_private.v2_approved_versions()),
   'compatible',compatible,'activated',s.phase='active' AND compatible AND registry_private.v2_release_staff_matches());
 END $status$;
 REVOKE ALL ON FUNCTION public.registry_release_status_v1() FROM PUBLIC,anon,authenticated,service_role;
@@ -4425,10 +4520,14 @@ BEGIN
  FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
   IF has_any_column_privilege(r,'registry_private.v2_release_state','SELECT,INSERT,UPDATE,REFERENCES')
    OR has_table_privilege(r,'registry_private.v2_release_state','DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+   OR has_any_column_privilege(r,'registry_private.v2_release_history','SELECT,INSERT,UPDATE,REFERENCES')
+   OR has_table_privilege(r,'registry_private.v2_release_history','DELETE,TRUNCATE,TRIGGER,MAINTAIN')
   THEN RAISE EXCEPTION 'Unexpected private release-state access'; END IF;
   FOREACH f IN ARRAY ARRAY['registry_private.v2_release_catalog_fingerprint()','registry_private.v2_release_staff_matches()',
    'registry_private.v2_release_ready()','registry_private.v2_assert_release_active()',
-   'registry_private.v2_activate_release(text,text,text,text,text,text)','registry_private.v2_freeze_release(text)'] LOOP
+   'registry_private.v2_activate_release(text,text,text,text,text,text)','registry_private.v2_freeze_release(text)',
+   'registry_private.v2_approved_versions()','registry_private.v2_approve_release_version(text,text,text,text,text,text)',
+   'registry_private.v2_withdraw_release_version(text,text)'] LOOP
    IF has_function_privilege(r,f,'EXECUTE') THEN RAISE EXCEPTION 'Unexpected release control execute: % %',r,f; END IF;
   END LOOP;
  END LOOP;
