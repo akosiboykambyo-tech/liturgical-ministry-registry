@@ -117,7 +117,7 @@ async function runBrowserAcceptance({env,sql,roles}){
   assert.match(memberId,/^[a-f0-9-]{36}$/i);
   assert.equal(sql("select status from public.member_ministries where member_id='"+memberId+"'"),"Pending Verification");
   await fill(page,first,last);
-  await page.getByRole("status").filter({hasText:/Registration saved for independent identity review/}).waitFor({timeout:wait});
+  await page.getByRole("status").filter({hasText:/Registration on hold: a similar name is already recorded/}).waitFor({timeout:wait});
   assert.equal(memberCount(),before+1);
   assert.equal(caseCount(),casesBefore+1);
   const reviewCase=sql("select id from registry_private.identity_review_cases where incoming_payload->>'first_name'='BrowserHarness' and incoming_payload->>'last_name'='ChromiumIntake'");
@@ -144,12 +144,14 @@ async function runBrowserAcceptance({env,sql,roles}){
   assert.equal(await page.getByRole("button",{name:"Start or resume import",exact:true}).isEnabled(),false);
   await visit(page,"/admin/import?tab=pending");
   await heading(page,"Identity Review");
-  await page.getByRole("button",{name:new RegExp(reviewCase)}).click();
-  await page.getByText(/This is your submission or you lack independent reviewer access/).waitFor({timeout:wait});
-  assert.equal(await page.getByRole("button",{name:"Record independent decision"}).count(),0);
+  await page.locator('[data-case="'+reviewCase+'"]').click();
+  await page.getByText(/Submitted by you/).waitFor({timeout:wait});
+  await page.getByLabel("Decision",{exact:true}).selectOption("different_person");
+  await page.getByRole("group",{name:"Investigation record"}).waitFor({timeout:wait});
+  assert.equal(await page.getByRole("button",{name:"Record decision",exact:true}).isEnabled(),false,"An incomplete investigation must not be submittable");
   assert.equal(memberCount(),before+2);
   assert.equal(caseCount(),casesBefore+2);
-  console.log("PASS BROWSER INTAKE: real create, duplicate review, trusted manifest, explicit confirmation, durable outcomes after reload, self-approval unavailable");
+  console.log("PASS BROWSER INTAKE: real create, duplicate review, trusted manifest, explicit confirmation, durable outcomes after reload, incomplete investigation cannot be submitted");
   await desktop.context.close();
   const mobile=await open(roles.registry,{width:390,height:844});
   await visit(mobile.page,ADD);

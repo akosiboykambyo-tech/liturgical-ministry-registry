@@ -358,7 +358,7 @@ export default function VerificationWorkspacePage() {
           </div>
           {reviewKind === "duplicates" && (
             <p className={registrationUi.caution}>
-              {registryV2Enabled ? "Duplicate cases are retained in the Registry for independent review. Unappointed review capabilities remain unavailable." : "Registration import duplicate cases are retained in this browser session only."} Saved renewal exceptions use the existing persistent review queue.
+              {registryV2Enabled ? "Similar-name cases stay on hold in the Registry until they are investigated and decided in Identity Review." : "Registration import duplicate cases are retained in this browser session only."} Saved renewal exceptions use the existing persistent review queue.
             </p>
           )}
         </section>

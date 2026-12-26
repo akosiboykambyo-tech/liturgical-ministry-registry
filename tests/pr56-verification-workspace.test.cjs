@@ -43,7 +43,7 @@ test("duplicate queue is temporary and protected from accidental replacement", (
   assert.match(importer, /only in this browser session/);
   assert.match(registration, /setPendingMerges\(duplicates\)/);
   assert.match(workspace, /Registration import duplicate cases are retained in this browser session only/);
-  assert.match(workspace, /Duplicate cases are retained in the Registry for independent review/);
+  assert.match(workspace, /Similar-name cases stay on hold in the Registry until they are investigated/);
   assert.match(importer, /registryV2Enabled && activeTab === "pending" && <RegistryV2Review/);
 });
 test("renewal preview and final mutation remain distinct", () => {

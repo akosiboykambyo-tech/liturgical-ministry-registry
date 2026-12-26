@@ -88,7 +88,7 @@ export default function AddMemberPage() {
         if (result.status === "created" && result.member_id && result.uid) {
           setSuccess("Member created (UID: "+result.uid+"). Awaiting per-ministry verification.");
         } else if (result.status === "review_required" && result.case_id) {
-          setSuccess("Registration saved for independent identity review. Case: "+result.case_id+". No additional member was created.");
+          setSuccess("Registration on hold: a similar name is already recorded. Case: "+result.case_id+". No additional member was created.");
         } else throw new Error("Unexpected registration outcome. Check the saved record before retrying.");
         v2Request.current = null;
         setFirstName(""); setLastName(""); setParish(""); setCustomParish(""); setMinistries([]);

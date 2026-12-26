@@ -64,7 +64,7 @@ async function main(){
  assert.deepEqual(snapshot(),before);assert.deepEqual(catalog(),beforeCatalog);
  // The committed candidate itself is never permitted on this synthetic catalog.
  // Change only the production baseline guard in a temporary in-memory test copy.
- // Keep target guard, all 14 ordered DDL tranches and all postflight checks exact.
+ // Keep target guard, all 15 ordered DDL tranches and all postflight checks exact.
  const g=/DO \$production_catalog\$[\s\S]*?END \$production_catalog\$;/g;
  assert.equal([...candidate.matchAll(g)].length,1);
  const localGuard="DO $production_catalog$\nBEGIN\n IF current_database()<>'postgres' OR NOT EXISTS(SELECT 1 FROM registry_private.v2_disposable_fixture WHERE marker='synthetic-rc1-v2') THEN RAISE EXCEPTION 'Disposable exact-catalog rehearsal required'; END IF;\n IF (SELECT to_jsonb(c) FROM pg_temp.rc1_source_catalog c) IS DISTINCT FROM "+esc(JSON.stringify(beforeCatalog))+"::jsonb THEN RAISE EXCEPTION 'Local source catalog drift'; END IF;\nEND $production_catalog$;";
@@ -84,7 +84,7 @@ async function main(){
  assert.equal(sql("select count(*) from registry_private.v2_release_state where phase='prepared'"),"1");
  const afterCatalog=catalog();deny(local,options(),/Local source catalog drift/);assert.deepEqual(catalog(),afterCatalog);assert.deepEqual(snapshot(),before);
  const retained=await registry.client.storage.from("member-documents").download(letter);assert.ifError(retained.error);assert.equal(await retained.data.text(),"%PDF-1.4\nsynthetic pre-migration proof");
- log("Atomic 14-tranche apply preserved every existing row and uploaded bytes; no fixture issuers, staff reassignment or activation; replay denied",{legacyMembers:25000,legacyAssignments:25000,tableFingerprints:tables.length});
+ log("Atomic 15-tranche apply preserved every existing row and uploaded bytes; no fixture issuers, staff reassignment or activation; replay denied",{legacyMembers:25000,legacyAssignments:25000,tableFingerprints:tables.length});
  let status;
  for(let n=0;n<30;n++){const r=await service.rpc("registry_release_status_v1");if(!r.error){status=r.data;break;}await new Promise(r=>setTimeout(r,250));}
  assert.equal(status?.compatible,true);assert.equal(status.target_fingerprint,target);assert.equal(status.phase,"prepared");assert.equal(status.activated,false);

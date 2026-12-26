@@ -76,6 +76,6 @@ export async function submitRegistryIdentityCorrection(
   const result=await registryV2Rpc<{status:string;case_id?:string}>("registry_submit_identity_change_v2",{p_request_id:request.current.id,...args});
   if(result.status==="unchanged") return "Identity is unchanged.";
   if((result.status==="review_required"||result.status==="referred")&&result.case_id)
-    return (result.status==="referred"?"Parish transfer referred for supervised review. ":"Correction submitted for independent review. ")+"Case: "+result.case_id+". Existing member unchanged.";
+    return (result.status==="referred"?"Parish transfer referred for supervised review. ":"Correction submitted for Identity Review. ")+"Case: "+result.case_id+". Existing member unchanged.";
   throw new RegistryV2Error("Correction not confirmed. Reload the record and check Identity Review.");
 }

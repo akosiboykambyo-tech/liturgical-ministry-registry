@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "chore/agency-studio-integration": false,
-      "integration/lmr-priority1-finalization": false
+      "integration/lmr-priority1-finalization": false,
+      "fix/similar-name-investigation": false
     }
   }
 }
