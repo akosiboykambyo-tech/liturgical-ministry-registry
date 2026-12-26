@@ -511,13 +511,13 @@ function VerifyPage() {
                     }}
                     placeholder="Name or Registry ID"
                     aria-invalid={Boolean(error)}
-                    className="min-h-14 min-w-0 flex-1 rounded-[3px] border-0 bg-white px-5 text-[17px] text-[#1E1114] outline-none placeholder:text-[#7A6C70] focus-visible:ring-2 focus-visible:ring-white/85"
+                    className="min-h-[56px] min-w-0 flex-1 rounded-[3px] border-0 bg-white px-5 text-[17px] text-[#1E1114] outline-none placeholder:text-[#7A6C70] focus-visible:ring-2 focus-visible:ring-white/85"
                   />
 
                   <button
                     type="submit"
                     disabled={searching}
-                    className="min-h-14 shrink-0 rounded-[3px] bg-[#3A0010] px-8 text-[16px] font-semibold text-white transition-colors hover:bg-[#26000A] disabled:opacity-60"
+                    className="min-h-[56px] shrink-0 rounded-[3px] bg-[#3A0010] px-8 text-[16px] font-semibold text-white transition-colors hover:bg-[#26000A] disabled:opacity-60"
                   >
                     {searching ? "Looking up…" : "Look up"}
                   </button>
@@ -628,7 +628,7 @@ function VerifyPage() {
                         key={parish}
                         type="button"
                         onClick={() => setParishFilter(parish)}
-                        className="flex min-h-14 w-full items-center justify-between gap-6 border-b border-[#E6DADC] py-3 text-left text-[16px] hover:text-[#970E24]"
+                        className="flex min-h-[56px] w-full items-center justify-between gap-6 border-b border-[#E6DADC] py-3 text-left text-[16px] hover:text-[#970E24]"
                       >
                         <span>{parish}</span>
                         <span

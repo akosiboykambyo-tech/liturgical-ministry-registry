@@ -4339,14 +4339,33 @@ WITH rels AS (
 SELECT encode(sha256(convert_to(jsonb_build_object('major_version',current_setting('server_version_num')::int/10000,'catalog_fingerprints',jsonb_agg(to_jsonb(digest) ORDER BY section))::text,'UTF8')),'hex') FROM digest
 $catalog$;
 REVOKE ALL ON FUNCTION registry_private.v2_release_catalog_fingerprint() FROM PUBLIC,anon,authenticated,service_role;
-CREATE FUNCTION registry_private.v2_release_staff_matches() RETURNS boolean
-LANGUAGE plpgsql STABLE SET search_path='' AS $staff$
+-- Launch only: every approved account and grant, finance included, must match.
+CREATE FUNCTION registry_private.v2_launch_staff_matches() RETURNS boolean
+LANGUAGE plpgsql STABLE SET search_path='' AS $launch$
 DECLARE a registry_private.v2_launch_staff_appointments%ROWTYPE; checks jsonb;
 BEGIN
  SELECT * INTO a FROM registry_private.v2_launch_staff_appointments WHERE singleton;
  IF NOT FOUND THEN RETURN false; END IF;
  checks:=registry_private.v2_launch_binding_preflight(a.registry_actor,a.cowl_actor,a.curia_actor);
  RETURN NOT EXISTS(SELECT 1 FROM jsonb_each(checks) x WHERE x.value IS DISTINCT FROM 'true'::jsonb);
+END $launch$;
+-- After launch, registration depends on Registry accounts only: the approved
+-- administrator or the current backup must be able to sign in, and nobody else
+-- may be an administrator. Finance access is reported, never a reason to stop.
+CREATE FUNCTION registry_private.v2_release_staff_matches() RETURNS boolean
+LANGUAGE plpgsql STABLE SET search_path='' AS $staff$
+DECLARE a registry_private.v2_launch_staff_appointments%ROWTYPE; approved uuid[];
+BEGIN
+ SELECT * INTO a FROM registry_private.v2_launch_staff_appointments WHERE singleton;
+ IF NOT FOUND THEN RETURN false; END IF;
+ approved:=array_remove(ARRAY[a.registry_actor,registry_private.v2_current_backup()],NULL);
+ RETURN EXISTS(SELECT 1 FROM registry_private.registration_administrators g JOIN auth.users u ON u.id=g.user_id
+   WHERE g.active AND g.revoked_at IS NULL AND g.user_id=ANY(approved)
+   AND nullif(btrim(u.email),'') IS NOT NULL AND u.email_confirmed_at IS NOT NULL
+   AND NOT coalesce(u.is_anonymous,false) AND (u.banned_until IS NULL OR u.banned_until<=now()))
+  AND NOT EXISTS(SELECT 1 FROM registry_private.registration_administrators g
+   WHERE g.active AND g.revoked_at IS NULL AND NOT g.user_id=ANY(approved))
+  AND (registry_private.v2_launch_binding_preflight(a.registry_actor,a.cowl_actor,a.curia_actor)->'independent_roles_unassigned')='true'::jsonb;
 END $staff$;
 CREATE FUNCTION registry_private.v2_release_ready() RETURNS boolean
 LANGUAGE plpgsql STABLE SET search_path='' AS $ready$
@@ -4402,7 +4421,7 @@ BEGIN
  registry_private.v2_legacy_supervisor_grants,registry_private.v2_batch_supervisor_grants IN SHARE ROW EXCLUSIVE MODE;
  PERFORM 1 FROM auth.users u JOIN registry_private.v2_launch_staff_appointments a
  ON u.id IN(a.registry_actor,a.cowl_actor,a.curia_actor) ORDER BY u.id FOR SHARE OF u;
- IF NOT registry_private.v2_release_staff_matches() THEN RAISE EXCEPTION 'Approved staff binding mismatch' USING ERRCODE='42501'; END IF;
+ IF NOT registry_private.v2_launch_staff_matches() THEN RAISE EXCEPTION 'Approved staff binding mismatch' USING ERRCODE='42501'; END IF;
  UPDATE registry_private.v2_release_state SET phase='active',activated_at=clock_timestamp(),artifact_sha256=p_artifact,
  application_sha=p_application,review_reference=p_review,recovery_reference=p_recovery,change_reference=p_change WHERE singleton;
  INSERT INTO registry_private.v2_release_history(action,application_sha,catalog_fingerprint,artifact_sha256,review_reference,recovery_reference,change_reference)
@@ -4491,7 +4510,7 @@ BEGIN
  SELECT 'frozen',application_sha,catalog_fingerprint,p_reference FROM registry_private.v2_release_state WHERE singleton;
  RETURN 'frozen';
 END $freeze$;
-REVOKE ALL ON FUNCTION registry_private.v2_release_staff_matches(),registry_private.v2_release_ready(),
+REVOKE ALL ON FUNCTION registry_private.v2_launch_staff_matches(),registry_private.v2_release_staff_matches(),registry_private.v2_release_ready(),
  registry_private.v2_assert_release_active(),registry_private.v2_activate_release(text,text,text,text,text,text),
  registry_private.v2_approved_versions(),registry_private.v2_approve_release_version(text,text,text,text,text,text),
  registry_private.v2_withdraw_release_version(text,text),registry_private.v2_freeze_release(text) FROM PUBLIC,anon,authenticated,service_role;
@@ -4510,7 +4529,8 @@ BEGIN
   'target_fingerprint',target,'catalog_fingerprint',observed,'phase',s.phase,
   'artifact_sha256',s.artifact_sha256,'application_sha',s.application_sha,
   'approved_application_shas',to_jsonb(registry_private.v2_approved_versions()),
-  'compatible',compatible,'activated',s.phase='active' AND compatible AND registry_private.v2_release_staff_matches());
+  'compatible',compatible,'activated',s.phase='active' AND compatible AND registry_private.v2_release_staff_matches(),
+  'all_staff_accounts_match',registry_private.v2_launch_staff_matches());
 END $status$;
 REVOKE ALL ON FUNCTION public.registry_release_status_v1() FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.registry_release_status_v1() TO service_role;
@@ -4523,7 +4543,7 @@ BEGIN
    OR has_any_column_privilege(r,'registry_private.v2_release_history','SELECT,INSERT,UPDATE,REFERENCES')
    OR has_table_privilege(r,'registry_private.v2_release_history','DELETE,TRUNCATE,TRIGGER,MAINTAIN')
   THEN RAISE EXCEPTION 'Unexpected private release-state access'; END IF;
-  FOREACH f IN ARRAY ARRAY['registry_private.v2_release_catalog_fingerprint()','registry_private.v2_release_staff_matches()',
+  FOREACH f IN ARRAY ARRAY['registry_private.v2_release_catalog_fingerprint()','registry_private.v2_launch_staff_matches()','registry_private.v2_release_staff_matches()',
    'registry_private.v2_release_ready()','registry_private.v2_assert_release_active()',
    'registry_private.v2_activate_release(text,text,text,text,text,text)','registry_private.v2_freeze_release(text)',
    'registry_private.v2_approved_versions()','registry_private.v2_approve_release_version(text,text,text,text,text,text)',

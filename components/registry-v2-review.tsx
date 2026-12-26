@@ -14,8 +14,8 @@ type Case = { case_id: string; status: string; version: number; source: string; 
   required_parishes: string[]; history: { action: string; at: string; reason: string | null }[] };
 type Decision = "hold" | "same_person" | "different_person" | "approve_identity_change" | "approve_transfer" | "refer_transfer" | "discard" | "escalate_legacy";
 const label = (value: string) => value.replaceAll("_", " ");
-const button = "min-h-11 border border-[#890022] px-4 py-2 text-sm font-medium text-[#890022] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#890022]";
-const field = "mt-1 block min-h-11 w-full border p-2";
+const button = "min-h-[44px] border border-[#890022] px-4 py-2 text-sm font-medium text-[#890022] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#890022]";
+const field = "mt-1 block min-h-[44px] w-full border p-2";
 const investigated = (d: Decision) => d === "same_person" || d === "different_person" || d === "approve_identity_change" || d === "approve_transfer";
 
 export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }) {
@@ -106,7 +106,7 @@ export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }
     {notice && <p role="status" className="border-l-2 border-[#0B7069] bg-[#EAF5F1] p-3 text-sm">{notice}</p>}
     <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={() => run(async () => { await refresh(); })}>Refresh queue</button>{queue.length === 50 && <button type="button" className={button} disabled={busy} onClick={() => run(async () => { await refresh(queue[queue.length - 1].case_id); })}>Next 50 cases</button>}</div>
     {queue.length === 0 && <p className="text-sm text-muted-foreground">No open cases.</p>}
-    <ul className="max-h-64 divide-y overflow-auto border">{queue.map(q => <li key={q.case_id}><button type="button" disabled={busy} data-case={q.case_id} aria-pressed={detail?.case_id === q.case_id} onClick={() => run(() => open(q.case_id))} className="flex min-h-11 w-full flex-wrap justify-between gap-2 p-3 text-left text-sm hover:bg-[#FBF4F5] aria-pressed:bg-[#F8F1F3]"><span>{q.first_name} {q.last_name} · {q.parish}</span><span>{q.status === "referred" ? "Transfer pending" : "On hold"}</span></button></li>)}</ul>
+    <ul className="max-h-64 divide-y overflow-auto border">{queue.map(q => <li key={q.case_id}><button type="button" disabled={busy} data-case={q.case_id} aria-pressed={detail?.case_id === q.case_id} onClick={() => run(() => open(q.case_id))} className="flex min-h-[44px] w-full flex-wrap justify-between gap-2 p-3 text-left text-sm hover:bg-[#FBF4F5] aria-pressed:bg-[#F8F1F3]"><span>{q.first_name} {q.last_name} · {q.parish}</span><span>{q.status === "referred" ? "Transfer pending" : "On hold"}</span></button></li>)}</ul>
     {detail && <div className="space-y-4 border-t pt-4">
       <div><h3 className="font-semibold">{detail.incoming.first_name} {detail.incoming.last_name}</h3>
         <p className="text-sm">{detail.incoming.parish} · {detail.operation === "create" ? "New registration" : parishChange ? "Parish change requested" : "Correction to an existing record"}{detail.submitted_by_you ? " · Submitted by you" : ""}</p>
@@ -116,7 +116,7 @@ export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }
         {detail.candidates.length === 0 && <p className="text-sm text-muted-foreground">No existing member matches. Another open case has a similar name.</p>}
         {detail.candidates.map(p => <div key={p.member_id} className="border p-3 text-sm">
           <Link href={"/admin/members/" + encodeURIComponent(p.member_id)} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#890022] underline">{p.first_name} {p.last_name} · {p.parish} (opens record)</Link>
-          {investigated(decision) && <label className="mt-2 flex min-h-11 items-center gap-2"><input type="checkbox" disabled={busy} checked={draft.compared.includes(p.member_id)} onChange={e => update({ compared: e.target.checked ? [...draft.compared, p.member_id] : draft.compared.filter(x => x !== p.member_id) })} />I compared this record</label>}
+          {investigated(decision) && <label className="mt-2 flex min-h-[44px] items-center gap-2"><input type="checkbox" disabled={busy} checked={draft.compared.includes(p.member_id)} onChange={e => update({ compared: e.target.checked ? [...draft.compared, p.member_id] : draft.compared.filter(x => x !== p.member_id) })} />I compared this record</label>}
         </div>)}</div>
       {openCase && <>
         <label className="block text-sm">Decision<select aria-label="Decision" className={field} value={decision} disabled={busy} onChange={e => { setDecision(e.target.value as Decision); setTarget(""); }}>

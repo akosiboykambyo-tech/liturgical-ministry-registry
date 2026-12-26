@@ -86,6 +86,36 @@ SELECT qa.ok((SELECT prosrc LIKE '%server_version_num'')::int/10000%' AND prosrc
 \echo PASS D: rollback and withdrawal work; only the major database version counts
 \o /dev/null
 
+-- Finance access and registration are separate after launch.
+CREATE FUNCTION qa.staff() RETURNS boolean LANGUAGE sql AS $$ SELECT (public.registry_release_status_v1()->>'all_staff_accounts_match')::boolean $$;
+CREATE FUNCTION qa.roster() RETURNS jsonb LANGUAGE plpgsql AS $$ DECLARE o jsonb; BEGIN
+ PERFORM set_config('request.jwt.claim.sub','a0000000-0000-0000-0000-000000000001',true); SET LOCAL ROLE authenticated;
+ o:=public.staff_access_launch_roster_v1(); RESET ROLE; RETURN o; END $$;
+SELECT qa.ok(qa.staff() AND jsonb_array_length(qa.roster()->'users')=3,'all accounts match at first');
+BEGIN;UPDATE auth.users SET banned_until=now()+interval '1 day' WHERE id='a0000000-0000-0000-0000-000000000002';
+SELECT qa.ok(NOT qa.staff() AND qa.register('Gregoriana')='created','banned finance account');
+SELECT qa.refuse('SELECT qa.roster()','grant mismatch');ROLLBACK;
+BEGIN;UPDATE public.fs_staff_grants SET revoked_at=now(),revoked_by='a0000000-0000-0000-0000-000000000001' WHERE user_id='a0000000-0000-0000-0000-000000000003';
+SELECT qa.ok(NOT qa.staff() AND qa.register('Hermogena')='created','ended finance access');ROLLBACK;
+SELECT qa.ok(qa.staff(),'restored');
+-- Registry accounts still matter.
+BEGIN;UPDATE auth.users SET banned_until=now()+interval '1 day' WHERE id='a0000000-0000-0000-0000-000000000001';
+SELECT qa.refuse('SELECT qa.register(''Isidorina'')','inactive or incompatible');ROLLBACK;
+BEGIN;INSERT INTO registry_private.registration_administrators(user_id,active) VALUES('a0000000-0000-0000-0000-000000000005',true);
+SELECT qa.refuse('SELECT qa.register(''Isidorina'')','inactive or incompatible');ROLLBACK;
+BEGIN;INSERT INTO registry_private.identity_reviewer_grants(user_id,granted_by) VALUES('a0000000-0000-0000-0000-000000000005','a0000000-0000-0000-0000-000000000001');
+SELECT qa.refuse('SELECT qa.register(''Isidorina'')','inactive or incompatible');ROLLBACK;
+-- The backup can carry on if the secretary leaves; nobody is left if neither is active.
+BEGIN;SELECT registry_private.v2_set_backup_administrator('a0000000-0000-0000-0000-000000000004','appointed','Synthetic approval letter');
+UPDATE registry_private.registration_administrators SET active=false,revoked_at=now() WHERE user_id='a0000000-0000-0000-0000-000000000001';
+SELECT qa.ok(registry_private.v2_release_ready(),'backup carries on');
+SELECT qa.refuse('SELECT qa.register(''Isidorina'')','Registry access required');
+SELECT registry_private.v2_set_backup_administrator('a0000000-0000-0000-0000-000000000004','ended','Synthetic approval letter');
+SELECT qa.ok(NOT registry_private.v2_release_ready(),'nobody approved is left');ROLLBACK;
+\o
+\echo PASS E: finance accounts cannot stop registration; Registry accounts still can
+\o /dev/null
+
 SELECT qa.ok((SELECT string_agg(action,',' ORDER BY id)='activated,version_approved,version_approved,version_approved,version_approved,version_approved,version_withdrawn' FROM registry_private.v2_release_history),'complete history');
 SELECT qa.refuse('UPDATE registry_private.v2_release_history SET change_reference=''changed''','cannot be destroyed');
 SELECT qa.refuse('DELETE FROM registry_private.v2_release_history','cannot be destroyed');
@@ -96,4 +126,4 @@ SELECT qa.refuse(format('SELECT qa.approve(%L)',:'v3'),'stays frozen');
 SELECT qa.refuse('SELECT qa.register(''Florantino'')','inactive or incompatible');
 SELECT qa.ok((SELECT action='frozen' FROM registry_private.v2_release_history ORDER BY id DESC LIMIT 1),'freeze recorded');
 \o
-\echo PASS E: history is permanent; the emergency freeze still cannot be bypassed
+\echo PASS F: history is permanent; the emergency freeze still cannot be bypassed

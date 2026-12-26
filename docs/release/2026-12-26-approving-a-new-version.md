@@ -46,7 +46,9 @@ COMMIT;
 
 - An app version that is not approved.
 - A database structure change that is not approved, or a new major PostgreSQL version. Minor PostgreSQL updates do not.
-- Staff accounts that no longer match the approved ones.
+- No approved Registry administrator can sign in, or someone who was not approved has administrator access.
 - The emergency freeze. It is still one-way and needs a separately reviewed migration to reopen.
+
+Expired or banned finance accounts do not stop registration. The release status shows them as `all_staff_accounts_match: false`, and the Staff and Access page stays closed until they are fixed.
 
 Every approval, withdrawal and freeze is kept in `registry_private.v2_release_history`, which cannot be edited or erased.

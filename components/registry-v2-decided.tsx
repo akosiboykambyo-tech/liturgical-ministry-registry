@@ -27,7 +27,7 @@ export function RegistryV2Decided() {
   }, [month, offset]);
   useEffect(() => { load().catch(e => setError(e instanceof Error ? e.message : "Decided cases unavailable.")); }, [load]);
   return <div className="space-y-3">
-    <label className="block text-sm">Month<input type="month" className="mt-1 block min-h-11 border p-2" value={month} onChange={e => { setMonth(e.target.value); setOffset(0); }} /></label>
+    <label className="block text-sm">Month<input type="month" className="mt-1 block min-h-[44px] border p-2" value={month} onChange={e => { setMonth(e.target.value); setOffset(0); }} /></label>
     {error && <p role="alert" className="border-l-2 border-red-700 bg-red-50 p-3 text-sm">{error}</p>}
     {!rows && !error && <p role="status" className="text-sm text-muted-foreground">Loading decided cases…</p>}
     {rows?.length === 0 && <p className="text-sm text-muted-foreground">No cases were decided in this month.</p>}
@@ -43,8 +43,8 @@ export function RegistryV2Decided() {
       {r.decided_own_submission !== null && <p className="text-muted-foreground">{r.decided_own_submission ? "Submitted and decided by the same administrator" : "Submitted and decided by different administrators"}</p>}
     </li>)}</ul>
     <div className="flex gap-2">
-      {offset > 0 && <button type="button" className="min-h-11 border border-[#890022] px-4 text-sm text-[#890022]" onClick={() => setOffset(offset - PAGE)}>Previous</button>}
-      {rows?.length === PAGE && <button type="button" className="min-h-11 border border-[#890022] px-4 text-sm text-[#890022]" onClick={() => setOffset(offset + PAGE)}>Next</button>}
+      {offset > 0 && <button type="button" className="min-h-[44px] border border-[#890022] px-4 text-sm text-[#890022]" onClick={() => setOffset(offset - PAGE)}>Previous</button>}
+      {rows?.length === PAGE && <button type="button" className="min-h-[44px] border border-[#890022] px-4 text-sm text-[#890022]" onClick={() => setOffset(offset + PAGE)}>Next</button>}
     </div>
   </div>;
 }
