@@ -5,12 +5,12 @@ import { IDENTITY_PROOFS } from "@/lib/registry-v2-investigation";
 import { todayInManila } from "@/lib/registration-validity";
 
 type Decided = { case_id: string; decided_at: string; first_name: string; last_name: string; parish: string; decision: string;
-  decided_own_submission: boolean | null; parish_contacts: { parish: string; contact: string; contacted_on: string }[] | null;
+  decided_own_submission: boolean | null; from_parish: string | null; to_parish: string | null; transferred_on: string | null; parish_contacts: { parish: string; contact: string; contacted_on: string }[] | null;
   identity_proof: keyof typeof IDENTITY_PROOFS | null; priest_name: string | null; priest_recommended_on: string | null;
   approval_reference: string | null; approved_on: string | null; reason: string | null; uid: string | null };
 const PAGE = 50;
 const decisions: Record<string, string> = { same_person: "Same person", different_person: "Different person",
-  approve_identity_change: "Correction approved", discard: "Discarded entry", reviewed: "Decided by a separate reviewer" };
+  approve_identity_change: "Correction approved", approve_transfer: "Parish transfer", discard: "Discarded entry", reviewed: "Decided by a separate reviewer" };
 
 /** Monthly check of decided cases. Read-only. */
 export function RegistryV2Decided() {
@@ -34,6 +34,7 @@ export function RegistryV2Decided() {
     <ul className="space-y-3">{rows?.map(r => <li key={r.case_id} className="space-y-1 border p-3 text-sm">
       <p className="font-semibold">{r.first_name} {r.last_name} · {r.parish}</p>
       <p>{decisions[r.decision] ?? r.decision}{r.uid ? ` · ${r.uid}` : ""} · {new Date(r.decided_at).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}</p>
+      {r.from_parish && <p>Parish: {r.from_parish} → {r.to_parish}{r.transferred_on ? `, moved ${r.transferred_on}` : ""}</p>}
       {r.approval_reference && <p>Commission approval: {r.approval_reference}, {r.approved_on}</p>}
       {r.priest_name && <p>Recommended by: {r.priest_name}, {r.priest_recommended_on}</p>}
       {r.identity_proof && <p>Proof: {IDENTITY_PROOFS[r.identity_proof]}</p>}

@@ -75,9 +75,9 @@ SELECT qa.ok((SELECT count(*)=1 FROM public.members WHERE first_name='Benigno'),
 SELECT qa.ok((SELECT count(*)=2 FROM public.member_ministries WHERE member_id='b0000000-0000-0000-0000-000000000002'),'ministry added');
 INSERT INTO qa.kv SELECT 'c3',public.registry_submit_registration_v2(gen_random_uuid(),qa.person('Benigno','Halimbawa','Synthetic Parish C'))->>'case_id';
 SELECT v AS c3 FROM qa.kv WHERE k='c3' \gset
-SELECT qa.refuse(format('SELECT qa.decide(%L,%L,qa.full(%L),%L)',:'c3','same_person',:'c3','b0000000-0000-0000-0000-000000000002'),'referred as a transfer');
+SELECT qa.refuse(format('SELECT qa.decide(%L,%L,qa.full(%L),%L)',:'c3','same_person',:'c3','b0000000-0000-0000-0000-000000000002'),'recorded as a transfer');
 SELECT qa.ok(qa.decide(:'c3','refer_transfer')->>'status'='referred','refer');
-SELECT qa.refuse(format('SELECT qa.decide(%L,%L,qa.full(%L))',:'c3','different_person',:'c3'),'Transfer requires');
+SELECT qa.refuse(format('SELECT qa.decide(%L,%L,qa.full(%L))',:'c3','different_person',:'c3'),'Transfer decision required');
 SELECT qa.ok(qa.decide(:'c3','hold')->>'status'='held' AND public.registry_get_identity_review_v2(:'c3')->>'status'='pending','mistaken referral returns to queue');
 \o
 \echo PASS 3: same person keeps one ID; other parish is not merged
@@ -154,3 +154,65 @@ INSERT INTO registry_private.registration_administrators(user_id,active) VALUES(
 SELECT qa.ok(NOT registry_private.v2_release_ready(),'an unapproved administrator still stops the release');
 \o
 \echo PASS 7: approved backup works; an unapproved administrator is still blocked
+\o /dev/null
+
+-- 8. Transfers. Restore launch rules first.
+UPDATE registry_private.registration_administrators SET active=false,revoked_at=now() WHERE user_id='a0000000-0000-0000-0000-000000000005';
+SELECT qa.ok(registry_private.v2_release_ready(),'ready again');
+SELECT id AS mem,uid AS muid FROM public.members WHERE first_name='Teodora' \gset
+INSERT INTO public.member_ministries(member_id,ministry,status,start_date,expiration_date) VALUES(:'mem','Ministry of Altar Servers','New',qa.day()::date,(qa.day()::date+interval '1 year')::date);
+CREATE FUNCTION qa.move(c uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT qa.full(c)||jsonb_build_object('transferred_on',qa.day(-30)) $$;
+GRANT EXECUTE ON FUNCTION qa.move(uuid) TO authenticated;
+SET ROLE authenticated;SELECT qa.login(1);
+INSERT INTO qa.kv SELECT 't1',public.registry_submit_identity_change_v2(gen_random_uuid(),:'mem','{"first_name":"Teodora","last_name":"Kakaiba","parish":"Synthetic Parish F"}',public.registry_get_identity_subject_v2(:'mem'))->>'case_id';
+SELECT v AS t1 FROM qa.kv WHERE k='t1' \gset
+SELECT qa.ok(public.registry_get_identity_review_v2(:'t1')->'required_parishes'='["Synthetic Parish B","Synthetic Parish F"]','old and new parish are required');
+SELECT qa.refuse(format('SELECT qa.decide(%L,%L,%s)',:'t1','approve_transfer',x),w) FROM (VALUES
+ ('NULL','Valid transfer date'),(format('qa.full(%L)',:'t1'),'Valid transfer date'),
+ (format('qa.move(%L)||%L::jsonb',:'t1',jsonb_build_object('transferred_on',qa.day(1))),'Valid transfer date'),
+ (format('qa.move(%L)||%L::jsonb',:'t1','{"transferred_on":"2026-02-31"}'),'Valid transfer date'),
+ (format('qa.move(%L)-%L',:'t1','approval_reference'),'approval reference'),
+ (format('qa.move(%L)-%L',:'t1','priest_name'),'Priest recommendation')) v(x,w);
+SELECT qa.refuse(format('SELECT qa.decide(%L,%L,qa.move(%L),%L)',:'t1','approve_transfer',:'t1',:'mem'),'Select the existing member');
+SELECT qa.ok((SELECT parish='Synthetic Parish B' FROM public.members WHERE id=:'mem'),'refusals moved nobody');
+SELECT qa.ok(qa.decide(:'t1','approve_transfer',qa.move(:'t1'))->>'uid'=:'muid','transfer keeps the ID');
+SELECT qa.ok((SELECT parish='Synthetic Parish F' AND uid=:'muid' AND identity_revision=2 FROM public.members WHERE id=:'mem'),'main parish changed once');
+SELECT qa.ok((SELECT count(*)=2 AND bool_or(status='New' AND expiration_date>current_date) FROM public.member_ministries WHERE member_id=:'mem'),'ministries and validity kept');
+SELECT qa.ok((SELECT h->0->>'from_parish'='Synthetic Parish B' AND h->0->>'to_parish'='Synthetic Parish F' AND h->0->>'transferred_on'=qa.day(-30) AND h->0->>'approval_reference'='SYN-CASE-001' FROM public.registry_get_parish_history_v2(:'mem') h),'parish history');
+\o
+\echo PASS 8: transfer keeps the ID, ministries and validity, and records both parishes
+\o /dev/null
+
+-- 9. The member registers again at a new parish, with a slightly different name.
+INSERT INTO qa.kv SELECT 't2',public.registry_submit_registration_v2(gen_random_uuid(),qa.person('Teodorra','Kakaiba','Synthetic Parish G')||'{"ministries":["Ministry of Lectors and Commentators"]}')->>'case_id';
+SELECT v AS t2 FROM qa.kv WHERE k='t2' \gset
+SELECT count(*) AS n FROM public.members \gset
+SELECT qa.refuse(format('SELECT qa.decide(%L,%L,qa.move(%L))',:'t2','approve_transfer',:'t2'),'Select the existing member');
+SELECT qa.refuse(format('SELECT qa.decide(%L,%L,qa.move(%L),%L)',:'t2','approve_transfer',:'t2','b0000000-0000-0000-0000-000000000001'),'current candidate');
+SELECT qa.ok(qa.decide(:'t2','refer_transfer')->>'status'='referred','waiting for confirmation');
+SELECT qa.ok(qa.decide(:'t2','approve_transfer',qa.move(:'t2'),:'mem')->>'uid'=:'muid','referred registration completes');
+SELECT qa.ok((SELECT count(*)=:n FROM public.members),'no second record');
+SELECT qa.ok((SELECT parish='Synthetic Parish G' AND first_name='Teodora' FROM public.members WHERE id=:'mem'),'moved, not renamed');
+SELECT qa.ok((SELECT status='Pending Verification' FROM public.member_ministries WHERE member_id=:'mem' AND ministry='Ministry of Lectors and Commentators'),'new ministry still needs verification');
+SELECT qa.ok(jsonb_array_length(public.registry_get_parish_history_v2(:'mem'))=2,'both moves kept');
+\o
+\echo PASS 9: registering at the new parish completes as a transfer, with no second record
+\o /dev/null
+
+-- 10. A parish typed wrongly is a correction, not a transfer.
+INSERT INTO qa.kv SELECT 't3',public.registry_submit_identity_change_v2(gen_random_uuid(),:'mem','{"first_name":"Teodora","last_name":"Kakaiba","parish":"Synthetic Parish  g"}',public.registry_get_identity_subject_v2(:'mem'))->>'case_id';
+SELECT v AS t3 FROM qa.kv WHERE k='t3' \gset
+SELECT qa.refuse(format('SELECT qa.decide(%L,%L,qa.move(%L))',:'t3','approve_transfer',:'t3'),'different parish');
+SELECT qa.ok(qa.decide(:'t3','approve_identity_change',qa.full(:'t3'))->>'status'='resolved','spelling corrected');
+SELECT qa.ok((SELECT h->2->>'kind'='correction' AND h->2->'transferred_on'='null'::jsonb FROM public.registry_get_parish_history_v2(:'mem') h),'recorded as a correction');
+SELECT qa.ok((SELECT count(*)=2 FROM jsonb_array_elements(public.registry_list_decided_cases_v2(qa.day()::date)) x WHERE x->>'decision'='approve_transfer' AND x->>'from_parish' IS NOT NULL),'monthly list shows transfers');
+SELECT qa.login(2);SELECT qa.refuse(format('SELECT public.registry_get_parish_history_v2(%L)',:'mem'),'Registry access required');
+RESET ROLE;
+SELECT qa.refuse('UPDATE registry_private.v2_parish_history SET to_parish=''X''','cannot be destroyed');
+SELECT qa.refuse('DELETE FROM registry_private.v2_parish_history','cannot be destroyed');
+-- Even a trusted database path cannot move someone without the documented decision.
+SELECT qa.login(1);
+SELECT qa.refuse(format('UPDATE public.members SET parish=''Synthetic Parish Z'' WHERE id=%L',:'mem'),'documented decision');
+SELECT qa.ok((SELECT count(*)=0 FROM registry_private.identity_write_permits),'no leftover write permits');
+\o
+\echo PASS 10: entry mistakes are corrections; history is permanent; no undocumented move

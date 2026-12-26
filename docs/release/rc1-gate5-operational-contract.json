@@ -63,7 +63,7 @@
     },
     {
       "path": "docs/sql/rc1-v2-documented-investigation.REVIEW-ONLY.sql",
-      "purpose": "Documented investigation before a similar-name decision; approved backup administrator"
+      "purpose": "Documented investigation before a similar-name or transfer decision; parish history; approved backup administrator"
     }
   ],
   "inventory": "docs/sql/rc1-v2-authorization-inventory.REVIEW-ONLY.sql",

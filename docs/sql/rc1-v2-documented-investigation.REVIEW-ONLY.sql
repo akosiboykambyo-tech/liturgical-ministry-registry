@@ -22,7 +22,9 @@ CREATE TABLE registry_private.v2_case_investigations(
  actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
  decided_own_submission boolean NOT NULL,
  request_id uuid NOT NULL,
- decision text NOT NULL CHECK(decision IN ('same_person','different_person','approve_identity_change')),
+ decision text NOT NULL CHECK(decision IN ('same_person','different_person','approve_identity_change','approve_transfer')),
+ target_member_id uuid REFERENCES public.members(id) ON DELETE RESTRICT,
+ transferred_on date,
  parish_contacts jsonb NOT NULL CHECK(jsonb_typeof(parish_contacts)='array' AND jsonb_array_length(parish_contacts)>0),
  compared_member_ids uuid[] NOT NULL,
  identity_proof text NOT NULL CHECK(identity_proof IN ('birth_record_seen','baptismal_record_seen','valid_id_seen','parish_record_compared')),
@@ -34,13 +36,42 @@ CREATE TABLE registry_private.v2_case_investigations(
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(case_id,case_version),
  UNIQUE(actor_id,request_id),
- CHECK(identity_confirmed_on<=approved_on AND priest_recommended_on<=approved_on)
+ CHECK(identity_confirmed_on<=approved_on AND priest_recommended_on<=approved_on),
+ CHECK((decision='different_person')=(target_member_id IS NULL)),
+ CHECK((decision='approve_transfer')=(transferred_on IS NOT NULL))
 );
 ALTER TABLE registry_private.v2_case_investigations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON registry_private.v2_case_investigations FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER v2_case_investigations_immutable BEFORE UPDATE OR DELETE ON registry_private.v2_case_investigations
  FOR EACH ROW EXECUTE FUNCTION registry_private.v2_forbid_destructive();
 CREATE TRIGGER v2_case_investigations_no_truncate BEFORE TRUNCATE ON registry_private.v2_case_investigations
+ FOR EACH STATEMENT EXECUTE FUNCTION registry_private.v2_forbid_destructive();
+
+ALTER TABLE registry_private.identity_review_events DROP CONSTRAINT identity_review_events_event_type_check,
+ ADD CONSTRAINT identity_review_events_event_type_check CHECK(event_type IN ('submitted','refreshed','same_person','different_person','discard','hold','refer_transfer','approve_identity_change','approve_transfer'));
+ALTER TABLE registry_private.identity_write_permits DROP CONSTRAINT identity_write_permits_operation_check,
+ ADD CONSTRAINT identity_write_permits_operation_check CHECK(operation IN ('create','identity_update','transfer'));
+-- One main parish, one Registry ID. Each change of parish leaves a permanent row.
+-- No reason for leaving is stored here.
+CREATE TABLE registry_private.v2_parish_history(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ member_id uuid NOT NULL REFERENCES public.members(id) ON DELETE RESTRICT,
+ kind text NOT NULL CHECK(kind IN ('transfer','correction')),
+ from_parish text NOT NULL,
+ to_parish text NOT NULL,
+ transferred_on date,
+ case_id uuid NOT NULL UNIQUE REFERENCES registry_private.identity_review_cases(id) ON DELETE RESTRICT,
+ actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(from_parish<>to_parish),
+ CHECK((kind='transfer')=(transferred_on IS NOT NULL))
+);
+CREATE INDEX v2_parish_history_member_idx ON registry_private.v2_parish_history(member_id,id);
+ALTER TABLE registry_private.v2_parish_history ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON registry_private.v2_parish_history FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER v2_parish_history_immutable BEFORE UPDATE OR DELETE ON registry_private.v2_parish_history
+ FOR EACH ROW EXECUTE FUNCTION registry_private.v2_forbid_destructive();
+CREATE TRIGGER v2_parish_history_no_truncate BEFORE TRUNCATE ON registry_private.v2_parish_history
  FOR EACH STATEMENT EXECUTE FUNCTION registry_private.v2_forbid_destructive();
 
 -- Every parish that must be contacted: the incoming one, each possible match,
@@ -138,18 +169,26 @@ BEGIN
      RAISE EXCEPTION 'Registry identity identifiers are immutable' USING ERRCODE='42501'; END IF;
    IF ROW(NEW.first_name,NEW.last_name,NEW.parish) IS NOT DISTINCT FROM ROW(OLD.first_name,OLD.last_name,OLD.parish)
    THEN RETURN NEW; END IF;
-   IF NEW.parish IS DISTINCT FROM OLD.parish THEN RAISE EXCEPTION 'Transfer requires separate supervised workflow' USING ERRCODE='42501'; END IF;
    DELETE FROM registry_private.identity_write_permits
    WHERE member_id=NEW.id AND actor_id=auth.uid() AND transaction_id=pg_current_xact_id()
-   AND operation='identity_update'
+   AND operation IN ('identity_update','transfer')
    AND identity_payload=jsonb_build_object('first_name',NEW.first_name,'last_name',NEW.last_name,'parish',NEW.parish)
    RETURNING * INTO p;
+   -- A parish may change only through this administrator's documented decision
+   -- for this member. A separate reviewer alone cannot move someone.
    IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM registry_private.identity_review_cases c
-      WHERE c.id=p.case_id AND c.target_member_id=NEW.id AND c.operation='identity_update'
-       AND c.status='pending' AND c.version=p.case_version AND registry_private.v2_decision_allowed(c,p.actor_id,'approve_identity_change')
-       AND c.incoming_payload=p.identity_payload AND registry_private.v2_digest(c.candidate_snapshot)=p.candidate_digest
-       AND c.subject_snapshot=jsonb_build_object('member_id',OLD.id,'uid',OLD.uid,'first_name',OLD.first_name,'last_name',OLD.last_name,'parish',OLD.parish,'identity_revision',OLD.identity_revision))
-   THEN RAISE EXCEPTION 'Correction requires a current documented decision' USING ERRCODE='42501'; END IF;
+      WHERE c.id=p.case_id AND c.status IN ('pending','referred') AND c.version=p.case_version
+       AND registry_private.v2_digest(c.candidate_snapshot)=p.candidate_digest
+       AND c.incoming_payload->>'parish'=NEW.parish
+       AND (c.operation='create' OR (c.target_member_id=NEW.id AND c.incoming_payload=p.identity_payload
+        AND c.subject_snapshot=jsonb_build_object('member_id',OLD.id,'uid',OLD.uid,'first_name',OLD.first_name,'last_name',OLD.last_name,'parish',OLD.parish,'identity_revision',OLD.identity_revision)))
+       AND (c.operation='identity_update' OR (p.operation='transfer' AND ROW(NEW.first_name,NEW.last_name) IS NOT DISTINCT FROM ROW(OLD.first_name,OLD.last_name)))
+       AND CASE WHEN NEW.parish IS DISTINCT FROM OLD.parish
+        THEN EXISTS(SELECT 1 FROM registry_private.v2_case_investigations i WHERE i.case_id=c.id AND i.case_version=c.version
+         AND i.actor_id=p.actor_id AND i.target_member_id=NEW.id
+         AND i.decision=CASE WHEN p.operation='transfer' THEN 'approve_transfer' ELSE 'approve_identity_change' END)
+        ELSE p.operation='identity_update' AND registry_private.v2_decision_allowed(c,p.actor_id,'approve_identity_change') END)
+   THEN RAISE EXCEPTION 'Correction or transfer requires a current documented decision' USING ERRCODE='42501'; END IF;
    NEW.identity_revision:=OLD.identity_revision+1;
    RETURN NEW;
  END IF;
@@ -172,14 +211,13 @@ CREATE FUNCTION public.registry_decide_identity_case_v2(p_request_id uuid,p_case
  p_decision text,p_target_candidate_id uuid,p_reason text,p_investigation jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path='' AS $$
 DECLARE a uuid; c registry_private.identity_review_cases%ROWTYPE; s jsonb; related uuid[]; d text; o jsonb; r text;
- mid uuid; target public.members%ROWTYPE; next_status text; subject_now jsonb; checked jsonb;
+ mid uuid; target public.members%ROWTYPE; next_status text; subject_now jsonb; checked jsonb; moved date;
 BEGIN
  a:=registry_private.v2_actor(); PERFORM registry_private.v2_lock();
  r:=btrim(p_reason);
  IF p_case_id IS NULL OR p_expected_version IS NULL OR p_expected_version<1 OR p_decision IS NULL
- OR p_decision NOT IN ('same_person','different_person','approve_identity_change','discard','hold','refer_transfer')
+ OR p_decision NOT IN ('same_person','different_person','approve_identity_change','approve_transfer','discard','hold','refer_transfer')
  OR r IS NULL OR length(r) NOT BETWEEN 12 AND 500
- OR ((p_decision='same_person') IS DISTINCT FROM (p_target_candidate_id IS NOT NULL))
  OR (p_decision IN ('discard','hold','refer_transfer') AND p_investigation IS NOT NULL)
  THEN RAISE EXCEPTION 'Invalid case decision' USING ERRCODE='22023'; END IF;
  d:=registry_private.v2_digest(jsonb_build_object('op','decide','case',p_case_id,'version',p_expected_version,
@@ -194,8 +232,11 @@ BEGIN
  IF (c.operation='identity_update' AND p_decision IN ('same_person','different_person'))
  OR (c.operation='create' AND p_decision='approve_identity_change')
  THEN RAISE EXCEPTION 'Decision incompatible with case operation' USING ERRCODE='22023'; END IF;
- IF c.status='referred' AND p_decision NOT IN ('hold','discard')
- THEN RAISE EXCEPTION 'Transfer requires separate supervised workflow' USING ERRCODE='42501'; END IF;
+ IF (p_decision='same_person' OR (p_decision='approve_transfer' AND c.operation='create')) IS DISTINCT FROM (p_target_candidate_id IS NOT NULL)
+ THEN RAISE EXCEPTION 'Select the existing member for this decision' USING ERRCODE='22023'; END IF;
+ -- A referred case ends as a transfer, a corrected entry mistake or a discard.
+ IF c.status='referred' AND p_decision NOT IN ('hold','discard','approve_transfer','approve_identity_change')
+ THEN RAISE EXCEPTION 'Transfer decision required for this case' USING ERRCODE='42501'; END IF;
  IF c.operation='identity_update' THEN
   subject_now:=registry_private.v2_subject(c.target_member_id,true);
   IF subject_now IS DISTINCT FROM c.subject_snapshot AND p_decision NOT IN ('discard','hold') THEN
@@ -211,18 +252,31 @@ BEGIN
   PERFORM registry_private.v2_event(c.id,c.version,a,'refreshed',NULL,NULL);
   RETURN registry_private.v2_record(a,p_request_id,d,jsonb_build_object('status','stale','case_id',c.id,'version',c.version));
  END IF;
- IF p_decision IN ('same_person','different_person','approve_identity_change') THEN
-  IF p_decision='same_person' THEN
+ IF p_decision IN ('same_person','different_person','approve_identity_change','approve_transfer') THEN
+  IF p_target_candidate_id IS NOT NULL THEN
    IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(s) e(x) WHERE (x->>'member_id')::uuid=p_target_candidate_id)
    THEN RAISE EXCEPTION 'Select a current candidate' USING ERRCODE='22023'; END IF;
    SELECT * INTO target FROM public.members WHERE id=p_target_candidate_id FOR UPDATE;
-   IF NOT FOUND OR registry_private.v2_name_normalize(target.parish)<>registry_private.v2_name_normalize(c.incoming_payload->>'parish')
-   THEN RAISE EXCEPTION 'Same person in another parish must be referred as a transfer' USING ERRCODE='42501'; END IF;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Select a current candidate' USING ERRCODE='22023'; END IF;
+  ELSIF c.operation='identity_update' THEN
+   SELECT * INTO target FROM public.members WHERE id=c.target_member_id;
   END IF;
-  checked:=registry_private.v2_check_investigation(c,s,related,p_investigation);
-  INSERT INTO registry_private.v2_case_investigations(case_id,case_version,actor_id,decided_own_submission,request_id,decision,
+  IF p_decision='same_person' AND registry_private.v2_name_normalize(target.parish)<>registry_private.v2_name_normalize(c.incoming_payload->>'parish')
+  THEN RAISE EXCEPTION 'Same person in another parish must be recorded as a transfer' USING ERRCODE='42501'; END IF;
+  IF p_decision='approve_transfer' THEN
+   IF registry_private.v2_name_normalize(target.parish)=registry_private.v2_name_normalize(c.incoming_payload->>'parish')
+   THEN RAISE EXCEPTION 'A transfer needs a different parish' USING ERRCODE='22023'; END IF;
+   BEGIN
+    IF p_investigation->>'transferred_on' !~ '^\d{4}-\d{2}-\d{2}$' THEN RAISE EXCEPTION 'format'; END IF;
+    moved:=(p_investigation->>'transferred_on')::date;
+   EXCEPTION WHEN OTHERS THEN moved:=NULL; END;
+   IF moved IS NULL OR moved>(transaction_timestamp() AT TIME ZONE 'Asia/Manila')::date OR moved<date '1950-01-01'
+   THEN RAISE EXCEPTION 'Valid transfer date required' USING ERRCODE='22023'; END IF;
+  END IF;
+  checked:=registry_private.v2_check_investigation(c,s,related,CASE WHEN p_decision='approve_transfer' THEN p_investigation-'transferred_on' ELSE p_investigation END);
+  INSERT INTO registry_private.v2_case_investigations(case_id,case_version,actor_id,decided_own_submission,request_id,decision,target_member_id,transferred_on,
    parish_contacts,compared_member_ids,identity_proof,identity_confirmed_on,priest_name,priest_recommended_on,approval_reference,approved_on)
-  VALUES(c.id,c.version,a,c.submitted_by=a,p_request_id,p_decision,checked->'parish_contacts',
+  VALUES(c.id,c.version,a,c.submitted_by=a,p_request_id,p_decision,target.id,moved,checked->'parish_contacts',
    ARRAY(SELECT x::uuid FROM jsonb_array_elements_text(checked->'compared_member_ids') x),checked->>'identity_proof',
    (checked->>'identity_confirmed_on')::date,checked->>'priest_name',(checked->>'priest_recommended_on')::date,
    checked->>'approval_reference',(checked->>'approved_on')::date);
@@ -237,16 +291,30 @@ BEGIN
   ON CONFLICT(member_id,ministry) DO NOTHING;
   PERFORM registry_private.registry_sync_member_mirror_v1(mid);
   next_status:='resolved';
- ELSIF p_decision='approve_identity_change' THEN
-  IF c.incoming_payload->>'parish' IS DISTINCT FROM subject_now->>'parish'
-  THEN RAISE EXCEPTION 'Transfer requires separate supervised workflow' USING ERRCODE='42501'; END IF;
-  mid:=c.target_member_id;
+ ELSIF p_decision IN ('approve_identity_change','approve_transfer') THEN
+  mid:=target.id;
   INSERT INTO registry_private.identity_write_permits(member_id,actor_id,transaction_id,identity_payload,case_id,case_version,candidate_digest,operation)
-  VALUES(mid,a,pg_current_xact_id(),c.incoming_payload,c.id,c.version,registry_private.v2_digest(s),'identity_update');
-  UPDATE public.members SET first_name=c.incoming_payload->>'first_name',last_name=c.incoming_payload->>'last_name',
-   updated_at=transaction_timestamp() WHERE id=mid;
+  VALUES(mid,a,pg_current_xact_id(),jsonb_build_object(
+   -- A registration at the new parish never renames the existing member.
+   'first_name',CASE WHEN c.operation='create' THEN target.first_name ELSE c.incoming_payload->>'first_name' END,
+   'last_name',CASE WHEN c.operation='create' THEN target.last_name ELSE c.incoming_payload->>'last_name' END,
+   'parish',c.incoming_payload->>'parish'),c.id,c.version,registry_private.v2_digest(s),
+   CASE WHEN p_decision='approve_transfer' THEN 'transfer' ELSE 'identity_update' END);
+  UPDATE public.members m SET first_name=p.identity_payload->>'first_name',last_name=p.identity_payload->>'last_name',
+   parish=p.identity_payload->>'parish',updated_at=transaction_timestamp()
+  FROM registry_private.identity_write_permits p WHERE p.member_id=m.id AND m.id=mid;
   IF NOT FOUND OR EXISTS(SELECT 1 FROM registry_private.identity_write_permits WHERE member_id=mid)
   THEN RAISE EXCEPTION 'Correction permit not consumed'; END IF;
+  IF target.parish IS DISTINCT FROM c.incoming_payload->>'parish' THEN
+   INSERT INTO registry_private.v2_parish_history(member_id,kind,from_parish,to_parish,transferred_on,case_id,actor_id)
+   VALUES(mid,CASE WHEN p_decision='approve_transfer' THEN 'transfer' ELSE 'correction' END,target.parish,c.incoming_payload->>'parish',moved,c.id,a);
+  END IF;
+  IF c.operation='create' THEN
+   INSERT INTO public.member_ministries(member_id,ministry,status)
+   SELECT mid,x,'Pending Verification' FROM jsonb_array_elements_text(c.incoming_payload->'ministries') e(x)
+   ON CONFLICT(member_id,ministry) DO NOTHING;
+   PERFORM registry_private.registry_sync_member_mirror_v1(mid);
+  END IF;
   next_status:='resolved';
  ELSIF p_decision='discard' THEN next_status:='discarded';
  ELSIF p_decision='refer_transfer' THEN next_status:='referred';
@@ -303,19 +371,31 @@ BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.decided_at,q.case_id),'[]'::jsonb) INTO o FROM (
   SELECT c.id AS case_id,c.closed_at AS decided_at,c.incoming_payload->>'first_name' AS first_name,c.incoming_payload->>'last_name' AS last_name,
    c.incoming_payload->>'parish' AS parish,coalesce(i.decision,CASE WHEN c.status='discarded' THEN 'discard' ELSE 'reviewed' END) AS decision,
-   i.decided_own_submission,i.parish_contacts,i.identity_proof,i.priest_name,i.priest_recommended_on,i.approval_reference,i.approved_on,
+   i.decided_own_submission,h.from_parish,h.to_parish,h.transferred_on,i.parish_contacts,i.identity_proof,i.priest_name,i.priest_recommended_on,i.approval_reference,i.approved_on,
    (SELECT e.reason FROM registry_private.identity_review_events e WHERE e.case_id=c.id AND e.case_version=c.version ORDER BY e.happened_at DESC LIMIT 1) AS reason,
    (SELECT uid FROM public.members WHERE id=c.result_member_id) AS uid
   FROM registry_private.identity_review_cases c LEFT JOIN registry_private.v2_case_investigations i ON i.case_id=c.id AND i.case_version=c.version-1
+  LEFT JOIN registry_private.v2_parish_history h ON h.case_id=c.id
   WHERE c.status IN ('resolved','discarded') AND (c.closed_at AT TIME ZONE 'Asia/Manila')::date>=m
    AND (c.closed_at AT TIME ZONE 'Asia/Manila')::date<(m+interval '1 month')::date
   ORDER BY c.closed_at,c.id LIMIT p_limit OFFSET p_offset) q;
  RETURN o;
 END $$;
+CREATE FUNCTION public.registry_get_parish_history_v2(p_member_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path='' AS $$
+DECLARE o jsonb;
+BEGIN
+ PERFORM registry_private.v2_actor();
+ SELECT coalesce(jsonb_agg(jsonb_build_object('kind',h.kind,'from_parish',h.from_parish,'to_parish',h.to_parish,
+  'transferred_on',h.transferred_on,'recorded_at',h.recorded_at,'approval_reference',i.approval_reference,'approved_on',i.approved_on) ORDER BY h.id),'[]'::jsonb) INTO o
+ FROM registry_private.v2_parish_history h JOIN registry_private.v2_case_investigations i ON i.case_id=h.case_id
+ WHERE h.member_id=p_member_id;
+ RETURN o;
+END $$;
 REVOKE ALL ON FUNCTION public.registry_decide_identity_case_v2(uuid,uuid,integer,text,uuid,text,jsonb),
- public.registry_list_decided_cases_v2(date,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
+ public.registry_list_decided_cases_v2(date,integer,integer),public.registry_get_parish_history_v2(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.registry_decide_identity_case_v2(uuid,uuid,integer,text,uuid,text,jsonb),
- public.registry_list_decided_cases_v2(date,integer,integer) TO authenticated;
+ public.registry_list_decided_cases_v2(date,integer,integer),public.registry_get_parish_history_v2(uuid) TO authenticated;
 
 -- One approved backup administrator, appointed and ended only by the database
 -- owner. History is append-only; the latest row is the current state.

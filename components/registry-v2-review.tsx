@@ -12,11 +12,11 @@ type Identity = { member_id: string; first_name: string; last_name: string; pari
 type Case = { case_id: string; status: string; version: number; source: string; operation: string; submitted_at: string; submitted_by_you: boolean;
   incoming: { first_name: string; last_name: string; parish: string; ministries?: string[] }; candidates: Identity[]; subject?: Identity | null;
   required_parishes: string[]; history: { action: string; at: string; reason: string | null }[] };
-type Decision = "hold" | "same_person" | "different_person" | "approve_identity_change" | "refer_transfer" | "discard" | "escalate_legacy";
+type Decision = "hold" | "same_person" | "different_person" | "approve_identity_change" | "approve_transfer" | "refer_transfer" | "discard" | "escalate_legacy";
 const label = (value: string) => value.replaceAll("_", " ");
 const button = "min-h-11 border border-[#890022] px-4 py-2 text-sm font-medium text-[#890022] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#890022]";
 const field = "mt-1 block min-h-11 w-full border p-2";
-const investigated = (d: Decision) => d === "same_person" || d === "different_person" || d === "approve_identity_change";
+const investigated = (d: Decision) => d === "same_person" || d === "different_person" || d === "approve_identity_change" || d === "approve_transfer";
 
 export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }) {
   const [view, setView] = useState<"queue" | "decided" | "exceptions">("queue");
@@ -25,6 +25,7 @@ export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }
   const [decision, setDecision] = useState<Decision>("hold");
   const [target, setTarget] = useState("");
   const [reason, setReason] = useState("");
+  const [movedOn, setMovedOn] = useState("");
   const [draft, setDraft] = useState<InvestigationDraft>(emptyInvestigation);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +49,7 @@ export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }
     finally { flight.current = false; setBusy(false); onBusy(false); }
   }
   async function open(id: string) {
-    setDetail(null); setDecision("hold"); setTarget(""); setReason(""); setDraft(emptyInvestigation()); key.current = null;
+    setDetail(null); setDecision("hold"); setTarget(""); setReason(""); setMovedOn(""); setDraft(emptyInvestigation()); key.current = null;
     const c = await registryV2Rpc<Case>("registry_get_identity_review_v2", { p_case_id: id });
     if (c.status === "not_found" || !c.incoming || !Array.isArray(c.candidates) || !Array.isArray(c.required_parishes)) throw new Error("Review case unavailable.");
     setDetail(c);
@@ -61,16 +62,24 @@ export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }
   const today = todayInManila();
   const gaps = detail && investigated(decision)
     ? investigationGaps(draft, detail.required_parishes, memberIds, todayInManila(new Date(detail.submitted_at)), today) : [];
-  if (decision === "same_person" && !target) gaps.unshift("Choose the existing member");
+  const newRegistration = detail?.operation === "create";
+  const needsTarget = decision === "same_person" || (decision === "approve_transfer" && newRegistration);
+  if (needsTarget && !target) gaps.unshift("Choose the existing member");
+  if (decision === "approve_transfer" && !(/^\d{4}-\d{2}-\d{2}$/.test(movedOn) && movedOn <= today)) gaps.push("The date the member moved to the new parish");
   if (reason.trim().length < 12) gaps.push("A short reason (at least 12 characters)");
-  const sameParish = detail?.candidates.filter(p => p.parish.trim().toLowerCase() === detail.incoming.parish.trim().toLowerCase()) ?? [];
+  const parishKey = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  const sameParish = detail?.candidates.filter(p => parishKey(p.parish) === parishKey(detail.incoming.parish)) ?? [];
+  const otherParish = detail?.candidates.filter(p => !sameParish.includes(p)) ?? [];
+  const targets = decision === "approve_transfer" ? otherParish : sameParish;
+  const parishChange = !!detail?.subject && parishKey(detail.subject.parish) !== parishKey(detail.incoming.parish);
   async function submit() {
     if (!detail || !openCase || gaps.length) return;
     const base = { p_case_id: detail.case_id, p_expected_version: detail.version, p_reason: reason.trim() };
     const [rpc, args] = decision === "escalate_legacy" ? ["registry_escalate_legacy_case_v2", base] as const
       : legacy ? ["registry_resolve_identity_review_with_evidence_v2", { ...base, p_decision: decision, p_target_candidate_id: null, p_evidence: null }] as const
-      : ["registry_decide_identity_case_v2", { ...base, p_decision: decision, p_target_candidate_id: decision === "same_person" ? target : null,
-          p_investigation: investigated(decision) ? investigationPayload(draft, detail.required_parishes, memberIds) : null }] as const;
+      : ["registry_decide_identity_case_v2", { ...base, p_decision: decision, p_target_candidate_id: needsTarget ? target : null,
+          p_investigation: investigated(decision) ? { ...investigationPayload(draft, detail.required_parishes, memberIds),
+            ...(decision === "approve_transfer" ? { transferred_on: movedOn } : {}) } : null }] as const;
     const serialized = JSON.stringify([rpc, args]);
     if (key.current?.body !== serialized) key.current = { body: serialized, id: crypto.randomUUID() };
     const requestId = key.current.id;
@@ -97,10 +106,10 @@ export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }
     {notice && <p role="status" className="border-l-2 border-[#0B7069] bg-[#EAF5F1] p-3 text-sm">{notice}</p>}
     <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={() => run(async () => { await refresh(); })}>Refresh queue</button>{queue.length === 50 && <button type="button" className={button} disabled={busy} onClick={() => run(async () => { await refresh(queue[queue.length - 1].case_id); })}>Next 50 cases</button>}</div>
     {queue.length === 0 && <p className="text-sm text-muted-foreground">No open cases.</p>}
-    <ul className="max-h-64 divide-y overflow-auto border">{queue.map(q => <li key={q.case_id}><button type="button" disabled={busy} data-case={q.case_id} aria-pressed={detail?.case_id === q.case_id} onClick={() => run(() => open(q.case_id))} className="flex min-h-11 w-full flex-wrap justify-between gap-2 p-3 text-left text-sm hover:bg-[#FBF4F5] aria-pressed:bg-[#F8F1F3]"><span>{q.first_name} {q.last_name} · {q.parish}</span><span>{q.status === "referred" ? "Transfer" : "On hold"}</span></button></li>)}</ul>
+    <ul className="max-h-64 divide-y overflow-auto border">{queue.map(q => <li key={q.case_id}><button type="button" disabled={busy} data-case={q.case_id} aria-pressed={detail?.case_id === q.case_id} onClick={() => run(() => open(q.case_id))} className="flex min-h-11 w-full flex-wrap justify-between gap-2 p-3 text-left text-sm hover:bg-[#FBF4F5] aria-pressed:bg-[#F8F1F3]"><span>{q.first_name} {q.last_name} · {q.parish}</span><span>{q.status === "referred" ? "Transfer pending" : "On hold"}</span></button></li>)}</ul>
     {detail && <div className="space-y-4 border-t pt-4">
       <div><h3 className="font-semibold">{detail.incoming.first_name} {detail.incoming.last_name}</h3>
-        <p className="text-sm">{detail.incoming.parish} · {detail.operation === "create" ? "New registration" : "Correction to an existing record"}{detail.submitted_by_you ? " · Submitted by you" : ""}</p>
+        <p className="text-sm">{detail.incoming.parish} · {detail.operation === "create" ? "New registration" : parishChange ? "Parish change requested" : "Correction to an existing record"}{detail.submitted_by_you ? " · Submitted by you" : ""}</p>
         <p className="break-all text-xs text-muted-foreground">Case {detail.case_id}</p></div>
       {detail.subject && <p className="text-sm">Current record: {detail.subject.first_name} {detail.subject.last_name} · {detail.subject.parish}</p>}
       <div className="space-y-2"><p className="text-sm font-medium">Possible matches</p>
@@ -114,11 +123,15 @@ export function RegistryV2Review({ onBusy }: { onBusy: (busy: boolean) => void }
           <option value="hold">Keep on hold — not enough proof yet</option>
           {legacy && <option value="escalate_legacy">Escalate to independent supervisor</option>}
           {!legacy && !referred && detail.operation === "create" && <><option value="different_person">Different person — register with a new ID</option><option value="same_person" disabled={sameParish.length === 0}>Same person, same parish — keep the existing ID</option></>}
-          {!legacy && !referred && detail.operation === "identity_update" && <option value="approve_identity_change">Approve this correction</option>}
-          {!referred && detail.operation === "create" && <option value="refer_transfer">Same person, another parish — refer as a transfer</option>}
+          {!legacy && newRegistration && otherParish.length > 0 && <option value="approve_transfer">Same person, moved parish — complete the transfer</option>}
+          {!legacy && !newRegistration && parishChange && <option value="approve_transfer">Moved parish — complete the transfer</option>}
+          {!legacy && !newRegistration && <option value="approve_identity_change">{parishChange ? "Parish was entered wrongly — correct it" : "Approve this correction"}</option>}
+          {!referred && newRegistration && <option value="refer_transfer">Possible transfer — waiting for confirmation</option>}
           {!legacy && <option value="discard">Discard — entered by mistake</option>}
         </select></label>
-        {decision === "same_person" && <label className="block text-sm">Existing member<select aria-label="Existing member" className={field} value={target} disabled={busy} onChange={e => setTarget(e.target.value)}><option value="">Select the member</option>{sameParish.map(p => <option key={p.member_id} value={p.member_id}>{p.first_name} {p.last_name} · {p.uid ?? p.parish}</option>)}</select></label>}
+        {decision === "approve_transfer" && <><p className="border-l-2 border-[#0B7069] bg-[#EAF5F1] p-3 text-sm">The member keeps the same Registry ID, ministries and validity dates. {detail.incoming.parish} becomes the main parish. If they still serve in both parishes, keep the case on hold: a second parish cannot be recorded yet.</p>
+          <label className="block text-sm">Date the member moved<input type="date" max={today} className={field} value={movedOn} disabled={busy} onChange={e => setMovedOn(e.target.value)} /></label></>}
+        {needsTarget && <label className="block text-sm">Existing member<select aria-label="Existing member" className={field} value={target} disabled={busy} onChange={e => setTarget(e.target.value)}><option value="">Select the member</option>{targets.map(p => <option key={p.member_id} value={p.member_id}>{p.first_name} {p.last_name} · {p.parish}{p.uid ? " · " + p.uid : ""}</option>)}</select></label>}
         {investigated(decision) && <fieldset disabled={busy} className="space-y-4 border p-3 sm:p-4"><legend className="px-1 text-sm font-semibold">Investigation record</legend>
           <p className="text-sm text-muted-foreground">Record what you checked. Do not enter ID numbers, or legal or private matters.</p>
           {detail.required_parishes.map(parish => { const c = draft.contacts[parish] ?? { contact: "", contacted_on: "" }; const set = (change: Partial<typeof c>) => update({ contacts: { ...draft.contacts, [parish]: { ...c, ...change } } }); return <div key={parish} className="grid gap-3 sm:grid-cols-2">

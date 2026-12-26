@@ -8,6 +8,7 @@ import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { registryAdminWrite } from "@/lib/registry-admin-writes";
 import { registryV2Enabled, submitRegistryIdentityCorrection, type IdentityRequest } from "@/lib/registry-v2-client";
+import { RegistryV2ParishHistory } from "@/components/registry-v2-parish-history";
 import { StatusBadge } from "@/components/status-badge";
 import { MinistryMultiSelect } from "@/components/ministry-multi-select";
 import { Member, AuditLog } from "@/lib/types";
@@ -385,6 +386,8 @@ export default function MemberDetailPage() {
           </div>
         </div>
       </div>
+
+      <RegistryV2ParishHistory memberId={member.id} />
 
       {/* Audit trail */}
       <div className="rounded-none border border-[#E6DADC] border-t-[3px] border-t-[#890022] bg-white p-5 ">
