@@ -1,0 +1,9 @@
+# PR #96 / #102 integration checkpoint — 2026-12-03
+
+REVIEW ONLY / PRODUCTION HOLD. DevOps Automator methodology applied directly; not an independent human review or operational authorization.
+
+Inputs: restricted candidate e83fb41ec985431b3f6442b15acc06b781c70971; annual validity 03f18fbc979064de4863a4238539cdb10f3aac51; common ancestor 967eb60eca0386a361b83b3f6f29bcf9d054f2df; current production main 08dd73dc34f6be04a7ddda583d0130205b915409.
+
+Reconciled 48 annual-side changed paths against the restricted candidate. 39 nonconflicting paths (including identical shared fixture blobs); 9 paths changed on both sides. Three application files combined at line-hunk level. The only overlapping application hunks were renewal uncertainty error/comment; kept candidate evidence-retention message, annual selection reset and both guards. Package scripts union, no dependency changes. Preserved candidate versions of all five shared PR56 test files because they include restricted-v2 guards that the annual branch's legacy test replacements omit. No existing candidate test deleted. Prior #99/#100/#101 release code retained. Both original branch heads unchanged.
+
+This is a source integration candidate, not integrated acceptance. Run current-head consolidated Gate 5, annual validity, bulk, certificate and public motion workflows. Annual local harness exercises captured production routines, not hardened candidate routines; even if green it does not prove OP-03. Reconcile annual SQL with the candidate's dependent privileges, actual renewal tables and grants, trigger function, target activation, and ordered review-input manifest. Do not append or run review-only SQL as an operational migration. Fixture guards remain intact. No production mutation, activation, recovery operation or staff change authorized. Independent human review #98 and actual encrypted recovery remain open. Do not self-certify.

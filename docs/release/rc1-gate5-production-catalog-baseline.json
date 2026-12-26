@@ -1,0 +1,53 @@
+{
+  "captured_on": "2026-12-01",
+  "scope": "Authorized Production metadata-only, PG17; source project identity separately verified by operator; no PII or raw policy predicates retained",
+  "candidate": "bc096c51897b0822c21c716223bf6d8680839485",
+  "version": "170006",
+  "catalog_fingerprints": [
+    {
+      "sha256": "3b04ad559a94e4a76ef6b09d8fac096c602b289531e75e6a8c39d4df19d50902",
+      "objects": 210,
+      "section": "columns"
+    },
+    {
+      "sha256": "fede4822582e23ac4ee9a9f49a78f7923e38393d18b8b6522655e0d6fccac2a3",
+      "objects": 77,
+      "section": "constraints"
+    },
+    {
+      "sha256": "4815b470d32427c722cca96b079ad71422dcc72302299a50b116111261f0e6cd",
+      "objects": 9,
+      "section": "defaults"
+    },
+    {
+      "sha256": "0e311deb89031e9c22445a5df860190d332d279c3683a9f5b7f8d7e3a79c422b",
+      "objects": 73,
+      "section": "indexes"
+    },
+    {
+      "sha256": "6c3dafffd06bf5b0af2ea7091937c9613ffb8ff86d353e73aa0c10e14265f1f1",
+      "objects": 30,
+      "section": "policies"
+    },
+    {
+      "sha256": "431b809ff5abaff887e274de42cc35258dd15c61f2be7494db15694e4faef994",
+      "objects": 22,
+      "section": "relations"
+    },
+    {
+      "sha256": "81122e0b5e3e51e1ef3f6a36752323b11571b41c2e5219303babcc9814bdc5ee",
+      "objects": 63,
+      "section": "role_rights"
+    },
+    {
+      "sha256": "503be08ca1ddc4bcb4225fead22c245b606770a7ff04db4f0d84c0a671370a4c",
+      "objects": 29,
+      "section": "routines"
+    },
+    {
+      "sha256": "dd468d2ae683c1ff722411180108e2f314c63ce13dd4f51b7c333709c586c5cf",
+      "objects": 17,
+      "section": "triggers"
+    }
+  ]
+}

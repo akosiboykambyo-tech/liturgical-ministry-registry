@@ -1,4 +1,6 @@
 import type { MemberStatus } from "@/lib/types";
+import { isRegistrationDate, isCurrentRegistration, todayInManila } from "@/lib/registration-validity";
+export { todayInManila } from "@/lib/registration-validity";
 
 /**
  * The database uses date-only, inclusive annual registration expiry.
@@ -18,42 +20,15 @@ export type PublicStatusKind =
   | "inactive"
   | "unestablished";
 
-export function todayInManila(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const find = (name: string) => parts.find((part) => part.type === name)?.value ?? "";
-  return `${find("year")}-${find("month")}-${find("day")}`;
-}
-
 export function formatPublicDate(value: string | null) {
-  if (!value) return "—";
-  return new Date(`${value}T00:00:00`).toLocaleDateString("en-PH", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
+  if (!isRegistrationDate(value)) return "—";
+  return new Date(value + "T00:00:00Z").toLocaleDateString("en-PH", {
+    month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
   });
 }
 
-function establishedExpiration(membership: PublicStatusMembership) {
-  const value = membership.expiration_date;
-  // Invalid/missing historic dates must never imply a valid registration.
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) return null;
-  return value;
-}
-
 export function isCurrentMembership(membership: PublicStatusMembership) {
-  const expiration = establishedExpiration(membership);
-  return (
-    (membership.status === "New" || membership.status === "Renewed") &&
-    expiration !== null &&
-    expiration >= todayInManila()
-  );
+  return isCurrentRegistration(membership.status, membership.expiration_date, todayInManila());
 }
 
 export function getMembershipPublicStatus(
@@ -68,8 +43,8 @@ export function getMembershipPublicStatus(
     return { kind: "inactive", label: "Not currently active", validity: "—" };
   }
 
-  const expiration = establishedExpiration(membership);
-  if (!expiration) {
+  const expiration = membership.expiration_date;
+  if ((membership.status !== "New" && membership.status !== "Renewed") || !isRegistrationDate(expiration)) {
     return {
       kind: "unestablished",
       label: "Validity not established",

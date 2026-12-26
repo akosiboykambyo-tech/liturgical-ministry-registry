@@ -23,7 +23,8 @@ function loadTypeScriptModule(file, imports = {}) {
   return mod.exports;
 }
 
-const constants = loadTypeScriptModule("lib/constants.ts");
+const validity = loadTypeScriptModule("lib/registration-validity.ts");
+const constants = loadTypeScriptModule("lib/constants.ts", { "@/lib/registration-validity": validity });
 const {
   buildBulkCertificatePlan, certificatePlanFingerprint, certificateBatchParts, MAX_BULK_CERTIFICATES,
 } = loadTypeScriptModule("lib/certificate-batch.ts", { "@/lib/constants": constants });
@@ -129,3 +130,5 @@ test("parts are bounded and retain every entry once in reviewed order", () => {
     assert.deepEqual(parts.flat(),entries);
   }
 });
+
+test("same inclusive boundary in Manila and elsewhere",()=>{assert.equal(constants.getExpirationStatus("2026-12-02", new Date("2026-12-02T15:59:59Z")),"expiring_soon");assert.equal(constants.getExpirationStatus("2026-12-02",new Date("2026-12-02T16:00:00Z")),"expired");});
